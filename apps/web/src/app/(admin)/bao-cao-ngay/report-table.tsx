@@ -22,6 +22,6 @@ const columns: ColumnDef<ReportRow, unknown>[] = [
 ];
 
 export function ReportTable({ rows }: { rows: ReportRow[] }) {
-  return <DataTable<ReportRow> tableId="bao-cao-ngay" data={rows} columns={columns} getRowId={(r) => r.id} getSearchText={(r) => `${r.siteName} ${r.customerName}`} searchPlaceholder="Tìm mục tiêu, khách hàng"
+  return <DataTable<ReportRow> tableId="bao-cao-ngay" label="Danh sách báo cáo ngày" data={rows} columns={columns} getRowId={(r) => r.id} getSearchText={(r) => `${r.siteName} ${r.customerName}`} searchPlaceholder="Tìm mục tiêu, khách hàng"
     facets={[{ columnId: "status", title: "Trạng thái", options: (Object.keys(STATUS) as ReportRow["status"][]).map((s) => ({ value: s, label: STATUS[s].label })) }]} />;
 }

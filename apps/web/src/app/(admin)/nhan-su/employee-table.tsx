@@ -47,7 +47,7 @@ export function EmployeeTable({ rows, canExport, canWrite }: { rows: EmployeeRow
   ];
   return (
     <DataTable<EmployeeRow>
-      tableId="nhan-su" data={rows} columns={columns} getRowId={(r) => r.id}
+      label="Danh sách hồ sơ nhân sự" tableId="nhan-su" data={rows} columns={columns} getRowId={(r) => r.id}
       getSearchText={(r) => `${r.fullName} ${r.code} ${r.phone}`} searchPlaceholder="Tìm theo tên, mã NV, số điện thoại" facets={facets}
       bulkActions={canExport ? (sel) => (
         <Button size="sm" className="h-7" onClick={() => router.push(`/nhan-su/ly-lich?ids=${sel.map((r) => r.id).join(",")}`)}>
