@@ -64,7 +64,8 @@ export function guardCompliance(input: {
     .filter((q) => q.qualType === "security_guard_cert")
     .sort((a, b) => (b.expiryDate ?? "").localeCompare(a.expiryDate ?? ""))[0];
   const cs = certStatus(guardCert?.expiryDate, today);
-  const activeContract = contracts.find((c) => c.status === "active");
+  // Hợp đồng ghi "active" nhưng đã quá ngày kết thúc thì không còn hiệu lực
+  const activeContract = contracts.find((c) => c.status === "active" && (c.effectiveTo === null || c.effectiveTo >= today));
 
   const certDetail =
     cs === "none" ? "Chưa có chứng chỉ" :
