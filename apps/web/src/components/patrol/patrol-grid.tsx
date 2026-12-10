@@ -29,7 +29,7 @@ export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; vari
   const size = variant === "admin" ? "size-7" : "size-6";
   if (board.rows.length === 0) return <p className="text-sm text-muted-foreground">Mục tiêu chưa có điểm tuần tra.</p>;
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring">
       <table className="border-separate border-spacing-1 text-xs">
         <caption className="sr-only">Lưới tuần tra {board.site.name} ngày {formatDate(board.date)}</caption>
         <thead>

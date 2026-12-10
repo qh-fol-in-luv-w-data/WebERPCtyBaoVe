@@ -165,7 +165,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div tabIndex={0} className="overflow-x-auto rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-ring">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (

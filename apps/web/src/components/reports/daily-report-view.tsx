@@ -57,7 +57,7 @@ export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyR
       <Part title="Ghi chú của chỉ huy và phê duyệt">
         <p className="text-sm">{r.commanderNote ?? <span className="text-muted-foreground">Không có ghi chú.</span>}</p>
         {data.approvedByName && r.approvedAt
-          ? <StatusChip tone="on-time" icon={CircleCheck} label={`Đã duyệt bởi ${data.approvedByName} lúc ${formatDateTime(r.approvedAt)}`} />
+          ? <StatusChip tone="on-time" icon={CircleCheck} label={`Đã duyệt bởi ${data.approvedByName} lúc ${formatDateTime(r.approvedAt)}`} className="max-w-full whitespace-normal" />
           : <StatusChip tone="upcoming" icon={Clock} label="Chưa duyệt" />}
       </Part>
     </div>
