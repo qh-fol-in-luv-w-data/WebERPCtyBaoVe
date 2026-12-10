@@ -1,0 +1,193 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import {
+  flexRender, getCoreRowModel, getFacetedRowModel, getFacetedUniqueValues, getFilteredRowModel, getPaginationRowModel, getSortedRowModel,
+  useReactTable, type ColumnDef, type ColumnFiltersState, type RowSelectionState, type SortingState, type VisibilityState,
+} from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, SearchX, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { FacetedFilter } from "./faceted-filter";
+import { normalizeVi } from "./normalize";
+import { SavedViews } from "./saved-views";
+import { useTableUrlState } from "./use-table-url-state";
+import { ViewOptions, type Density } from "./view-options";
+
+export interface FacetConfig { columnId: string; title: string; options: { value: string; label: string }[] }
+export interface DataTableProps<T> {
+  tableId: string; data: T[]; columns: ColumnDef<T, unknown>[]; getRowId: (row: T) => string; getSearchText: (row: T) => string;
+  searchPlaceholder: string; facets?: FacetConfig[]; pageSize?: number;
+  renderPreview?: (row: T) => React.ReactNode; previewTitle?: (row: T) => string;
+  bulkActions?: (rows: T[], clear: () => void) => React.ReactNode; emptyState?: React.ReactNode; toolbarExtra?: React.ReactNode;
+}
+
+interface Prefs { hidden: VisibilityState; density: Density }
+
+export function DataTable<T>(props: DataTableProps<T>) {
+  const { tableId, data, getRowId, getSearchText, facets = [], pageSize = 20, renderPreview, bulkActions } = props;
+  const [url, setUrl] = useTableUrlState(facets.map((f) => f.columnId));
+  const prefsKey = `dt:${tableId}:prefs`;
+  const [prefs, setPrefs] = useState<Prefs>(() => {
+    if (typeof window === "undefined") return { hidden: {}, density: "compact" };
+    try { return { hidden: {}, density: "compact", ...(JSON.parse(localStorage.getItem(prefsKey) ?? "{}") as Partial<Prefs>) }; } catch { return { hidden: {}, density: "compact" }; }
+  });
+  useEffect(() => { try { localStorage.setItem(prefsKey, JSON.stringify(prefs)); } catch { /* bỏ qua */ } }, [prefs, prefsKey]);
+  const [selection, setSelection] = useState<RowSelectionState>({});
+
+  const q = String(url.q ?? "");
+  const searchIndex = useMemo(() => new Map(data.map((r) => [getRowId(r), normalizeVi(getSearchText(r))])), [data, getRowId, getSearchText]);
+  const searched = useMemo(() => {
+    const nq = normalizeVi(q);
+    return nq ? data.filter((r) => searchIndex.get(getRowId(r))!.includes(nq)) : data;
+  }, [data, q, searchIndex, getRowId]);
+
+  const columnFilters: ColumnFiltersState = facets
+    .map((f) => ({ id: f.columnId, value: (url[`f.${f.columnId}`] as unknown as string[]) ?? [] }))
+    .filter((f) => f.value.length > 0);
+  const sortParam = String(url.sort ?? "");
+  const sorting: SortingState = sortParam ? [{ id: sortParam.split(".")[0]!, desc: sortParam.endsWith(".desc") }] : [];
+  const pageIndex = Math.max(0, Number(url.trang ?? 1) - 1);
+
+  const columns = useMemo<ColumnDef<T, unknown>[]>(() => {
+    const withFilter = props.columns.map((c) => {
+      const id = (c as { accessorKey?: string }).accessorKey ?? c.id;
+      return facets.some((f) => f.columnId === id)
+        ? { ...c, filterFn: (row: { getValue: (id: string) => unknown }, colId: string, value: string[]) => value.length === 0 || value.includes(String(row.getValue(colId))) }
+        : c;
+    }) as ColumnDef<T, unknown>[];
+    if (!bulkActions) return withFilter;
+    return [{
+      id: "_chon", enableHiding: false, enableSorting: false,
+      header: ({ table }) => <Checkbox aria-label="Chọn tất cả dòng trên trang" checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")} onCheckedChange={(v) => table.toggleAllPageRowsSelected(Boolean(v))} />,
+      cell: ({ row }) => <Checkbox aria-label="Chọn dòng" checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(Boolean(v))} onClick={(e) => e.stopPropagation()} />,
+    }, ...withFilter];
+  }, [props.columns, facets, bulkActions]);
+
+  const table = useReactTable({
+    data: searched, columns, getRowId,
+    state: { columnFilters, sorting, columnVisibility: prefs.hidden, rowSelection: selection, pagination: { pageIndex, pageSize } },
+    onColumnVisibilityChange: (u) => setPrefs((p) => ({ ...p, hidden: typeof u === "function" ? u(p.hidden) : u })),
+    onRowSelectionChange: setSelection,
+    onSortingChange: (u) => {
+      const next = typeof u === "function" ? u(sorting) : u;
+      void setUrl({ sort: next[0] ? `${next[0].id}.${next[0].desc ? "desc" : "asc"}` : null, trang: null });
+    },
+    onPaginationChange: (u) => {
+      const next = typeof u === "function" ? u({ pageIndex, pageSize }) : u;
+      void setUrl({ trang: next.pageIndex + 1 === 1 ? null : next.pageIndex + 1 });
+    },
+    getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(), getFacetedRowModel: getFacetedRowModel(), getFacetedUniqueValues: getFacetedUniqueValues(),
+  });
+
+  const filteredCount = table.getFilteredRowModel().rows.length;
+  const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original);
+  const anyFilter = q !== "" || columnFilters.length > 0;
+  const clearFilters = () => void setUrl({ q: null, trang: null, ...Object.fromEntries(facets.map((f) => [`f.${f.columnId}`, null])) });
+  const currentQuery = [
+    q && `q=${encodeURIComponent(q)}`,
+    ...columnFilters.map((f) => `f.${f.id}=${(f.value as string[]).join(",")}`),
+    sortParam && `sort=${sortParam}`,
+  ].filter(Boolean).join("&");
+  const applyQuery = (query: string) => {
+    const sp = new URLSearchParams(query);
+    void setUrl({
+      q: sp.get("q"), sort: sp.get("sort"), trang: null,
+      ...Object.fromEntries(facets.map((f) => [`f.${f.columnId}`, sp.get(`f.${f.columnId}`)?.split(",") ?? null])),
+    });
+  };
+  const previewRow = url.xem ? data.find((r) => getRowId(r) === url.xem) : undefined;
+  const rowH = prefs.density === "compact" ? "h-9" : "h-11";
+
+  if (data.length === 0 && props.emptyState) return <>{props.emptyState}</>;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input value={q} onChange={(e) => void setUrl({ q: e.target.value || null, trang: null })} placeholder={props.searchPlaceholder} aria-label={props.searchPlaceholder} className="h-8 w-full sm:w-64" />
+        {facets.map((f) => (
+          <FacetedFilter key={f.columnId} title={f.title} options={f.options} counts={table.getColumn(f.columnId)?.getFacetedUniqueValues() ?? new Map()}
+            selected={(url[`f.${f.columnId}`] as unknown as string[]) ?? []} onChange={(v) => void setUrl({ [`f.${f.columnId}`]: v.length ? v : null, trang: null })} />
+        ))}
+        {anyFilter && filteredCount > 0 && <Button variant="ghost" size="sm" className="h-8" onClick={clearFilters}><X aria-hidden className="size-4" />Xóa bộ lọc</Button>}
+        <div className="ml-auto flex items-center gap-2">
+          {props.toolbarExtra}
+          <SavedViews storageKey={`dt:${tableId}:views`} currentQuery={currentQuery} onApply={applyQuery} />
+          <ViewOptions table={table} density={prefs.density} onDensity={(density) => setPrefs((p) => ({ ...p, density }))} />
+        </div>
+      </div>
+
+      {bulkActions && selectedRows.length > 0 && (
+        <div role="region" aria-label="Thao tác với các dòng đã chọn" className="flex items-center gap-3 rounded-lg border bg-accent px-3 py-2 text-sm text-accent-foreground">
+          <span className="font-medium">Đã chọn {selectedRows.length}</span>
+          {bulkActions(selectedRows, () => setSelection({}))}
+          <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={() => setSelection({})}>Bỏ chọn</Button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id}>
+                {hg.headers.map((h) => {
+                  const sorted = h.column.getIsSorted();
+                  return (
+                    <TableHead key={h.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="whitespace-nowrap">
+                      {h.isPlaceholder ? null : h.column.getCanSort() && h.column.id !== "_chon" ? (
+                        <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={h.column.getToggleSortingHandler()}>
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          {sorted === "asc" ? <ArrowUp aria-hidden className="size-3.5" /> : sorted === "desc" ? <ArrowDown aria-hidden className="size-3.5" /> : null}
+                        </button>
+                      ) : flexRender(h.column.columnDef.header, h.getContext())}
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length === 0 ? (
+              <TableRow><TableCell colSpan={columns.length} className="h-40 text-center">
+                <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                  <SearchX aria-hidden className="size-6" />
+                  <p>Không có kết quả phù hợp với bộ lọc</p>
+                  {anyFilter && <Button variant="outline" size="sm" onClick={clearFilters}>Xóa bộ lọc</Button>}
+                </div>
+              </TableCell></TableRow>
+            ) : table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}
+                className={cn(rowH, renderPreview && "cursor-pointer")}
+                onClick={renderPreview ? () => void setUrl({ xem: row.id }) : undefined}
+                onKeyDown={renderPreview ? (e) => { if (e.key === "Enter") void setUrl({ xem: row.id }); } : undefined}
+                tabIndex={renderPreview ? 0 : undefined}>
+                {row.getVisibleCells().map((cell) => <TableCell key={cell.id} className="py-1.5">{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span className="tabular">{filteredCount} kết quả</span>
+        <div className="flex items-center gap-2">
+          <span className="tabular">Trang {table.getState().pagination.pageIndex + 1}/{Math.max(1, table.getPageCount())}</span>
+          <Button variant="outline" size="icon" className="size-8" aria-label="Trang trước" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}><ChevronLeft aria-hidden className="size-4" /></Button>
+          <Button variant="outline" size="icon" className="size-8" aria-label="Trang sau" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}><ChevronRight aria-hidden className="size-4" /></Button>
+        </div>
+      </div>
+
+      {renderPreview && (
+        <Sheet open={Boolean(previewRow)} onOpenChange={(o) => { if (!o) void setUrl({ xem: null }); }}>
+          <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+            {previewRow && (<><SheetHeader><SheetTitle>{props.previewTitle?.(previewRow) ?? "Xem nhanh"}</SheetTitle></SheetHeader><div className="px-4 pb-6">{renderPreview(previewRow)}</div></>)}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
