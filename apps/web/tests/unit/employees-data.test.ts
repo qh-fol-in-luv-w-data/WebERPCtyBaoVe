@@ -149,4 +149,15 @@ describe("hồ sơ nhân sự – ghi", () => {
     expect(() => addConduct(mgr, inHn.id, { ...conduct, siteId: otherSite.id })).toThrow(ForbiddenError);
     expect(addConduct(hr, e.id, { ...conduct, siteId: otherSite.id }).ok).toBe(true);
   });
+  it("sửa CCCD cần quyền xem nhạy cảm: quản lý chi nhánh bị chặn, hồ sơ không đổi; nhân sự vẫn sửa được", () => {
+    const e = getDb().employees.find((x) => x.branchId === IDS.branches.hn && x.code !== "NV0002")!;
+    const before = e.idNumber;
+    const base = { idIssueDate: e.idIssueDate, idIssuePlace: e.idIssuePlace, socialInsuranceNo: "" };
+    const otherHolder = getDb().employees.find((x) => x.id !== e.id)!;
+    expect(() => updateEmployeeSection(ctxFor(IDS.users.managerHn), e.id, "idDocs", { ...base, idNumber: "999000111222" })).toThrow(ForbiddenError);
+    expect(() => updateEmployeeSection(ctxFor(IDS.users.managerHn), e.id, "idDocs", { ...base, idNumber: otherHolder.idNumber })).toThrow(ForbiddenError);
+    expect(e.idNumber).toBe(before);
+    expect(updateEmployeeSection(ctxFor(IDS.users.hr), e.id, "idDocs", { ...base, idNumber: "999000111222" }).ok).toBe(true);
+    expect(e.idNumber).toBe("999000111222");
+  });
 });

@@ -175,6 +175,7 @@ export function createEmployee(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; c
 
 export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw: unknown): ActionResult {
   requirePerm(ctx, "employee.write");
+  if (section === "idDocs") requirePerm(ctx, "employee.read_sensitive");
   const e = assertEmployeeInScope(ctx, id);
   const { db } = ctx;
   const parsed = SECTION_SCHEMAS[section].safeParse(raw);
