@@ -7,7 +7,7 @@ import type {
 } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
-import { ForbiddenError, type ActionResult } from "./errors";
+import type { ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
 import { submissionIndex } from "./patrol";
 import { sitesInScope } from "./scope";
@@ -22,7 +22,7 @@ export interface SiteDetail {
   reports: DailyReport[]; compliance7d: number | null; activity: AuditEntry[]; userNames: Record<ID, string>; can: { configure: boolean };
 }
 
-const projectOf = (db: Db, siteId: ID) => db.projects.find((p) => db.projectSites.some((ps) => ps.siteId === siteId && ps.projectId === p.id && ps.toDate === null))!;
+const projectOf = (db: Db, siteId: ID): Project | undefined => db.projects.find((p) => db.projectSites.some((ps) => ps.siteId === siteId && ps.projectId === p.id && ps.toDate === null));
 const commanderOf = (db: Db, siteId: ID) => {
   const a = db.assignments.find((x) => x.siteId === siteId && x.endDate === null && x.assignmentRole === "commander");
   return a ? db.employees.find((e) => e.id === a.employeeId)?.fullName ?? null : null;
@@ -39,7 +39,7 @@ export function listSiteRows(ctx: Ctx): SiteRow[] {
   requirePerm(ctx, "site.read");
   const { db } = ctx;
   return sitesInScope(db, ctx.scope).map((s) => ({
-    id: s.id, code: s.code, name: s.name, customerName: db.customers.find((c) => c.id === s.customerId)?.name ?? "", projectName: projectOf(db, s.id).name,
+    id: s.id, code: s.code, name: s.name, customerName: db.customers.find((c) => c.id === s.customerId)?.name ?? "", projectName: projectOf(db, s.id)?.name ?? "—",
     branchId: s.branchId, branchName: db.branches.find((b) => b.id === s.branchId)?.name ?? "", commanderName: commanderOf(db, s.id),
     pointCount: db.patrolPoints.filter((p) => p.siteId === s.id && p.active).length, compliance7d: compliance7d(db, s.id, ctx.now), status: s.status,
   }));
@@ -51,7 +51,7 @@ export function getSiteDetail(ctx: Ctx, id: ID): SiteDetail {
   const { db } = ctx;
   const points = db.patrolPoints.filter((p) => p.siteId === id);
   return {
-    site, customer: db.customers.find((c) => c.id === site.customerId)!, project: projectOf(db, id), branch: db.branches.find((b) => b.id === site.branchId)!,
+    site, customer: db.customers.find((c) => c.id === site.customerId)!, project: projectOf(db, id) ?? { id: "", code: "—", customerId: site.customerId, branchId: site.branchId, name: "—", serviceType: "—", startDate: "", endDate: null, status: "ended" }, branch: db.branches.find((b) => b.id === site.branchId)!,
     commanderName: commanderOf(db, id), contacts: db.contacts.filter((c) => c.customerId === site.customerId),
     points,
     schedules: db.schedules.filter((s) => s.siteId === id).map((s) => ({ ...s, pointName: points.find((p) => p.id === s.patrolPointId)?.name ?? "", checklistName: db.checklists.find((c) => c.id === s.checklistTemplateId)?.name ?? "" })),
@@ -89,11 +89,16 @@ export function addPatrolSchedule(ctx: Ctx, siteId: ID, raw: unknown): ActionRes
   if (!point || point.siteId !== siteId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { patrolPointId: "Điểm tuần tra không thuộc mục tiêu này" } };
   if (!db.checklists.some((c) => c.id === v.checklistTemplateId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { checklistTemplateId: "Chọn checklist" } };
   const project = projectOf(db, siteId);
-  if (!project) throw new ForbiddenError("Mục tiêu chưa thuộc dự án nào đang hiệu lực.");
+  if (!project) return { ok: false, error: "Mục tiêu chưa thuộc dự án nào đang hoạt động" };
   const schedule: PatrolSchedule = { id: nextId("sch"), projectId: project.id, siteId, ...v, daysOfWeek: [...new Set(v.daysOfWeek)].sort() };
   db.schedules.push(schedule);
   // Ngày đã sinh ô trước đó (thường là hôm nay/ngày mai) phải có ô của lịch mới
-  for (const date of db.slotDates) db.slots.push(...generateSlots(schedule, date));
+  // Không sinh ô hồi tố: chỉ từ hôm nay trở đi và chỉ ô chưa đến hạn
+  const today = toVnDate(ctx.now);
+  for (const date of db.slotDates) {
+    if (date < today) continue;
+    db.slots.push(...generateSlots(schedule, date).filter((sl) => Date.parse(sl.dueAt) > ctx.now.getTime()));
+  }
   recordAudit(db, {
     userId: ctx.user.id, action: "patrol_schedule.create", entityType: "site", entityId: siteId,
     summary: `Thêm lịch tuần tra ${point.code}: ${v.windowStart}–${v.windowEnd}, mỗi ${v.intervalMinutes} phút, ân hạn ${v.graceMinutes} phút`, before: null, after: schedule,
