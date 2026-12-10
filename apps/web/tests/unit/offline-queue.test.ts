@@ -94,6 +94,18 @@ describe("flushQueue", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("OWNER_MISMATCH (409): giữ pending, dừng flush, gửi kèm X-Queue-Owner, báo tải lại trang", async () => {
+    await putItem(mkItem("a-00000001", "2026-12-10T21:32:00+07:00"));
+    await putItem(mkItem("b-00000002", "2026-12-10T21:33:00+07:00"));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(409, { code: "OWNER_MISMATCH", error: "x" })));
+    await flushQueue("u1");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((vi.mocked(fetch).mock.calls[0]![1]!.headers as Record<string, string>)["X-Queue-Owner"]).toBe("u1");
+    const items = await listItems();
+    expect(items.every((i) => i.state === "pending")).toBe(true);
+    expect(items.find((i) => i.clientId === "a-00000001")?.error).toBe("Phiên đăng nhập đã đổi — tải lại trang.");
+  });
+
   it("hai lần flush đồng thời chỉ gửi một lượt", async () => {
     await putItem(mkItem("a-00000001", "2026-12-10T21:32:00+07:00"));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(201, { status: "on_time" })));
@@ -128,6 +140,12 @@ describe("sendSubmission", () => {
     const items = await listItems();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ state: "sent", status: "on_time" });
+  });
+  it("OWNER_MISMATCH khi gửi trực tiếp: giữ pending, báo tải lại trang, không từ chối", async () => {
+    setOnline(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(409, { code: "OWNER_MISMATCH", error: "x" })));
+    expect(await sendSubmission(p, { pointLabel: "A", ownerId: "u1" })).toMatchObject({ kind: "rejected", code: "OWNER_MISMATCH", error: "Phiên đăng nhập đã đổi — tải lại trang." });
+    expect((await listItems())[0]).toMatchObject({ state: "pending", ownerId: "u1" });
   });
   it("4xx nghiệp vụ: trả rejected, không đưa vào hàng đợi", async () => {
     setOnline(true);

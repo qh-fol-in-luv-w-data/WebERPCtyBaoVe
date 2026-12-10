@@ -1,6 +1,7 @@
 import type { SubmissionPayload } from "@/lib/domain/submission-schema";
 import type { SlotStatus } from "@/lib/domain/types";
-import { isAuthExpired, isRetryable, postSubmission } from "./submission-sender";
+import { OWNER_MISMATCH_MESSAGE } from "./owner-mismatch";
+import { isAuthExpired, isOwnerMismatch, isRetryable, postSubmission } from "./submission-sender";
 
 export interface QueueItem {
   clientId: string; slotId: string; pointLabel: string; capturedAt: string;
@@ -79,8 +80,13 @@ export function flushQueue(ownerId: string): Promise<void> {
     try {
       const pending = (await listItems()).filter((i) => i.state === "pending" && i.ownerId === ownerId && i.payload).sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
       for (const item of pending) {
-        const r = await postSubmission(item.payload!);
+        const r = await postSubmission(item.payload!, ownerId);
         if (r.kind === "network") break;
+        if (isOwnerMismatch(r)) {
+          // Phiên đã đổi: giữ pending, dừng flush, báo tải lại trang
+          await putItem({ ...item, error: OWNER_MISMATCH_MESSAGE, updatedAt: Date.now() });
+          break;
+        }
         if (isAuthExpired(r) && r.kind === "rejected") {
           await putItem({ ...item, authRequired: true, error: r.error, updatedAt: Date.now() });
           break;

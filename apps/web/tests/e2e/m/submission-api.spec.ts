@@ -31,6 +31,19 @@ test("nộp qua API: 201 → gửi lặp cùng clientId 200 → chưa đăng nh�
   await anon.dispose();
 });
 
+test("X-Queue-Owner: khác phiên → 409 OWNER_MISMATCH và không ghi; đúng phiên → 201; không gửi header → như cũ", async ({ page }) => {
+  await loginAs(page, IDS.users.guardS1);
+  const bad = await page.request.post("/api/m/submissions", { headers: { "X-Queue-Owner": IDS.users.guardS4 }, data: body("api-test-0101") });
+  expect(bad.status()).toBe(409);
+  expect(await bad.json()).toMatchObject({ code: "OWNER_MISMATCH" });
+  // không ghi: gửi lại cùng clientId với header đúng phải là 201 (lần tạo mới), không phải 200 (replay)
+  const ok = await page.request.post("/api/m/submissions", { headers: { "X-Queue-Owner": IDS.users.guardS1 }, data: body("api-test-0101") });
+  expect(ok.status()).toBe(201);
+  expect(await ok.json()).toMatchObject({ replay: false });
+  const noHeader = await page.request.post("/api/m/submissions", { data: body("api-test-0101") });
+  expect(noHeader.status()).toBe(200);
+});
+
 test("API từ chối: bảo vệ mục tiêu khác 403, ô lạ 404, dữ liệu sai 400, sai Content-Type 415, quá lớn 413", async ({ page }) => {
   await loginAs(page, IDS.users.guardS1);
   const db = seedNow();

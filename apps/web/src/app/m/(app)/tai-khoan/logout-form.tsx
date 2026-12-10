@@ -7,12 +7,15 @@ import { useQueue } from "@/components/mobile/use-queue";
 
 /** Còn lượt chụp chưa gửi → hỏi lại trước khi đăng xuất (cảnh báo, không chặn cứng) */
 export function LogoutForm({ action }: { action: () => Promise<void> }) {
-  const { pending } = useQueue();
+  const { pending, ready } = useQueue();
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <form ref={formRef} action={action} className="pt-4">
-      {pending > 0
+      {/* Chưa đọc xong hàng đợi thì chưa biết còn lượt chờ hay không: khóa nút để không bỏ qua cảnh báo */}
+      {!ready
+        ? <Button type="button" variant="outline" className="h-12 w-full" disabled><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
+        : pending > 0
         ? <Button type="button" variant="outline" className="h-12 w-full" onClick={() => setOpen(true)}><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
         : <Button type="submit" variant="outline" className="h-12 w-full"><LogOut aria-hidden className="size-4" />Đăng xuất</Button>}
       <AlertDialog open={open} onOpenChange={setOpen}>
