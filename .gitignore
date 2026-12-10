@@ -1,0 +1,57 @@
+# OS / editor
+.DS_Store
+~$*
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/.cc-writes/
+
+# Secrets & env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+# Node / web
+node_modules/
+dist/
+build/
+.next/
+coverage/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python (engine xếp ca, nếu dùng)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Mobile (Flutter / React Native)
+.dart_tool/
+.flutter-plugins*
+ios/Pods/
+android/.gradle/
+*.jks
+*.keystore
+
+# Dữ liệu cục bộ – không commit dữ liệu thật
+/uploads/
+/storage/
+/data/
+*.sqlite
+*.db
+*.dump
+
+# Tài liệu trao đổi với khách hàng – không đưa vào repo
+/transcripts/
+*transcript*.txt
