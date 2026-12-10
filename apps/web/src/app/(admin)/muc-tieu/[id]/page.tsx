@@ -12,6 +12,7 @@ import { getSiteDetail } from "@/lib/data/sites";
 import { formatDate, formatPercent } from "@/lib/domain/format";
 import { addDays, toVnDate } from "@/lib/domain/time";
 import { addPatrolPointAction } from "../actions";
+import { projectItems, hasActiveProject } from "./project-items";
 import { ScheduleForm } from "./schedule-form";
 
 export const metadata = { title: "Chi tiết mục tiêu" };
@@ -31,7 +32,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   const header = (
     <RecordHeader title={d.site.name} subtitle={<><span className="font-mono">{d.site.code}</span> · {d.customer.name}</>}
       meta={[
-        { label: "Dự án hiệu lực", value: d.project.name }, { label: "Chi nhánh", value: d.branch.name }, { label: "Chỉ huy", value: d.commanderName ?? "—" },
+        { label: "Dự án hiệu lực", value: hasActiveProject(d.project) ? d.project.name : "Chưa có dự án hiệu lực" }, { label: "Chi nhánh", value: d.branch.name }, { label: "Chỉ huy", value: d.commanderName ?? "—" },
         { label: "Địa chỉ", value: d.site.address }, { label: "Điểm tuần tra", value: String(d.points.length) }, { label: "Tuân thủ 7 ngày", value: formatPercent(d.compliance7d) },
       ]}
       actions={<Button asChild variant="outline"><Link href={`/tuan-tra?muc-tieu=${d.site.id}`}>Xem lưới tuần tra</Link></Button>} />
@@ -43,7 +44,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         <SimpleTable caption="Người liên hệ" columns={["Họ tên", "Chức vụ", "Điện thoại", "Email", "Nhận báo cáo ngày"]} empty="Chưa có người liên hệ."
           rows={d.contacts.map((c) => ({ key: c.id, cells: [c.fullName, c.jobTitle, c.phone, c.email, c.receiveDailyReport ? "Có" : "Không"] }))} />
       </SectionCard>
-      <SectionCard id="du-an" title="Dự án áp dụng"><DefinitionList items={[{ label: "Dự án", value: d.project.name }, { label: "Loại dịch vụ", value: d.project.serviceType }, { label: "Thời gian", value: `${formatDate(d.project.startDate)} – ${d.project.endDate ? formatDate(d.project.endDate) : "không thời hạn"}` }]} /></SectionCard>
+      <SectionCard id="du-an" title="Dự án áp dụng"><DefinitionList items={projectItems(d.project)} /></SectionCard>
     </>) },
     { value: "tuan-tra", label: "Tuần tra", content: (<>
       <SectionCard id="diem-tuan-tra" title="Điểm tuần tra" action={d.can.configure ? (
