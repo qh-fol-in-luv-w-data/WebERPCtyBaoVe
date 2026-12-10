@@ -1,0 +1,150 @@
+"use client";
+import { useRef, useState } from "react";
+import { Camera, CircleCheck, Flashlight, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { StatusChip } from "@/components/patterns/status-chip";
+import { useCamera } from "@/components/mobile/use-camera";
+import { capturePhoto, type CapturedPhoto } from "@/lib/client/photo";
+import { sendSubmission, type SendOutcome } from "@/lib/client/submission-sender";
+import type { GuardSlot } from "@/lib/data/guard";
+import { formatDateTime, formatTime } from "@/lib/domain/format";
+import { toIsoVn } from "@/lib/domain/time";
+import { cn } from "@/lib/utils";
+
+export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () => void }) {
+  const { videoRef, state: camState, torch, toggleTorch, retry } = useCamera(true);
+  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
+  const [result, setResult] = useState<"safe" | "unsafe" | null>(null);
+  const [unsafeItems, setUnsafeItems] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const [outcome, setOutcome] = useState<SendOutcome>();
+  // Một clientId cho mỗi nội dung gửi: gửi lại sau khi mất phản hồi phải trùng id để server trả 200 (idempotent)
+  const clientIdRef = useRef<{ key: string; id: string } | null>(null);
+
+  const shoot = () => {
+    const video = videoRef.current;
+    if (!video || photos.length >= 2) return;
+    setPhotos((p) => [...p, capturePhoto(video, `${slot.pointCode} · ${formatDateTime(new Date())}`)]);
+  };
+
+  const submit = async () => {
+    const e: Record<string, string> = {};
+    if (photos.length < slot.minPhotos) e.photos = `Cần ít nhất ${slot.minPhotos} ảnh`;
+    if (!result) e.result = "Chọn An toàn hoặc Không an toàn";
+    if (result === "unsafe" && unsafeItems.length === 0) e.items = "Chọn ít nhất một mục không an toàn";
+    if (result === "unsafe" && !note.trim()) e.note = "Mô tả tình huống không an toàn";
+    setErrors(e);
+    setServerError(undefined);
+    if (Object.keys(e).length) return;
+    // Khóa theo toàn bộ nội dung gửi: đổi bất cứ trường nào thì là lượt nộp khác -> clientId mới
+    const payloadKey = JSON.stringify([slot.slotId, photos.map((p) => `${p.aHash}:${p.takenAt}`), result, result === "unsafe" ? [...unsafeItems].sort() : [], result === "unsafe" ? note.trim() : ""]);
+    if (clientIdRef.current?.key !== payloadKey) clientIdRef.current = { key: payloadKey, id: crypto.randomUUID() };
+    setSending(true);
+    const out = await sendSubmission({
+      clientId: clientIdRef.current.id, slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
+      photos: photos.map((p) => ({ dataUrl: p.dataUrl, aHash: p.aHash })),
+      answers: slot.checklist.map((it) => ({ itemId: it.id, result: result === "unsafe" && unsafeItems.includes(it.id) ? "unsafe" : "safe" })),
+      note: result === "unsafe" ? note.trim() : undefined,
+    }, { pointLabel: `${slot.pointName} · ${slot.pointCode}` });
+    setSending(false);
+    if (out.kind === "rejected") {
+      setServerError(out.code === "SLOT_DONE" ? "Ô này đã được ghi nhận trước đó, nội dung gửi lúc này không được lưu. Đóng hộp thoại để xem trạng thái hiện tại." : out.error); setErrors(out.fieldErrors ?? {}); return; }
+    setOutcome(out);
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="flex h-dvh max-w-none flex-col gap-4 overflow-y-auto rounded-none p-4 sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle>{slot.pointName} · {slot.pointCode}</DialogTitle>
+          <DialogDescription>{slot.instruction} Khung giờ {formatTime(slot.opensAt)}–{formatTime(slot.dueAt)}, ân hạn đến {formatTime(slot.graceUntil)}.</DialogDescription>
+        </DialogHeader>
+
+        {outcome ? (
+          <div className="space-y-4 py-6 text-center">
+            {outcome.kind === "sent" ? (
+              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-on-time-fg" /><p className="text-lg font-semibold">Đã ghi nhận</p>
+                <StatusChip status={outcome.status} /></>
+            ) : (
+              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-pending-sync-fg" /><p className="text-lg font-semibold">Đã lưu trên máy</p>
+                <p className="text-sm text-muted-foreground">Lượt chụp sẽ tự gửi khi có mạng. Giờ chụp được giữ nguyên.</p></>
+            )}
+            <Button className="h-14 w-full text-base" onClick={onClose}>Đóng</Button>
+          </div>
+        ) : (
+          <>
+            {serverError && <p role="alert" className="rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">{serverError}</p>}
+            <section aria-label="Camera" className="space-y-2">
+              <div className="relative overflow-hidden rounded-xl bg-black">
+                <video ref={videoRef} autoPlay playsInline muted aria-label="Khung camera" className="aspect-[4/3] w-full object-cover" />
+                {camState === "error" && (
+                  <div className="absolute inset-0 grid place-items-center bg-black/80 p-4 text-center text-sm text-white">
+                    <div className="space-y-3"><p>Không mở được camera. Cho phép quyền camera trong trình duyệt rồi thử lại.</p>
+                      <Button variant="secondary" className="h-11" onClick={retry}><RotateCcw aria-hidden className="size-4" />Thử lại</Button></div>
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button className="h-14 flex-1 text-base" onClick={shoot} disabled={camState !== "ready" || photos.length >= 2}><Camera aria-hidden className="size-5" />Chụp ảnh</Button>
+                {torch.supported && (
+                  <Button variant="outline" className="h-14" aria-pressed={torch.on} onClick={() => void toggleTorch()}><Flashlight aria-hidden className="size-5" /><span className="sr-only">Đèn pin</span></Button>
+                )}
+              </div>
+              {errors.photos && <p role="alert" className="text-sm text-destructive">{errors.photos}</p>}
+              {photos.length > 0 && (
+                <ul className="grid grid-cols-2 gap-2">
+                  {photos.map((p, i) => (
+                    <li key={p.takenAt + i} className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh data URL vừa chụp */}
+                      <img src={p.dataUrl} alt={`Ảnh đã chụp ${i + 1}`} className="aspect-[4/3] w-full rounded-md border object-cover" />
+                      <Button size="icon" variant="secondary" className="absolute top-1 right-1 size-11" aria-label={`Xóa ảnh ${i + 1}`} onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}><Trash2 aria-hidden className="size-4" /></Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section aria-label="Kết quả kiểm tra" className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" aria-pressed={result === "safe"} className={cn("h-14 text-base", result === "safe" && "border-status-on-time-fg bg-status-on-time-bg")} onClick={() => setResult("safe")}>
+                  <CircleCheck aria-hidden className="size-5" />An toàn</Button>
+                <Button variant="outline" aria-pressed={result === "unsafe"} className={cn("h-14 text-base", result === "unsafe" && "border-status-unsafe-fg bg-status-unsafe-bg")} onClick={() => setResult("unsafe")}>
+                  <TriangleAlert aria-hidden className="size-5" />Không an toàn</Button>
+              </div>
+              {errors.result && <p role="alert" className="text-sm text-destructive">{errors.result}</p>}
+            </section>
+
+            {result === "unsafe" && (
+              <section aria-label="Chi tiết không an toàn" className="space-y-3">
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Mục không an toàn</legend>
+                  {slot.checklist.map((it) => (
+                    <Label key={it.id} htmlFor={`muc-${it.id}`} className="flex min-h-11 w-full items-center gap-3 font-normal">
+                      <Checkbox id={`muc-${it.id}`} checked={unsafeItems.includes(it.id)} onCheckedChange={(v) => setUnsafeItems((xs) => (v ? [...xs, it.id] : xs.filter((x) => x !== it.id)))} />
+                      {it.content}
+                    </Label>
+                  ))}
+                  {errors.items && <p role="alert" className="text-sm text-destructive">{errors.items}</p>}
+                </fieldset>
+                <div className="grid gap-1">
+                  <Label htmlFor="mo-ta">Mô tả tình huống<span aria-hidden className="text-destructive"> *</span><span className="sr-only"> (bắt buộc)</span></Label>
+                  <Textarea id="mo-ta" rows={3} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? "mo-ta-loi" : undefined} />
+                  {errors.note && <p id="mo-ta-loi" role="alert" className="text-sm text-destructive">{errors.note}</p>}
+                </div>
+              </section>
+            )}
+
+            <Button className="mt-auto h-14 w-full text-base" onClick={() => void submit()} disabled={sending}>{sending ? "Đang gửi…" : "Gửi"}</Button>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
