@@ -50,7 +50,7 @@ describe("DataTable", () => {
   });
   it("lọc phân loại có đếm số", async () => {
     setup();
-    await userEvent.click(screen.getByRole("button", { name: /Trạng thái/ }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Bộ lọc" })).getByRole("button", { name: /Trạng thái/ }));
     const opt = await screen.findByRole("option", { name: /Đã nghỉ/ });
     expect(opt).toHaveTextContent("3");
     await userEvent.click(opt);

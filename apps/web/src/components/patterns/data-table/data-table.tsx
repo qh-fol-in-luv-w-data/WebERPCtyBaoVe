@@ -67,6 +67,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     }, ...withFilter];
   }, [props.columns, facets, bulkActions]);
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table trả về hàm không memo hóa được; React Compiler tự bỏ qua component này, không ảnh hưởng đúng đắn
   const table = useReactTable({
     data: searched, columns, getRowId,
     state: { columnFilters, sorting, columnVisibility: prefs.hidden, rowSelection: selection, pagination: { pageIndex, pageSize } },
@@ -108,12 +109,14 @@ export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Bộ lọc" className="flex flex-wrap items-center gap-2">
         <Input value={q} onChange={(e) => void setUrl({ q: e.target.value || null, trang: null })} placeholder={props.searchPlaceholder} aria-label={props.searchPlaceholder} className="h-8 w-full sm:w-64" />
         {facets.map((f) => (
           <FacetedFilter key={f.columnId} title={f.title} options={f.options} counts={table.getColumn(f.columnId)?.getFacetedUniqueValues() ?? new Map()}
             selected={(url[`f.${f.columnId}`] as unknown as string[]) ?? []} onChange={(v) => void setUrl({ [`f.${f.columnId}`]: v.length ? v : null, trang: null })} />
         ))}
         {anyFilter && filteredCount > 0 && <Button variant="ghost" size="sm" className="h-8" onClick={clearFilters}><X aria-hidden className="size-4" />Xóa bộ lọc</Button>}
+        </div>
         <div className="ml-auto flex items-center gap-2">
           {props.toolbarExtra}
           <SavedViews storageKey={`dt:${tableId}:views`} currentQuery={currentQuery} onApply={applyQuery} />
