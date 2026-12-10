@@ -13,6 +13,9 @@ Hệ thống quản lý nghiệp vụ cho công ty dịch vụ bảo vệ: hồ 
 | [docs/requirements.md](docs/requirements.md) | Danh sách yêu cầu R1–R9, nguồn gốc, câu hỏi mở |
 | [docs/erd.md](docs/erd.md) | Mô hình dữ liệu (ERD Mermaid) và mô tả entity |
 | [docs/plan.md](docs/plan.md) | Kế hoạch triển khai theo giai đoạn, ước lượng, rủi ro |
+| [docs/superpowers/specs/2026-12-10-ui-design-system-design.md](docs/superpowers/specs/2026-12-10-ui-design-system-design.md) | Spec UI/UX, design system, kiến trúc thông tin, kịch bản test |
+| [docs/ui-ux/research.md](docs/ui-ux/research.md) | Research template ERP/admin và phần mềm quản lý bảo vệ |
+| [docs/ui-ux/ia-research.md](docs/ui-ux/ia-research.md) | Research biểu mẫu chuẩn VN và cấu trúc hồ sơ ERP (căn cứ cho IA) |
 | [docs/khach-hang/phieu-xac-nhan-yeu-cau.docx](docs/khach-hang/phieu-xac-nhan-yeu-cau.docx) | Phiếu câu hỏi gửi khách xác nhận |
 
 ## Nguyên tắc
