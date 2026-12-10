@@ -76,16 +76,21 @@ export function DataTable<T>(props: DataTableProps<T>) {
         : c;
     }) as ColumnDef<T, unknown>[];
     if (!bulkActions) return withFilter;
+    // Ô chọn bị khóa đến khi client đã hydrate (prefsLoaded chỉ bật trong effect sau mount): HTML server có checkbox nhưng chưa có handler,
+    // click sớm bị nuốt hoặc chọn được nhưng router chưa sẵn sàng nên nút hàng loạt không điều hướng.
     return [{
       id: "_chon", enableHiding: false, enableSorting: false,
-      header: ({ table }) => <Checkbox aria-label="Chọn tất cả dòng trên trang" checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")} onCheckedChange={(v) => table.toggleAllPageRowsSelected(Boolean(v))} />,
-      cell: ({ row }) => <Checkbox aria-label="Chọn dòng" checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(Boolean(v))} onClick={(e) => e.stopPropagation()} />,
+      header: ({ table }) => <Checkbox aria-label="Chọn tất cả dòng trên trang" disabled={!prefsLoaded} checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")} onCheckedChange={(v) => table.toggleAllPageRowsSelected(Boolean(v))} />,
+      cell: ({ row }) => <Checkbox aria-label="Chọn dòng" disabled={!prefsLoaded} checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(Boolean(v))} onClick={(e) => e.stopPropagation()} />,
     }, ...withFilter];
-  }, [props.columns, facets, bulkActions]);
+  }, [props.columns, facets, bulkActions, prefsLoaded]);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table trả về hàm không memo hóa được; React Compiler tự bỏ qua component này, không ảnh hưởng đúng đắn
   const table = useReactTable({
     data: searched, columns, getRowId,
+    // Trang nằm trong URL và đã được đặt lại thủ công khi đổi bộ lọc/sắp xếp. Để TanStack tự đặt lại thì nó gọi setUrl({trang:null}) sau MỖI lần
+    // tính lại row model; setUrl ghi URL → render lại → tính lại → vòng lặp replaceState vài lần/giây, nuốt điều hướng router.push đang chờ.
+    autoResetPageIndex: false,
     state: { columnFilters, sorting, columnVisibility: prefs.hidden, rowSelection: selection, pagination: { pageIndex, pageSize } },
     onColumnVisibilityChange: (u) => setPrefs((p) => ({ ...p, hidden: typeof u === "function" ? u(p.hidden) : u })),
     onRowSelectionChange: setSelection,
