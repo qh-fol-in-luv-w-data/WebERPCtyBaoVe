@@ -211,3 +211,8 @@
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+@media print {
+  [data-slot="sidebar"], header.sticky, [data-sonner-toaster] { display: none !important; }
+  main#noi-dung { padding: 0 !important; max-width: none !important; }
+}
