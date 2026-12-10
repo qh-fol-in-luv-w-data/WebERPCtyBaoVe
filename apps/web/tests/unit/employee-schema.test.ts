@@ -43,5 +43,5 @@ describe("employee-schema", () => {
     const r = qualificationSchema.safeParse({ qualType: "certificate", name: "PCCC", docNo: "", issuer: "CS PCCC", issueDate: "2026-01-10", expiryDate: "2025-01-10" });
     expect(r.error!.issues[0]!.message).toBe("Ngày hết hạn phải sau ngày cấp");
   });
-  it("che số CCCD", () => expect(maskIdNumber("999123456789")).toBe("999•••••••789"));
+  it("che số CCCD", () => expect(maskIdNumber("999123456789")).toBe("999••••••789"));
 });
