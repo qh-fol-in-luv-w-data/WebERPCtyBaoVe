@@ -52,4 +52,35 @@ describe("mục tiêu", () => {
     const r = addPatrolSchedule(ctxFor(IDS.users.managerHn), IDS.sites.s1, schedule(other));
     expect(!r.ok && r.fieldErrors?.patrolPointId).toBe("Điểm tuần tra không thuộc mục tiêu này");
   });
+
+  it("lịch hiệu lực từ 3 ngày trước không thêm ô vào ngày quá khứ đã sinh", () => {
+    const ctx = ctxFor(IDS.users.managerHn);
+    const pt = getDb().patrolPoints.find((x) => x.siteId === IDS.sites.s1)!.id;
+    ensureSlotsFor("2026-12-08");
+    const before = getDb().slots.length;
+    const r = addPatrolSchedule(ctx, IDS.sites.s1, { ...schedule(pt), effectiveFrom: "2026-12-07" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const added = getDb().slots.slice(before);
+    expect(added.every((sl) => sl.slotDate >= "2026-12-10")).toBe(true);
+    expect(getDb().slots.some((sl) => sl.scheduleId === r.data.id && sl.slotDate < "2026-12-10")).toBe(false);
+  });
+  it("lịch hiệu lực hôm nay chỉ thêm các ô hôm nay chưa đến hạn", () => {
+    const ctx = ctxFor(IDS.users.managerHn);
+    const pt = getDb().patrolPoints.find((x) => x.siteId === IDS.sites.s1)!.id;
+    const r = addPatrolSchedule(ctx, IDS.sites.s1, { ...schedule(pt), effectiveFrom: "2026-12-10" });
+    if (!r.ok) throw new Error(r.error);
+    const mine = getDb().slots.filter((sl) => sl.scheduleId === r.data.id);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((sl) => Date.parse(sl.dueAt) > new Date(DEMO_NOW).getTime())).toBe(true);
+  });
+  it("mục tiêu hết liên kết dự án vẫn liệt kê (dự án \"—\") và không thêm được lịch", () => {
+    const ctx = ctxFor(IDS.users.managerHn);
+    for (const ps of getDb().projectSites) if (ps.siteId === IDS.sites.s1) ps.toDate = "2026-12-01";
+    expect(listSiteRows(ctx).find((r) => r.id === IDS.sites.s1)!.projectName).toBe("—");
+    expect(getSiteDetail(ctx, IDS.sites.s1).project.name).toBe("—");
+    const pt = getDb().patrolPoints.find((x) => x.siteId === IDS.sites.s1)!.id;
+    const r = addPatrolSchedule(ctx, IDS.sites.s1, schedule(pt));
+    expect(r).toEqual({ ok: false, error: "Mục tiêu chưa thuộc dự án nào đang hoạt động" });
+  });
 });
