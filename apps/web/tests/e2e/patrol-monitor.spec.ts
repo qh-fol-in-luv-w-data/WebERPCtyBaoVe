@@ -23,7 +23,9 @@ test("KPI tuân thủ hôm nay khớp dữ liệu, số ô trên lưới khớp 
 test("bấm ô đúng giờ mở sheet có ảnh, giờ thiết bị, giờ server; Esc đóng và xóa tham số", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
   await page.goto("/tuan-tra?ngay=2026-12-09");
-  await page.locator('a[data-status="on_time"]').first().click();
+  const cell = page.locator('a[data-status="on_time"]').first();
+  const slotId = await cell.getAttribute("data-slot-id");
+  await cell.click();
   await expect(page).toHaveURL(/o=/);
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("img", { name: /Ảnh tuần tra/ }).first()).toBeVisible();
@@ -32,6 +34,7 @@ test("bấm ô đúng giờ mở sheet có ảnh, giờ thiết bị, giờ serv
   await expect(sheet.getByText("Đúng giờ", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/o=/);
+  await expect(page.locator(`a[data-slot-id="${slotId}"]`)).toBeFocused();
 });
 
 test("chỉ huy chỉ thấy lưới mục tiêu mình; gõ URL mục tiêu khác bị chặn", async ({ page }) => {
