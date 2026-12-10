@@ -2,6 +2,14 @@ import { z } from "zod";
 
 const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
+/** Mã lỗi nghiệp vụ của API nộp tuần tra – dùng chung server và client (client chỉ coi là lỗi cuối khi mã thuộc danh sách này) */
+export const SUBMIT_ERROR_CODES = [
+  "FORBIDDEN", "INVALID", "SLOT_NOT_FOUND", "SLOT_DONE", "DUPLICATE_PHOTO", "TOO_EARLY", "TOO_LATE", "CLOCK_AHEAD",
+  "NOTE_REQUIRED", "PHOTOS_REQUIRED", "CHECKLIST_INCOMPLETE", "PHOTO_TOO_LARGE", "REPORT_LOCKED", "CLIENT_ID_CONFLICT",
+] as const;
+export type SubmitErrorCode = (typeof SUBMIT_ERROR_CODES)[number];
+export const isSubmitErrorCode = (code: unknown): code is SubmitErrorCode => typeof code === "string" && (SUBMIT_ERROR_CODES as readonly string[]).includes(code);
+
 /** Chặn sớm chuỗi quá dài trước khi giải mã; vẫn cao hơn 1,5 MB nhị phân để tầng nghiệp vụ báo PHOTO_TOO_LARGE */
 export const MAX_DATA_URL_CHARS = 2_300_000;
 

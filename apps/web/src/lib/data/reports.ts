@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { formatTime } from "@/lib/domain/format";
+import { formatDate, formatTime } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
 import { approveReportSchema, reportLinkSchema } from "@/lib/domain/report-schema";
 import { diffDays, isRealDate, toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { AccessLink, DailyReport, ID, ISODate, ISODateTime } from "@/lib/domain/types";
 import { sha256Hex } from "@/lib/mock/photo";
-import { nextId, type Db } from "@/lib/mock/store";
+import { ensureSlotsFor, nextId, type Db } from "@/lib/mock/store";
 import { recordAudit } from "./audit";
 import { NotFoundError, type ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
@@ -64,11 +64,31 @@ export function buildDailyReportData(db: Db, report: DailyReport, now: Date): Da
     incidents: db.incidents.filter((i) => i.siteId === report.siteId && ((i.submissionId && subIds.has(i.submissionId)) || toVnDate(new Date(i.occurredAt)) === report.reportDate))
       .map((i) => ({ occurredAt: i.occurredAt, incidentType: i.incidentType, description: i.description, severity: i.severity, status: i.status })),
     photos,
-    guards: db.assignments.filter((a) => a.siteId === report.siteId && a.endDate === null)
+    // Phân công hiệu lực vào ngày báo cáo (không phải hôm nay): người đã rời sau ngày đó vẫn có tên, người đến sau thì không
+    guards: db.assignments.filter((a) => a.siteId === report.siteId && a.startDate <= report.reportDate && (a.endDate === null || a.endDate >= report.reportDate))
       .map((a) => ({ name: db.employees.find((e) => e.id === a.employeeId)!.fullName, role: a.assignmentRole === "commander" ? "Chỉ huy" as const : "Bảo vệ" as const }))
       .sort((a, b) => (a.role === b.role ? 0 : a.role === "Chỉ huy" ? -1 : 1)),
     approvedByName,
   };
+}
+
+/**
+ * Dữ liệu báo cáo để hiển thị (trang quản trị, danh sách và trang KH /r): báo cáo đã duyệt dùng bản chốt lúc duyệt,
+ * chỉ trạng thái (đã duyệt → đã gửi KH) lấy theo hiện tại. Báo cáo nháp tính từ dữ liệu sống.
+ */
+export function dailyReportDataFor(db: Db, report: DailyReport, now: Date): DailyReportData {
+  const snap = db.reportSnapshots[report.id];
+  if (!snap) return buildDailyReportData(db, report, now);
+  const copy = structuredClone(snap);
+  copy.report.status = report.status;
+  return copy;
+}
+
+/** Giờ hết hạn ân hạn muộn nhất của các ô thuộc ngày báo cáo (ô ca đêm kéo sang sáng hôm sau) */
+function lastGraceUntil(db: Db, report: DailyReport): ISODateTime | null {
+  ensureSlotsFor(report.reportDate);
+  return db.slots.filter((s) => s.siteId === report.siteId && s.slotDate === report.reportDate)
+    .reduce<ISODateTime | null>((max, s) => (max === null || Date.parse(s.graceUntil) > Date.parse(max) ? s.graceUntil : max), null);
 }
 
 function findReport(ctx: Ctx, id: ID): DailyReport {
@@ -87,7 +107,7 @@ export function listDailyReports(ctx: Ctx, filter: { date: ISODate }): ReportRow
   return sites.flatMap((s) => {
     const r = db.dailyReports.find((x) => x.siteId === s.id && x.reportDate === filter.date);
     if (!r) return [];
-    const data = buildDailyReportData(db, r, ctx.now);
+    const data = dailyReportDataFor(db, r, ctx.now);
     return [{ id: r.id, siteId: s.id, siteName: s.name, customerName: data.customer.name, reportDate: r.reportDate, status: r.status, compliancePct: data.board.summary.compliancePct, missed: data.board.summary.missed, incidents: data.incidents.length }];
   });
 }
@@ -101,7 +121,7 @@ export function getDailyReport(ctx: Ctx, id: ID) {
   requirePerm(ctx, "report.read");
   const r = findReport(ctx, id);
   const { db } = ctx;
-  const data = buildDailyReportData(db, r, ctx.now);
+  const data = dailyReportDataFor(db, r, ctx.now);
   return {
     data,
     links: db.accessLinks.filter((l) => l.siteId === r.siteId && l.reportDate === r.reportDate).map((l) => ({ id: l.id, contactName: db.contacts.find((c) => c.id === l.customerContactId)?.fullName ?? "", expiresAt: l.expiresAt, state: linkState(l, ctx.now) })),
@@ -116,7 +136,13 @@ export function approveDailyReport(ctx: Ctx, id: ID, raw: unknown): ActionResult
   if (r.status !== "draft") return { ok: false, error: "Báo cáo đã được duyệt trước đó." };
   const parsed = approveReportSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  const last = lastGraceUntil(ctx.db, r);
+  if (last && ctx.now.getTime() <= Date.parse(last)) {
+    return { ok: false, error: `Chưa thể duyệt: còn lượt tuần tra của ngày này chưa hết hạn (đến ${formatTime(last)} ${formatDate(last).slice(0, 5)})` };
+  }
   Object.assign(r, { status: "approved", approvedBy: ctx.user.id, approvedAt: toIsoVn(ctx.now), commanderNote: parsed.data.note ?? r.commanderNote });
+  // Chốt số liệu lúc duyệt: sau đó báo cáo và trang KH không tính lại từ dữ liệu sống
+  ctx.db.reportSnapshots[r.id] = buildDailyReportData(ctx.db, r, ctx.now);
   recordAudit(ctx.db, { userId: ctx.user.id, action: "daily_report.approve", entityType: "daily_report", entityId: id, summary: "Duyệt báo cáo ngày", before: { status: "draft" }, after: { status: "approved", note: parsed.data.note } });
   return { ok: true, data: undefined };
 }

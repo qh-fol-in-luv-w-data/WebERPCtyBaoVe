@@ -55,7 +55,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     ],
     employees: [], employeeContacts: [], qualifications: [], documents: [], assignments: [], conduct: [], laborContracts: [], courseResults: [],
     users: [], patrolPoints: [], checklists: [], schedules: [], slots: [], slotDates: new Set(), submissions: [], incidents: [],
-    dailyReports: [], accessLinks: [], audit: [], exports: [],
+    dailyReports: [], accessLinks: [], audit: [], exports: [], reportSnapshots: {},
   };
 
   const projectOf = (siteId: string) => db.projectSites.find((ps) => ps.siteId === siteId)!.projectId;

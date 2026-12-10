@@ -2,7 +2,7 @@ import { formatTime } from "@/lib/domain/format";
 import { classifyCapture, computeSlotStatus } from "@/lib/domain/patrol";
 import { can } from "@/lib/domain/permissions";
 import { hammingHex, NEAR_DUPLICATE_MAX_DISTANCE } from "@/lib/domain/photo-hash";
-import { submissionInputSchema } from "@/lib/domain/submission-schema";
+import { submissionInputSchema, type SubmitErrorCode } from "@/lib/domain/submission-schema";
 import { toIsoVn } from "@/lib/domain/time";
 import type { ID, PatrolSubmission, SlotStatus } from "@/lib/domain/types";
 import { sha256Hex } from "@/lib/mock/photo";
@@ -11,7 +11,7 @@ import { recordAudit } from "./audit";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
-export type SubmitErrorCode = "FORBIDDEN" | "INVALID" | "SLOT_NOT_FOUND" | "SLOT_DONE" | "DUPLICATE_PHOTO" | "TOO_EARLY" | "TOO_LATE" | "CLOCK_AHEAD" | "NOTE_REQUIRED" | "PHOTOS_REQUIRED" | "CHECKLIST_INCOMPLETE" | "PHOTO_TOO_LARGE";
+export type { SubmitErrorCode };
 type FailStatus = 400 | 403 | 404 | 409 | 413 | 422;
 export type SubmitResult =
   | { ok: true; httpStatus: 200 | 201; data: { id: ID; slotId: ID; status: SlotStatus; replay: boolean } }
@@ -30,7 +30,12 @@ export const SUBMIT_MESSAGES: Record<SubmitErrorCode, string> = {
   PHOTOS_REQUIRED: "Chưa đủ số ảnh tối thiểu cho điểm này.",
   CHECKLIST_INCOMPLETE: "Chưa trả lời đủ các mục checklist bắt buộc.",
   PHOTO_TOO_LARGE: "Ảnh quá lớn (tối đa 1,5 MB mỗi ảnh).",
+  REPORT_LOCKED: "Báo cáo ngày của ô này đã được duyệt – không nhận thêm lượt tuần tra. Báo chỉ huy nếu có lý do.",
+  CLIENT_ID_CONFLICT: "Mã lượt chụp đã dùng cho nội dung khác – lượt này không được lưu. Chụp lại nếu ô còn mở.",
 };
+/** Gửi bù quá 12 giờ sau hạn ân hạn của ô (khớp cửa sổ ±12 giờ của app) */
+const SERVER_TOO_LATE_MESSAGE = "Đã quá 12 giờ sau hạn của ô – không nhận gửi bù. Báo chỉ huy nếu có lý do.";
+const LATE_SUBMIT_LIMIT_MS = 12 * 3_600_000;
 
 const MAX_PHOTO_BYTES = 1_500_000;
 const CLOCK_TOLERANCE_MS = 5 * 60_000;
@@ -56,9 +61,14 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
   if (!slot) return fail(404, "SLOT_NOT_FOUND");
   if (slot.siteId !== scope.siteId) return fail(403, "FORBIDDEN");
   if (db.submissions.some((s) => s.slotId === slot.id)) return fail(409, "SLOT_DONE");
+  // Báo cáo ngày đã duyệt/đã gửi KH là số liệu chốt: không nhận thêm bài nộp cho ngày đó (kể cả gửi lùi giờ)
+  const report = db.dailyReports.find((r) => r.siteId === slot.siteId && r.reportDate === slot.slotDate);
+  if (report && report.status !== "draft") return fail(409, "REPORT_LOCKED");
+  if (ctx.now.getTime() > Date.parse(slot.graceUntil) + LATE_SUBMIT_LIMIT_MS) return fail(409, "TOO_LATE", { error: SERVER_TOO_LATE_MESSAGE });
 
-  // Thiết kế có chủ đích: trạng thái ô tính theo giờ chụp trên thiết bị (capturedAt), không giới hạn lùi giờ,
-  // vì ảnh chụp offline phải giữ giờ chụp thật. Giảm thiểu: chênh lệch giờ thiết bị/server hiện cho chỉ huy ở chi tiết ô.
+  // Thiết kế có chủ đích: trạng thái ô tính theo giờ chụp trên thiết bị (capturedAt), vì ảnh chụp offline phải giữ giờ chụp thật.
+  // Giới hạn lùi giờ: chỉ nhận trong 12 giờ sau hạn ân hạn của ô và khi báo cáo ngày chưa duyệt (chặn ở trên).
+  // Chênh lệch giờ thiết bị/server hiện cho chỉ huy ở chi tiết ô.
   const captured = new Date(v.capturedAt);
   if (captured.getTime() > ctx.now.getTime() + CLOCK_TOLERANCE_MS) return fail(422, "CLOCK_AHEAD");
   const timing = classifyCapture(slot, captured);
