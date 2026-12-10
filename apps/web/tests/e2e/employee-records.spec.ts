@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { IDS } from "@/lib/mock/fixtures";
+import { certStatus } from "@/lib/domain/employee";
+import { addDays, toVnDate } from "@/lib/domain/time";
+import { DEMO_NOW, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
 import { seedNow } from "./seed-expect";
 
@@ -46,7 +48,9 @@ test("tuân thủ: hạn chứng chỉ còn 20 ngày + xóa giấy khám → chi
   await loginAs(page, IDS.users.hr);
   await page.goto(`/nhan-su/${id}?tab=dao-tao`);
   await page.locator("#chung-chi-nvbv").getByRole("button", { name: "Sửa" }).click();
-  await page.getByRole("dialog").getByLabel(/^Ngày hết hạn/).fill("2026-12-30");
+  const today = toVnDate(new Date(DEMO_NOW));
+  const in20Days = addDays(today, 20);
+  await page.getByRole("dialog").getByLabel(/^Ngày hết hạn/).fill(in20Days);
   await page.getByRole("dialog").getByRole("button", { name: "Lưu chứng chỉ" }).click();
   await expect(page.getByText("Chứng chỉ NVBV sắp hết hạn")).toBeVisible();
 
@@ -58,6 +62,27 @@ test("tuân thủ: hạn chứng chỉ còn 20 ngày + xóa giấy khám → chi
   await expect(check.getByText("Chưa nộp")).toBeVisible();
   await expect(page.getByText(/Thiếu \d+ điều kiện/)).toBeVisible();
 
+  // Kỳ vọng tính từ seed: người có chứng chỉ mới nhất đang "expiring" + NV0010 (vừa sửa còn 20 ngày)
+  const db = seedNow();
+  const latestExpiry = (empId: string) =>
+    db.qualifications
+      .filter((q) => q.employeeId === empId && q.qualType === "security_guard_cert")
+      .map((q) => q.expiryDate ?? "")
+      .sort()
+      .at(-1) || null;
+  const expiringCodes = new Set(
+    db.employees.filter((e) => certStatus(latestExpiry(e.id), today) === "expiring").map((e) => e.code),
+  );
+  expiringCodes.add("NV0010");
+  const validEmp = db.employees.find(
+    (e) => e.code !== "NV0010" && certStatus(latestExpiry(e.id), today) === "valid" && e.status !== "terminated",
+  )!;
+  expect(validEmp).toBeTruthy();
+  expect(expiringCodes.has("NV0002")).toBe(true);
+
   await page.goto("/nhan-su?f.certStatus=expiring");
   await expect(page.getByRole("cell", { name: "NV0010" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "NV0002" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: validEmp.code, exact: true })).toHaveCount(0);
+  await expect(page.getByText(`${expiringCodes.size} kết quả`)).toBeVisible();
 });
