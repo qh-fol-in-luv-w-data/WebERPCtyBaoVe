@@ -52,6 +52,8 @@ export interface PatrolSubmission {
   id: ID; slotId: ID; employeeId: ID; capturedAtDevice: ISODateTime; receivedAtServer: ISODateTime | null;
   overallResult: "safe" | "unsafe"; note: string | null; photoHashes: string[]; photoUrls: string[]; answers: ChecklistAnswer[];
   nearDuplicate: boolean;
+  clientId?: string;        // mã lượt chụp do app sinh, để gửi lại từ hàng đợi không tạo bản trùng
+  photoAHashes?: string[];  // aHash 8×8 (hex 16 ký tự) của từng ảnh, để gắn cờ ảnh gần giống
 }
 export interface Incident { id: ID; siteId: ID; projectId: ID; submissionId: ID | null; reportedBy: ID; occurredAt: ISODateTime; severity: "low" | "medium" | "high"; incidentType: string; description: string; status: "open" | "in_progress" | "resolved" }
 export interface DailyReport { id: ID; siteId: ID; projectId: ID; reportDate: ISODate; status: "draft" | "approved" | "sent"; approvedBy: ID | null; approvedAt: ISODateTime | null; commanderNote: string | null }
