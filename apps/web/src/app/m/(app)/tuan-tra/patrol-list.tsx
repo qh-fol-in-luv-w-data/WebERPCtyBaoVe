@@ -1,15 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleDashed, Clock, ScanLine } from "lucide-react";
+import { CircleDashed, Clock, CloudUpload, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { SLOT_STATUS_META, type Tone } from "@/components/patterns/status-config";
+import { useQueue } from "@/components/mobile/use-queue";
 import type { GuardSlot } from "@/lib/data/guard";
 import { formatTime } from "@/lib/domain/format";
 import { CaptureSheet } from "./capture-sheet";
 
-function chip(s: GuardSlot, now: number): { label: string; tone: Tone; icon: typeof Clock } {
+type ViewSlot = Omit<GuardSlot, "state"> & { state: GuardSlot["state"] | "queued" };
+
+function chip(s: ViewSlot, now: number): { label: string; tone: Tone; icon: typeof Clock } {
+  if (s.state === "queued") return { label: "Chờ gửi", tone: "pending-sync", icon: CloudUpload };
   if (s.state === "done" || s.state === "missed") { const m = SLOT_STATUS_META[s.status]; return { label: m.label, tone: m.tone, icon: m.icon }; }
   if (s.state === "upcoming") return { label: "Chưa tới giờ", tone: "upcoming", icon: CircleDashed };
   return now > Date.parse(s.dueAt) ? { label: "Quá giờ – còn ân hạn", tone: "late", icon: Clock } : { label: "Đang mở", tone: "pending-sync", icon: ScanLine };
@@ -33,6 +37,7 @@ function groupSlots<T extends { opensAt: string; dueAt: string; state: string }>
 
 export function PatrolList({ slots, now, initialCapture }: { slots: GuardSlot[]; now: number; initialCapture?: string }) {
   const router = useRouter();
+  const { items, ready } = useQueue();
   const [capturing, setCapturing] = useState<string | null>(() =>
     initialCapture && slots.some((s) => s.slotId === initialCapture && s.state === "open") ? initialCapture : null);
   const openCapture = (slotId: string | null) => {
@@ -43,15 +48,27 @@ export function PatrolList({ slots, now, initialCapture }: { slots: GuardSlot[];
   };
   // Khi mất mạng, router.refresh() của Next thất bại sẽ chuyển sang điều hướng cứng (trang lỗi trình duyệt) → chỉ refresh khi có mạng
   const refreshIfOnline = () => { if (navigator.onLine) router.refresh(); };
-  const current = slots.find((s) => s.slotId === capturing);
+
+  // Hàng đợi gửi xong thêm một mục → tải lại trạng thái ô từ server (bỏ qua lần đọc đầu)
+  const sentCount = items.filter((i) => i.state === "sent").length;
+  const lastSent = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    if (lastSent.current !== null && sentCount > lastSent.current && navigator.onLine) router.refresh();
+    lastSent.current = sentCount;
+  }, [ready, sentCount, router]);
+
+  const queued = new Set(items.filter((i) => i.state === "pending").map((i) => i.slotId));
+  const view: ViewSlot[] = slots.map((s) => (s.state === "open" && queued.has(s.slotId) ? { ...s, state: "queued" } : s));
+  const current = slots.find((s) => s.slotId === capturing);   // giữ hộp thoại (kể cả khi hiện "Đã lưu trên máy") đến khi bấm Đóng
 
   return (
     <>
-      {slots.length === 0 ? (
+      {view.length === 0 ? (
         <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
       ) : (
         <div className="space-y-5">
-          {groupSlots(slots).map((g) => (
+          {groupSlots(view).map((g) => (
             <section key={g.key} className="space-y-2">
               <h2 className="font-mono text-sm font-semibold text-muted-foreground">{g.label}</h2>
               <ul className="space-y-2">

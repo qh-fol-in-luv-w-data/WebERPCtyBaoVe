@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CircleUser, ShieldCheck } from "lucide-react";
+import { NetworkBanner } from "@/components/mobile/network-banner";
 import { BottomTabs } from "@/components/mobile/bottom-tabs";
 import { guardPage } from "@/lib/data/page-guard";
 import { guardSiteId } from "@/lib/data/guard";
@@ -22,6 +23,7 @@ export default async function MobileLayout({ children }: { children: React.React
           <CircleUser aria-hidden className="size-6" />
         </Link>
       </header>
+      <NetworkBanner />
       <main id="noi-dung" className="flex-1 space-y-4 px-4 pt-4 pb-24">{children}</main>
       <BottomTabs />
     </div>
