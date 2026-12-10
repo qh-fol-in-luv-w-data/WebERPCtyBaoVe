@@ -139,3 +139,14 @@ test("máy dùng chung: A xếp hàng rồi đăng xuất (có hộp thoại xá
   await expect(page.getByTestId("muc-hang-doi")).toContainText("Đã gửi");
   await expect(page.getByTestId("hang-doi-khac")).toHaveCount(0);
 });
+
+test("IndexedDB không dùng được: đăng xuất bấm được (không cảnh báo), màn Đồng bộ báo lỗi bộ nhớ", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true }); });
+  await page.goto("/m/dong-bo");
+  await expect(page.getByTestId("loi-bo-nho")).toHaveText("Không đọc được bộ nhớ trên máy — các lượt chụp sẽ không lưu được khi mất mạng.");
+  await page.goto("/m/tai-khoan");
+  const logout = page.getByRole("button", { name: "Đăng xuất" });
+  await expect(logout).toBeEnabled();
+  await logout.click();
+  await expect(page).toHaveURL(/\/m\/dang-nhap/);
+});

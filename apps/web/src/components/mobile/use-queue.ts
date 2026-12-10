@@ -15,9 +15,16 @@ export function useQueue() {
   // Máy chủ và lần render hydrate đầu luôn coi là online; giá trị thật đọc sau mount
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     let alive = true;
-    const load = () => { listItems().then((x) => { if (alive) { setItems(x); setReady(true); } }).catch(() => undefined); };
+    // Luôn đặt ready (kể cả khi IndexedDB lỗi) để UI không kẹt; storageError báo bộ nhớ không dùng được
+    const load = () => {
+      listItems()
+        .then((x) => { if (alive) { setItems(x); setStorageError(false); } })
+        .catch(() => { if (alive) { setItems([]); setStorageError(true); } })
+        .finally(() => { if (alive) setReady(true); });
+    };
     const goOnline = () => { void flushQueue(ownerId).catch(() => undefined); };
     void pruneSent().catch(() => undefined).finally(load);
     if (navigator.onLine) void flushQueue(ownerId).catch(() => undefined);
@@ -29,5 +36,5 @@ export function useQueue() {
   // Chỉ thấy và gửi mục của mình; mục tài khoản khác chỉ đếm, không lộ nội dung
   const items = all.filter((i) => i.ownerId === ownerId);
   const otherPending = all.filter((i) => i.ownerId !== ownerId && i.state === "pending").length;
-  return { items, online, ready, pending: items.filter((i) => i.state === "pending").length, otherPending };
+  return { items, online, ready, storageError, pending: items.filter((i) => i.state === "pending").length, otherPending };
 }

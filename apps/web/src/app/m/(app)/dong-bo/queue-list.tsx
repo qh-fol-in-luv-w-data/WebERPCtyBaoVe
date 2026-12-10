@@ -1,5 +1,5 @@
 "use client";
-import { CircleCheck, CircleX, CloudUpload, KeyRound } from "lucide-react";
+import { CircleCheck, CircleX, CloudUpload, DatabaseZap, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/patterns/status-chip";
@@ -10,7 +10,8 @@ import { formatDateTime } from "@/lib/domain/format";
 
 export function QueueList() {
   const ownerId = useQueueOwner();
-  const { items, online, ready, pending, otherPending } = useQueue();
+  const { items, online, ready, storageError, pending, otherPending } = useQueue();
+  if (storageError) return <p role="alert" data-testid="loi-bo-nho" className="flex items-start gap-2 rounded-xl border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><DatabaseZap aria-hidden className="mt-0.5 size-4 shrink-0" />Không đọc được bộ nhớ trên máy — các lượt chụp sẽ không lưu được khi mất mạng.</p>;
   if (!ready) return <p className="text-sm text-muted-foreground">Đang đọc hàng đợi…</p>;
   const other = otherPending > 0 && <p data-testid="hang-doi-khac" className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">Có {otherPending} lượt chụp thuộc tài khoản khác — đăng nhập đúng tài khoản để gửi.</p>;
   if (items.length === 0) return <>{other}<p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Không có lượt chụp nào lưu trên máy trong 24 giờ qua.</p></>;
