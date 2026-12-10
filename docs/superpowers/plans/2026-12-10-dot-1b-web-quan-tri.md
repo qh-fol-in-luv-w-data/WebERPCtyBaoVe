@@ -871,10 +871,10 @@ test("lọc chi nhánh + Đang làm, tìm tên, ẩn cột, lưu chế độ xem
   await page.goto("/nhan-su");
   await expect(page.getByText(`${db.employees.length} kết quả`)).toBeVisible();
 
-  await page.getByRole("button", { name: /Chi nhánh/ }).click();
+  await page.getByRole("group", { name: "Bộ lọc" }).getByRole("button", { name: /Chi nhánh/ }).click();
   await page.getByRole("option", { name: /Chi nhánh Hà Nội/ }).click();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /Trạng thái/ }).click();
+  await page.getByRole("group", { name: "Bộ lọc" }).getByRole("button", { name: /Trạng thái/ }).click();
   await page.getByRole("option", { name: /Đang làm/ }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText(`${hnActive.length} kết quả`)).toBeVisible();
