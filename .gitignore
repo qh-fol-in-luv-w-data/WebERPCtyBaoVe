@@ -55,3 +55,11 @@ android/.gradle/
 # Tài liệu trao đổi với khách hàng – không đưa vào repo
 /transcripts/
 *transcript*.txt
+
+# Web app
+node_modules/
+.next/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/tests/e2e/__screenshots__/*-actual*
+*.tsbuildinfo
