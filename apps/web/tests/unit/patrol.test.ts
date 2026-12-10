@@ -25,6 +25,19 @@ describe("generateSlots", () => {
   it("bỏ ngày không thuộc daysOfWeek (10/12/2026 là thứ Năm = 4)", () => {
     expect(generateSlots({ ...night, daysOfWeek: [1, 2, 3] }, "2026-12-10")).toEqual([]);
   });
+  // Review cuối I4: không sinh ô hồi tố cho ngày trước khi lịch được tạo, kể cả ô đã đến hạn trước giờ tạo trong ngày tạo
+  it("bỏ ngày trước ngày tạo lịch và ô đến hạn trước giờ tạo", () => {
+    const created = { ...night, createdAt: "2026-12-10T23:30:00+07:00" };
+    expect(generateSlots(created, "2026-12-09")).toEqual([]);
+    const today = generateSlots(created, "2026-12-10");
+    expect(today.map((s) => s.opensAt)).toEqual(generateSlots(night, "2026-12-10").slice(1).map((s) => s.opensAt));
+    expect(generateSlots(created, "2026-12-11")).toHaveLength(8);
+    expect(generateSlots(night, "2026-12-09")).toHaveLength(8);   // lịch seed (không có createdAt) coi như tạo từ đầu
+  });
+  // Review cuối S3: chu kỳ ≤ 0 (hoặc không phải số) không được lặp vô hạn
+  it.each([0, -15, Number.NaN])("chu kỳ %s phút → không sinh ô, không treo", (intervalMinutes) => {
+    expect(generateSlots({ ...night, intervalMinutes }, "2026-12-10")).toEqual([]);
+  });
   it("bỏ ngày ngoài hiệu lực", () => {
     expect(generateSlots({ ...night, effectiveFrom: "2026-12-11" }, "2026-12-10")).toEqual([]);
     expect(generateSlots({ ...night, effectiveTo: "2026-12-09" }, "2026-12-10")).toEqual([]);

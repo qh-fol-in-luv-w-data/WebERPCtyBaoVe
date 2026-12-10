@@ -1,7 +1,8 @@
 import { generateSlots, summarizeStatuses, computeSlotStatus } from "@/lib/domain/patrol";
-import { patrolPointSchema, patrolScheduleSchema } from "@/lib/domain/patrol-schema";
+import { patrolPointSchema, patrolScheduleSchema, windowMinutes } from "@/lib/domain/patrol-schema";
+import { formatDate } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
-import { addDays, toVnDate } from "@/lib/domain/time";
+import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
 import type {
   AuditEntry, Branch, ChecklistTemplate, Customer, CustomerContact, DailyReport, ID, ISODate, PatrolPoint, PatrolSchedule, Project, Site,
 } from "@/lib/domain/types";
@@ -78,6 +79,21 @@ export function addPatrolPoint(ctx: Ctx, siteId: ID, raw: unknown): ActionResult
   return { ok: true, data: { id: point.id, code: point.code } };
 }
 
+const WEEK_MIN = 7 * 1440;
+const hhmmToMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/** Các khoảng [bắt đầu, kết thúc) tính bằng phút trong tuần (0 = 00:00 Chủ nhật); khung qua đêm kéo sang ngày sau */
+function weeklyIntervals(s: Pick<PatrolSchedule, "daysOfWeek" | "windowStart" | "windowEnd">): [number, number][] {
+  const len = windowMinutes(s.windowStart, s.windowEnd);
+  return s.daysOfWeek.map((d) => { const a = d * 1440 + hhmmToMin(s.windowStart); return [a, a + len]; });
+}
+/** Hai lịch có ngày hiệu lực giao nhau và khung giờ chồng nhau (kể cả vòng qua cuối tuần) */
+function schedulesOverlap(a: Pick<PatrolSchedule, "daysOfWeek" | "windowStart" | "windowEnd" | "effectiveFrom" | "effectiveTo">, b: typeof a): boolean {
+  const datesMeet = (a.effectiveTo === null || b.effectiveFrom <= a.effectiveTo) && (b.effectiveTo === null || a.effectiveFrom <= b.effectiveTo);
+  if (!datesMeet) return false;
+  const ib = weeklyIntervals(b);
+  return weeklyIntervals(a).some(([a0, a1]) => ib.some(([b0, b1]) => [-WEEK_MIN, 0, WEEK_MIN].some((k) => a0 < b1 + k && b0 + k < a1)));
+}
+
 export function addPatrolSchedule(ctx: Ctx, siteId: ID, raw: unknown): ActionResult<{ id: ID }> {
   requirePerm(ctx, "patrol.configure");
   assertSiteInScope(ctx, siteId);
@@ -87,18 +103,21 @@ export function addPatrolSchedule(ctx: Ctx, siteId: ID, raw: unknown): ActionRes
   const v = parsed.data;
   const point = db.patrolPoints.find((p) => p.id === v.patrolPointId);
   if (!point || point.siteId !== siteId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { patrolPointId: "Điểm tuần tra không thuộc mục tiêu này" } };
-  if (!db.checklists.some((c) => c.id === v.checklistTemplateId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { checklistTemplateId: "Chọn checklist" } };
+  if (!point.active) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { patrolPointId: "Điểm tuần tra đã ngưng hoạt động" } };
   const project = projectOf(db, siteId);
   if (!project) return { ok: false, error: "Mục tiêu chưa thuộc dự án nào đang hoạt động" };
-  const schedule: PatrolSchedule = { id: nextId("sch"), projectId: project.id, siteId, ...v, daysOfWeek: [...new Set(v.daysOfWeek)].sort() };
-  db.schedules.push(schedule);
-  // Ngày đã sinh ô trước đó (thường là hôm nay/ngày mai) phải có ô của lịch mới
-  // Không sinh ô hồi tố: chỉ từ hôm nay trở đi và chỉ ô chưa đến hạn
   const today = toVnDate(ctx.now);
-  for (const date of db.slotDates) {
-    if (date < today) continue;
-    db.slots.push(...generateSlots(schedule, date).filter((sl) => Date.parse(sl.dueAt) > ctx.now.getTime()));
-  }
+  // Không nhận lịch hồi tố: số liệu các ngày đã qua là bằng chứng tuân thủ (Ruling 25)
+  if (v.effectiveFrom < today) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { effectiveFrom: `Ngày bắt đầu hiệu lực không được trước hôm nay (${formatDate(today)})` } };
+  // Lịch chồng giờ cùng điểm sinh hai ô cùng lúc cho một điểm: chặn ở server
+  const clash = db.schedules.find((s) => s.patrolPointId === point.id && (s.effectiveTo === null || s.effectiveTo >= today) && schedulesOverlap(s, v));
+  if (clash) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { windowStart: `Trùng khung giờ với lịch đang hiệu lực của điểm này (${clash.windowStart}–${clash.windowEnd})` } };
+  if (!db.checklists.some((c) => c.id === v.checklistTemplateId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { checklistTemplateId: "Chọn checklist" } };
+  const schedule: PatrolSchedule = { id: nextId("sch"), projectId: project.id, siteId, ...v, daysOfWeek: [...new Set(v.daysOfWeek)].sort(), createdAt: toIsoVn(ctx.now) };
+  db.schedules.push(schedule);
+  // Ngày đã sinh ô trước đó (thường là hôm nay/ngày mai) phải có ô của lịch mới.
+  // generateSlots tự bỏ ngày trước ngày tạo và ô đã đến hạn trước giờ tạo (createdAt) nên không sinh ô hồi tố.
+  for (const date of db.slotDates) db.slots.push(...generateSlots(schedule, date));
   recordAudit(db, {
     userId: ctx.user.id, action: "patrol_schedule.create", entityType: "site", entityId: siteId,
     summary: `Thêm lịch tuần tra ${point.code}: ${v.windowStart}–${v.windowEnd}, mỗi ${v.intervalMinutes} phút, ân hạn ${v.graceMinutes} phút`, before: null, after: schedule,

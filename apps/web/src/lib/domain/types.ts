@@ -44,6 +44,8 @@ export interface PatrolSchedule {
   windowStart: string; windowEnd: string; // "HH:mm"; windowEnd ≤ windowStart nghĩa là qua đêm
   intervalMinutes: number; graceMinutes: number; minPhotos: number;
   effectiveFrom: ISODate; effectiveTo: ISODate | null;
+  /** Thời điểm tạo lịch: không sinh ô cho ngày trước đó và ô đến hạn trước đó. Lịch seed không có (coi như tạo từ đầu) */
+  createdAt?: ISODateTime;
 }
 export type SlotStatus = "upcoming" | "on_time" | "late" | "missed" | "unsafe" | "pending_sync";
 export interface PatrolSlot { id: ID; scheduleId: ID; patrolPointId: ID; siteId: ID; projectId: ID; slotDate: ISODate; opensAt: ISODateTime; dueAt: ISODateTime; graceUntil: ISODateTime }
