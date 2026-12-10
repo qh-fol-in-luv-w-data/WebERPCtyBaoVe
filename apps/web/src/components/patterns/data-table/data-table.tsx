@@ -31,11 +31,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const { tableId, data, getRowId, getSearchText, facets = [], pageSize = 20, renderPreview, bulkActions } = props;
   const [url, setUrl] = useTableUrlState(facets.map((f) => f.columnId));
   const prefsKey = `dt:${tableId}:prefs`;
-  const [prefs, setPrefs] = useState<Prefs>(() => {
-    if (typeof window === "undefined") return { hidden: {}, density: "compact" };
-    try { return { hidden: {}, density: "compact", ...(JSON.parse(localStorage.getItem(prefsKey) ?? "{}") as Partial<Prefs>) }; } catch { return { hidden: {}, density: "compact" }; }
-  });
-  useEffect(() => { try { localStorage.setItem(prefsKey, JSON.stringify(prefs)); } catch { /* bỏ qua */ } }, [prefs, prefsKey]);
+  const defaultPrefs: Prefs = { hidden: {}, density: "compact" };
+  const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  // Đọc sau khi mount để HTML server và client đầu tiên khớp nhau (tránh lệch hydration)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(prefsKey) ?? "{}") as Partial<Prefs>;
+      setPrefs({ ...defaultPrefs, ...saved });
+    } catch { /* dùng mặc định */ }
+    setPrefsLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefsKey]);
+  // Chỉ ghi sau khi đã đọc, để mặc định không đè lên lựa chọn đã lưu
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    try { localStorage.setItem(prefsKey, JSON.stringify(prefs)); } catch { /* bỏ qua */ }
+  }, [prefs, prefsKey, prefsLoaded]);
   const [selection, setSelection] = useState<RowSelectionState>({});
 
   const q = String(url.q ?? "");
@@ -48,6 +60,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const columnFilters: ColumnFiltersState = facets
     .map((f) => ({ id: f.columnId, value: (url[`f.${f.columnId}`] as unknown as string[]) ?? [] }))
     .filter((f) => f.value.length > 0);
+  const filterKey = `${q}|${columnFilters.map((f) => `${f.id}=${(f.value as string[]).join(",")}`).join("&")}`;
+  useEffect(() => {
+    setSelection({});
+  }, [filterKey]);
   const sortParam = String(url.sort ?? "");
   const sorting: SortingState = sortParam ? [{ id: sortParam.split(".")[0]!, desc: sortParam.endsWith(".desc") }] : [];
   const pageIndex = Math.max(0, Number(url.trang ?? 1) - 1);
@@ -86,7 +102,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   });
 
   const filteredCount = table.getFilteredRowModel().rows.length;
-  const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original);
+  const selectedRows = table.getFilteredSelectedRowModel().rows.map((r) => r.original);
   const anyFilter = q !== "" || columnFilters.length > 0;
   const clearFilters = () => void setUrl({ q: null, trang: null, ...Object.fromEntries(facets.map((f) => [`f.${f.columnId}`, null])) });
   const currentQuery = [

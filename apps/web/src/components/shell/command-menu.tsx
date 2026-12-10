@@ -4,10 +4,18 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { normalizeVi } from "@/components/patterns/data-table/normalize";
 import { iconFor, type NavGroupData } from "./nav-config";
 
 export interface CommandEntity { id: string; label: string; hint: string; href: string; group: "Nhân viên" | "Mục tiêu" }
 export interface CommandAction { label: string; href: string }
+
+/** Tìm không dấu: "nguyen" khớp "Nguyễn" */
+const viFilter = (value: string, search: string, keywords?: string[]) => {
+  const hay = normalizeVi(`${value} ${(keywords ?? []).join(" ")}`);
+  const tokens = normalizeVi(search).split(/\s+/).filter(Boolean);
+  return tokens.every((t) => hay.includes(t)) ? 1 : 0;
+};
 
 export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; entities: CommandEntity[]; actions: CommandAction[] }) {
   const [open, setOpen] = useState(false);
@@ -26,7 +34,7 @@ export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; e
         <Search aria-hidden className="size-4" /><span className="hidden md:inline">Tìm nhanh</span>
         <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[11px] md:inline">Ctrl K</kbd>
       </Button>
-      <CommandDialog open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu hoặc chạy lệnh">
+      <CommandDialog filter={viFilter} open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu hoặc chạy lệnh">
         <CommandInput placeholder="Tìm nhân viên, mục tiêu hoặc lệnh" />
         <CommandList>
           <CommandEmpty>Không tìm thấy kết quả phù hợp.</CommandEmpty>

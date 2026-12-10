@@ -94,4 +94,22 @@ describe("DataTable", () => {
     expect(screen.getByText("Không có kết quả phù hợp với bộ lọc")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xóa bộ lọc" })).toBeInTheDocument();
   });
+  it("đổi bộ lọc thì bỏ chọn, thao tác hàng loạt không chạm dòng bị ẩn", async () => {
+    const seen: string[][] = [];
+    setup("", { bulkActions: (sel) => { seen.push(sel.map((r) => r.id)); return <span>{sel.length} dòng</span>; } });
+    await userEvent.click(within(bodyRows()[0]!).getByRole("checkbox"));
+    await userEvent.click(within(bodyRows()[1]!).getByRole("checkbox"));
+    expect(screen.getByText("Đã chọn 2")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("group", { name: "Bộ lọc" })).getByRole("button", { name: /Trạng thái/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /Đã nghỉ/ }));
+    expect(screen.queryByText(/^Đã chọn/)).not.toBeInTheDocument();
+    expect(seen.every((ids) => ids.every((id) => ["r1", "r2", "r3"].includes(id)))).toBe(true);
+  });
+  it("tùy chọn cột nhớ sau khi mount lại và mặc định không đè lên dữ liệu đã lưu", async () => {
+    localStorage.setItem("dt:t:prefs", JSON.stringify({ hidden: { branch: false }, density: "comfortable" }));
+    setup();
+    expect(await screen.findByText("25 kết quả")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Chi nhánh" })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("dt:t:prefs")!)).toEqual({ hidden: { branch: false }, density: "comfortable" });
+  });
 });
