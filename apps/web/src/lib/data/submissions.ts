@@ -57,6 +57,8 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
   if (slot.siteId !== scope.siteId) return fail(403, "FORBIDDEN");
   if (db.submissions.some((s) => s.slotId === slot.id)) return fail(409, "SLOT_DONE");
 
+  // Thiết kế có chủ đích: trạng thái ô tính theo giờ chụp trên thiết bị (capturedAt), không giới hạn lùi giờ,
+  // vì ảnh chụp offline phải giữ giờ chụp thật. Giảm thiểu: chênh lệch giờ thiết bị/server hiện cho chỉ huy ở chi tiết ô.
   const captured = new Date(v.capturedAt);
   if (captured.getTime() > ctx.now.getTime() + CLOCK_TOLERANCE_MS) return fail(422, "CLOCK_AHEAD");
   const timing = classifyCapture(slot, captured);
@@ -73,10 +75,14 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
 
   const bytes = v.photos.map((p) => Buffer.from(p.dataUrl.slice(p.dataUrl.indexOf(",") + 1), "base64"));
   if (bytes.some((b) => b.length === 0 || b.length > MAX_PHOTO_BYTES)) return fail(413, "PHOTO_TOO_LARGE");
+  if (bytes.some((b) => !(b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff))) {
+    return fail(400, "INVALID", { fieldErrors: { photos: "Ảnh phải là tệp JPEG hợp lệ" } });
+  }
   const hashes = bytes.map((b) => sha256Hex(b));
   const used = new Set(db.submissions.flatMap((s) => s.photoHashes));
   if (new Set(hashes).size !== hashes.length || hashes.some((h) => used.has(h))) return fail(409, "DUPLICATE_PHOTO");
 
+  // aHash do client gửi nên cờ "ảnh gần giống" chỉ là tín hiệu yếu; ảnh trùng hệt vẫn bị chặn bằng SHA-256 tính ở server.
   const siteSlotIds = new Set(db.slots.filter((s) => s.siteId === slot.siteId).map((s) => s.id));
   const siteAHashes = db.submissions.filter((s) => siteSlotIds.has(s.slotId)).flatMap((s) => s.photoAHashes ?? []);
   const nearDuplicate = v.photos.some((p) => siteAHashes.some((h) => hammingHex(h, p.aHash) <= NEAR_DUPLICATE_MAX_DISTANCE));

@@ -10,7 +10,7 @@ const openSlotId = () => {
 };
 const body = (clientId: string) => ({
   clientId, slotId: openSlotId(), capturedAt: "2026-12-10T21:31:00+07:00",
-  photos: [{ dataUrl: `data:image/jpeg;base64,${Buffer.from("anh-api").toString("base64")}`, aHash: "0123456789abcdef" }],
+  photos: [{ dataUrl: `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("anh-api")]).toString("base64")}`, aHash: "0123456789abcdef" }],
   answers: seedNow().checklists[0]!.items.map((it) => ({ itemId: it.id, result: "safe" })),
 });
 

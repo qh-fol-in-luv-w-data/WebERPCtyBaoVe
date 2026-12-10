@@ -11,7 +11,8 @@ const slotAt = (siteId: string, pointCode: string, opensAt: string) => {
   return db.slots.find((s) => s.patrolPointId === point.id && s.slotDate === TODAY && s.opensAt === opensAt)!;
 };
 const open = (code: string) => slotAt(IDS.sites.s1, code, `${TODAY}T20:00:00+07:00`);
-const photo = (seed: string, aHash = "0123456789abcdef") => ({ dataUrl: `data:image/jpeg;base64,${Buffer.from(`anh-${seed}`).toString("base64")}`, aHash });
+const JPEG_HEAD = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+const photo = (seed: string, aHash = "0123456789abcdef") => ({ dataUrl: `data:image/jpeg;base64,${Buffer.concat([JPEG_HEAD, Buffer.from(`anh-${seed}`)]).toString("base64")}`, aHash });
 const allSafe = () => getDb().checklists[0]!.items.map((it) => ({ itemId: it.id, result: "safe" as const }));
 const input = (over: Record<string, unknown> = {}) => ({
   clientId: `c-${Math.random().toString(36).slice(2, 12)}`, slotId: open("S01-P1").id, capturedAt: `${TODAY}T21:32:00+07:00`,
@@ -115,7 +116,7 @@ describe("nộp tuần tra – bảo mật bổ sung", () => {
   });
   it("ảnh vượt 1,5 MB → 413; dữ liệu ảnh không phải base64 / không phải JPEG → 400", () => {
     const ctx = ctxFor(IDS.users.guardS1);
-    const big = { dataUrl: `data:image/jpeg;base64,${Buffer.alloc(1_600_000, 65).toString("base64")}`, aHash: "0123456789abcdef" };
+    const big = { dataUrl: `data:image/jpeg;base64,${Buffer.concat([JPEG_HEAD, Buffer.alloc(1_600_000, 65)]).toString("base64")}`, aHash: "0123456789abcdef" };
     expect(submitPatrol(ctx, input({ photos: [big] }))).toMatchObject({ httpStatus: 413, code: "PHOTO_TOO_LARGE" });
     expect(submitPatrol(ctx, input({ photos: [{ dataUrl: "data:image/jpeg;base64,@@@@", aHash: "0123456789abcdef" }] }))).toMatchObject({ httpStatus: 400, code: "INVALID" });
     expect(submitPatrol(ctx, input({ photos: [{ dataUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", aHash: "0123456789abcdef" }] }))).toMatchObject({ httpStatus: 400, code: "INVALID" });
@@ -125,5 +126,24 @@ describe("nộp tuần tra – bảo mật bổ sung", () => {
   it("kiểu dữ liệu sai (không phải object, số, mảng) → 400 không ném lỗi", () => {
     const ctx = ctxFor(IDS.users.guardS1);
     for (const raw of [null, 42, "x", [], { clientId: 1, slotId: {}, photos: "a" }]) expect(submitPatrol(ctx, raw)).toMatchObject({ ok: false, httpStatus: 400, code: "INVALID" });
+  });
+});
+
+describe("nộp tuần tra – byte đầu JPEG và giờ thiết bị", () => {
+  beforeEach(() => resetDb({ now: DEMO_NOW }));
+
+  it("byte không phải JPEG (dù có tiền tố data:image/jpeg) → 400, không ghi bản ghi", () => {
+    const fake = { dataUrl: `data:image/jpeg;base64,${Buffer.from("<svg onload=alert(1)>").toString("base64")}`, aHash: "0123456789abcdef" };
+    const before = getDb().submissions.length;
+    expect(submitPatrol(ctxFor(IDS.users.guardS1), input({ photos: [fake] }))).toMatchObject({ ok: false, httpStatus: 400, code: "INVALID", fieldErrors: { photos: "Ảnh phải là tệp JPEG hợp lệ" } });
+    expect(getDb().submissions).toHaveLength(before);
+  });
+  it("giờ chụp lùi so với giờ server (chụp offline) vẫn được tính theo giờ thiết bị; lưu cả hai giờ", () => {
+    setNow(`${TODAY}T22:50:00+07:00`);
+    const res = submitPatrol(ctxFor(IDS.users.guardS1), input({ capturedAt: `${TODAY}T21:50:00+07:00` }));
+    expect(res).toMatchObject({ ok: true, data: { status: "on_time" } });
+    const sub = getDb().submissions.at(-1)!;
+    expect(sub.capturedAtDevice).toBe(`${TODAY}T21:50:00+07:00`);
+    expect(sub.receivedAtServer).toBe(`${TODAY}T22:50:00+07:00`);
   });
 });
