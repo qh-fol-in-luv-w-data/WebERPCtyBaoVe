@@ -1,23 +1,24 @@
 import { NextResponse } from "next/server";
-import { recordAudit } from "@/lib/data/audit";
-import { getCtx } from "@/lib/data/context";
+import { exportLaborBookCsv } from "@/lib/data/labor-book";
 import { ForbiddenError } from "@/lib/data/errors";
-import { LABOR_BOOK_COLUMNS, laborBookRows, toCsv } from "@/lib/data/labor-book";
-import { toVnDate } from "@/lib/domain/time";
+import { getCurrentUser } from "@/lib/data/session";
+import { can } from "@/lib/domain/permissions";
+import { getDb, getNow } from "@/lib/mock/store";
 
 export const dynamic = "force-dynamic";
 
+const deny = (status: number, msg: string) => new NextResponse(msg, { status, headers: { "Cache-Control": "no-store" } });
+
 export async function GET(req: Request) {
-  const ctx = await getCtx("labor_book.read");
+  const user = await getCurrentUser();
+  if (!user) return deny(401, "Chưa đăng nhập");
+  if (!can(user, "labor_book.read")) return deny(403, "Không có quyền");
   const branchId = new URL(req.url).searchParams.get("cn") || null;
   try {
-    const rows = laborBookRows(ctx, { branchId });
-    const code = branchId ? ctx.db.branches.find((b) => b.id === branchId)!.code : "TAT-CA";
-    recordAudit(ctx.db, { userId: ctx.user.id, action: "labor_book.export", entityType: "report", entityId: "so-quan-ly-lao-dong", summary: `Xuất sổ quản lý lao động (${code}, ${rows.length} dòng)`, before: null, after: { branchId } });
-    const csv = toCsv(["STT", ...LABOR_BOOK_COLUMNS], rows.map((r, i) => [String(i + 1), ...r.cells]));
-    return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="so-quan-ly-lao-dong-${code}-${toVnDate(ctx.now)}.csv"` } });
+    const { csv, filename } = exportLaborBookCsv({ db: getDb(), user, scope: user.scope, now: getNow() }, branchId);
+    return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store" } });
   } catch (e) {
-    if (e instanceof ForbiddenError) return new NextResponse("Không có quyền", { status: 403 });
+    if (e instanceof ForbiddenError) return deny(403, "Không có quyền");
     throw e;
   }
 }

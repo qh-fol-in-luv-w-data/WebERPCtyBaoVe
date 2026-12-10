@@ -29,3 +29,26 @@ test("chỉ huy không có quyền xem sổ", async ({ page }) => {
   await page.goto("/nhan-su/so-quan-ly-lao-dong");
   await expect(page).toHaveURL(/\/khong-co-quyen$/);
 });
+
+test("route CSV: quản lý HN tải được, CCCD bị che, no-store", async ({ page }) => {
+  await loginAs(page, IDS.users.managerHn);
+  const res = await page.request.get(`/api/xuat/so-quan-ly-lao-dong?cn=${IDS.branches.hn}`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  const text = await res.text();
+  expect(text).toMatch(/999•+\d{3}/);
+  expect(text).not.toMatch(/999\d{9}/);
+});
+
+test("route CSV: cn ngoài phạm vi, chỉ huy và chưa đăng nhập không nhận CSV", async ({ page, request }) => {
+  await loginAs(page, IDS.users.managerHn);
+  const out = await page.request.get(`/api/xuat/so-quan-ly-lao-dong?cn=${IDS.branches.hcm}`, { maxRedirects: 0 });
+  expect(out.status()).toBe(403);
+  expect(await out.text()).not.toContain("STT");
+  await page.context().clearCookies();
+  await loginAs(page, IDS.users.commanderS1);
+  const cmd = await page.request.get("/api/xuat/so-quan-ly-lao-dong", { maxRedirects: 0 });
+  expect(cmd.status()).toBe(403);
+  const anon = await request.get("/api/xuat/so-quan-ly-lao-dong", { maxRedirects: 0 });
+  expect(anon.status()).toBe(401);
+});

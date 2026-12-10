@@ -3,6 +3,8 @@ import { maskIdNumber } from "@/lib/domain/employee-schema";
 import { formatDate } from "@/lib/domain/format";
 import { can, inScope } from "@/lib/domain/permissions";
 import type { ID } from "@/lib/domain/types";
+import { toVnDate } from "@/lib/domain/time";
+import { recordAudit } from "./audit";
 import { ForbiddenError } from "./errors";
 import { requirePerm } from "./guards";
 import type { Ctx } from "./types";
@@ -68,7 +70,24 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
     });
 }
 
+/** Chống chèn công thức (CSV injection): ô bắt đầu bằng = + - @ tab CR được thêm dấu ' phía trước */
+export function neutralizeFormula(v: string): string {
+  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+}
+
 export function toCsv(header: readonly string[], rows: string[][]): string {
-  const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
-  return `﻿${[header as string[], ...rows].map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+  const cell = (v: string) => {
+    const t = neutralizeFormula(v);
+    return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
+  return `\uFEFF${[header as string[], ...rows].map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
+/** Tạo CSV sổ lao động và ghi audit; ném ForbiddenError nếu thiếu quyền hoặc ngoài phạm vi */
+export function exportLaborBookCsv(ctx: Ctx, branchId: ID | null): { csv: string; filename: string } {
+  const rows = laborBookRows(ctx, { branchId });
+  const code = branchId ? (ctx.db.branches.find((b) => b.id === branchId)?.code ?? "TAT-CA") : "TAT-CA";
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "labor_book.export", entityType: "report", entityId: "so-quan-ly-lao-dong", summary: `Xuất sổ quản lý lao động (${code}, ${rows.length} dòng)`, before: null, after: { branchId } });
+  const csv = toCsv(["STT", ...LABOR_BOOK_COLUMNS], rows.map((r, i) => [String(i + 1), ...r.cells]));
+  return { csv, filename: `so-quan-ly-lao-dong-${code}-${toVnDate(ctx.now)}.csv` };
 }
