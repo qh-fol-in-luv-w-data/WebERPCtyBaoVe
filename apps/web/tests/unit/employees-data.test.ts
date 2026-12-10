@@ -79,6 +79,26 @@ describe("hồ sơ nhân sự – ghi", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.fieldErrors?.idNumber).toMatch(/đã có trong hồ sơ NV0001/);
   });
+  it("trùng CCCD: quản lý HN (thiếu quyền nhạy cảm) với CCCD của chi nhánh khác chỉ nhận thông báo chung, không lộ mã hồ sơ", () => {
+    const other = getDb().employees.find((x) => x.branchId !== IDS.branches.hn)!;
+    const res = createEmployee(ctxFor(IDS.users.managerHn), { ...newEmployee, idNumber: other.idNumber });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.idNumber).toBe("Số CCCD này đã có trong hệ thống");
+      expect(res.fieldErrors?.idNumber).not.toContain(other.code);
+    }
+    expect(getDb().employees.filter((x) => x.idNumber === other.idNumber)).toHaveLength(1);
+  });
+  it("trùng CCCD: nhân sự (đủ quyền và phạm vi) thấy mã hồ sơ; sửa CCCD (idDocs) cũng dùng đúng quy tắc", () => {
+    const hr = ctxFor(IDS.users.hr);
+    const res = createEmployee(hr, { ...newEmployee, idNumber: byCode("NV0001").idNumber });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.fieldErrors?.idNumber).toBe("Số CCCD này đã có trong hồ sơ NV0001");
+    const e = getDb().employees.find((x) => x.code !== "NV0001")!;
+    const upd = updateEmployeeSection(hr, e.id, "idDocs", { idNumber: byCode("NV0001").idNumber, idIssueDate: e.idIssueDate, idIssuePlace: e.idIssuePlace, socialInsuranceNo: "" });
+    expect(upd.ok).toBe(false);
+    if (!upd.ok) expect(upd.fieldErrors?.idNumber).toBe("Số CCCD này đã có trong hồ sơ NV0001");
+  });
   it("chỉ huy không tạo được; quản lý HN không tạo được hồ sơ chi nhánh HCM", () => {
     expect(() => createEmployee(ctxFor(IDS.users.commanderS1), newEmployee)).toThrow(ForbiddenError);
     expect(() => createEmployee(ctxFor(IDS.users.managerHn), { ...newEmployee, branchId: IDS.branches.hcm })).toThrow(ForbiddenError);

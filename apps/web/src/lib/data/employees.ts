@@ -12,7 +12,7 @@ import { nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
 import { assertEmployeeInScope, assertSiteInScope, requirePerm } from "./guards";
-import { employeesInScope } from "./scope";
+import { employeesInScope, employeeTarget } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
@@ -137,9 +137,12 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
   };
 }
 
-function duplicateIdError(db: Db, idNumber: string, exceptId?: ID): string | null {
-  const other = db.employees.find((x) => x.idNumber === idNumber && x.id !== exceptId);
-  return other ? `Số CCCD này đã có trong hồ sơ ${other.code}` : null;
+/** Chỉ nêu mã hồ sơ trùng khi người dùng có quyền xem nhạy cảm và hồ sơ đó nằm trong phạm vi của họ; ngược lại không lộ sự tồn tại của hồ sơ khác. */
+function duplicateIdError(ctx: Ctx, idNumber: string, exceptId?: ID): string | null {
+  const other = ctx.db.employees.find((x) => x.idNumber === idNumber && x.id !== exceptId);
+  if (!other) return null;
+  const canName = can(ctx.user, "employee.read_sensitive") && inScope(ctx.user.scope, employeeTarget(ctx.db, other.id));
+  return canName ? `Số CCCD này đã có trong hồ sơ ${other.code}` : "Số CCCD này đã có trong hệ thống";
 }
 
 export function createEmployee(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; code: string }> {
@@ -150,7 +153,7 @@ export function createEmployee(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; c
   const { db } = ctx;
   if (!db.branches.some((b) => b.id === v.branchId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { branchId: "Chọn chi nhánh" } };
   if (!inScope(ctx.user.scope, { branchId: v.branchId, siteIds: [] })) throw new ForbiddenError("Bạn chỉ tạo được hồ sơ trong chi nhánh mình phụ trách.");
-  const dup = duplicateIdError(db, v.idNumber);
+  const dup = duplicateIdError(ctx, v.idNumber);
   if (dup) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { idNumber: dup } };
 
   const maxNo = Math.max(0, ...db.employees.map((x) => Number(x.code.slice(2)) || 0));
@@ -183,7 +186,7 @@ export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw
   const values = parsed.data as Record<string, unknown>;
 
   if (section === "idDocs") {
-    const dup = duplicateIdError(db, String(values.idNumber), id);
+    const dup = duplicateIdError(ctx, String(values.idNumber), id);
     if (dup) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { idNumber: dup } };
   }
   if (section === "position" && !db.branches.some((b) => b.id === String(values.branchId))) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { branchId: "Chọn chi nhánh" } };
