@@ -20,7 +20,7 @@ import { ViewOptions, type Density } from "./view-options";
 export interface FacetConfig { columnId: string; title: string; options: { value: string; label: string }[] }
 export interface DataTableProps<T> {
   tableId: string; data: T[]; columns: ColumnDef<T, unknown>[]; getRowId: (row: T) => string; getSearchText: (row: T) => string;
-  searchPlaceholder: string; facets?: FacetConfig[]; pageSize?: number;
+  searchPlaceholder: string; label?: string; facets?: FacetConfig[]; pageSize?: number;
   renderPreview?: (row: T) => React.ReactNode; previewTitle?: (row: T) => string;
   bulkActions?: (rows: T[], clear: () => void) => React.ReactNode; emptyState?: React.ReactNode; toolbarExtra?: React.ReactNode;
 }
@@ -28,7 +28,7 @@ export interface DataTableProps<T> {
 interface Prefs { hidden: VisibilityState; density: Density }
 
 export function DataTable<T>(props: DataTableProps<T>) {
-  const { tableId, data, getRowId, getSearchText, facets = [], pageSize = 20, renderPreview, bulkActions } = props;
+  const { tableId, data, getRowId, getSearchText, facets = [], pageSize = 20, renderPreview, bulkActions, label = "Bảng dữ liệu" } = props;
   const [url, setUrl] = useTableUrlState(facets.map((f) => f.columnId));
   const prefsKey = `dt:${tableId}:prefs`;
   const defaultPrefs: Prefs = { hidden: {}, density: "compact" };
@@ -165,8 +165,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <Table>
+      <Table regionLabel={label} containerClassName="rounded-lg border bg-card">
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
@@ -205,8 +204,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
-      </div>
+      </Table>
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span className="tabular">{filteredCount} kết quả</span>

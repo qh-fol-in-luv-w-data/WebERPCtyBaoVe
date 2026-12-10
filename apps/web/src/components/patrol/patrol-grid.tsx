@@ -4,6 +4,7 @@ import { formatDate, formatTime } from "@/lib/domain/format";
 import type { BoardCell } from "@/lib/data/patrol";
 import type { SlotStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 const LEGEND: SlotStatus[] = ["on_time", "late", "missed", "unsafe", "pending_sync", "upcoming"];
 
@@ -29,7 +30,7 @@ export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; vari
   const size = variant === "admin" ? "size-7" : "size-6";
   if (board.rows.length === 0) return <p className="text-sm text-muted-foreground">Mục tiêu chưa có điểm tuần tra.</p>;
   return (
-    <div className="overflow-x-auto">
+    <ScrollRegion label={`Lưới tuần tra ${board.site.name} ngày ${formatDate(board.date)}`}>
       <table className="border-separate border-spacing-1 text-xs">
         <caption className="sr-only">Lưới tuần tra {board.site.name} ngày {formatDate(board.date)}</caption>
         <thead>
@@ -65,6 +66,6 @@ export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; vari
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }

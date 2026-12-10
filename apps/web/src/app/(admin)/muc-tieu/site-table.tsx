@@ -18,5 +18,5 @@ const columns: ColumnDef<SiteRow, unknown>[] = [
 
 export function SiteTable({ rows }: { rows: SiteRow[] }) {
   const branches = [...new Map(rows.map((r) => [r.branchId, { value: r.branchId, label: r.branchName }])).values()];
-  return <DataTable<SiteRow> tableId="muc-tieu" data={rows} columns={columns} getRowId={(r) => r.id} getSearchText={(r) => `${r.name} ${r.code} ${r.customerName}`} searchPlaceholder="Tìm mục tiêu, khách hàng" facets={[{ columnId: "branchId", title: "Chi nhánh", options: branches }]} />;
+  return <DataTable<SiteRow> tableId="muc-tieu" label="Danh sách mục tiêu" data={rows} columns={columns} getRowId={(r) => r.id} getSearchText={(r) => `${r.name} ${r.code} ${r.customerName}`} searchPlaceholder="Tìm mục tiêu, khách hàng" facets={[{ columnId: "branchId", title: "Chi nhánh", options: branches }]} />;
 }

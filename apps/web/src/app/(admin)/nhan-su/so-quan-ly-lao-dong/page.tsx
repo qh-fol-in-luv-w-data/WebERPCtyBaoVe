@@ -23,8 +23,7 @@ export default async function LaborBookPage({ searchParams }: { searchParams: Pr
         <p className="text-sm text-muted-foreground">{rows.length} người lao động</p>
       </div>
       <p className="text-xs text-muted-foreground">Cột Tiền lương, Nâng bậc nâng lương, Số ngày nghỉ, Số giờ làm thêm có dữ liệu khi triển khai module Ca, công, lương (đợt 3). Cột Tai nạn lao động chưa có nguồn dữ liệu.</p>
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <Table className="text-xs">
+      <Table className="text-xs" containerClassName="rounded-lg border bg-card">
           <TableCaption className="sr-only">Sổ quản lý lao động</TableCaption>
           <TableHeader><TableRow><TableHead>STT</TableHead>{LABOR_BOOK_COLUMNS.map((c) => <TableHead key={c} className="min-w-[10rem] align-bottom whitespace-normal">{c}</TableHead>)}</TableRow></TableHeader>
           <TableBody>
@@ -32,8 +31,7 @@ export default async function LaborBookPage({ searchParams }: { searchParams: Pr
               <TableRow key={r.employeeId}><TableCell className="tabular">{i + 1}</TableCell>{r.cells.map((c, j) => <TableCell key={j} className="align-top whitespace-normal">{c}</TableCell>)}</TableRow>
             ))}
           </TableBody>
-        </Table>
-      </div>
+      </Table>
     </>
   );
 }

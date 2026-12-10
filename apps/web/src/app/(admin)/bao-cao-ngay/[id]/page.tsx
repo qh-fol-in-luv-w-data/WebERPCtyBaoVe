@@ -13,7 +13,7 @@ export default async function DailyReportPage({ params }: { params: Promise<{ id
   const r = guardPage(() => getDailyReport(ctx, id));
   const status = r.data.report.status;
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <DailyReportView data={r.data} variant="admin" />
       <aside className="no-print space-y-4 xl:sticky xl:top-20 xl:self-start" aria-label="Duyệt và gửi">
         {r.can.approve && (
