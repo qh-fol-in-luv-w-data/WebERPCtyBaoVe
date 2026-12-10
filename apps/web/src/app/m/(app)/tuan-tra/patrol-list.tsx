@@ -1,9 +1,13 @@
 "use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CircleDashed, Clock, ScanLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { SLOT_STATUS_META, type Tone } from "@/components/patterns/status-config";
 import type { GuardSlot } from "@/lib/data/guard";
 import { formatTime } from "@/lib/domain/format";
+import { CaptureSheet } from "./capture-sheet";
 
 function chip(s: GuardSlot, now: number): { label: string; tone: Tone; icon: typeof Clock } {
   if (s.state === "done" || s.state === "missed") { const m = SLOT_STATUS_META[s.status]; return { label: m.label, tone: m.tone, icon: m.icon }; }
@@ -27,25 +31,45 @@ function groupSlots<T extends { opensAt: string; dueAt: string; state: string }>
   return groups.sort((a, b) => a.rank - b.rank || (a.rank === 2 ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)));
 }
 
-export function PatrolList({ slots, now }: { slots: GuardSlot[]; now: number }) {
-  if (slots.length === 0) return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>;
+export function PatrolList({ slots, now, initialCapture }: { slots: GuardSlot[]; now: number; initialCapture?: string }) {
+  const router = useRouter();
+  const [capturing, setCapturing] = useState<string | null>(() =>
+    initialCapture && slots.some((s) => s.slotId === initialCapture && s.state === "open") ? initialCapture : null);
+  const openCapture = (slotId: string | null) => {
+    setCapturing(slotId);
+    const url = new URL(window.location.href);
+    if (slotId) url.searchParams.set("chup", slotId); else url.searchParams.delete("chup");
+    window.history.replaceState(null, "", url);          // không gọi server – vẫn chạy khi mất mạng
+  };
+  // Khi mất mạng, router.refresh() của Next thất bại sẽ chuyển sang điều hướng cứng (trang lỗi trình duyệt) → chỉ refresh khi có mạng
+  const refreshIfOnline = () => { if (navigator.onLine) router.refresh(); };
+  const current = slots.find((s) => s.slotId === capturing);
+
   return (
-    <div className="space-y-5">
-      {groupSlots(slots).map((g) => (
-        <section key={g.key} className="space-y-2">
-          <h2 className="font-mono text-sm font-semibold text-muted-foreground">{g.label}</h2>
-          <ul className="space-y-2">
-            {g.slots.map((s) => {
-              const c = chip(s, now);
-              return (
-                <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
-                  <div className="min-w-0"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="sm" tone={c.tone} icon={c.icon} label={c.label} /></div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <>
+      {slots.length === 0 ? (
+        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
+      ) : (
+        <div className="space-y-5">
+          {groupSlots(slots).map((g) => (
+            <section key={g.key} className="space-y-2">
+              <h2 className="font-mono text-sm font-semibold text-muted-foreground">{g.label}</h2>
+              <ul className="space-y-2">
+                {g.slots.map((s) => {
+                  const c = chip(s, now);
+                  return (
+                    <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
+                      <div className="min-w-0"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="sm" tone={c.tone} icon={c.icon} label={c.label} /></div>
+                      {s.state === "open" && <Button className="h-12 min-w-24 text-base" onClick={() => openCapture(s.slotId)}>Chụp</Button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {current && <CaptureSheet slot={current} onClose={() => { openCapture(null); refreshIfOnline(); }} />}
+    </>
   );
 }
