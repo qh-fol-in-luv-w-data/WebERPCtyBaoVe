@@ -41,6 +41,11 @@ describe("hồ sơ nhân sự – đọc", () => {
     expect(asCmd.contracts).toBeNull();
     expect(asHr.idNumberDisplay).toBe(asHr.employee.idNumber);
     expect(asCmd.idNumberDisplay).toMatch(/^999•+\d{3}$/);
+    expect(asCmd.employee.idNumber).not.toBe(asHr.employee.idNumber);
+    expect(asCmd.employee.idNumber).toMatch(/^999•+\d{3}$/);
+    expect(asHr.employee.idNumber).toBe(byCode("NV0002").idNumber);
+    expect(getDb().employees.find((x) => x.id === id)!.idNumber).toBe(asHr.employee.idNumber);
+    expect(getEmployeeDetail(ctxFor(IDS.users.admin), id).employee.idNumber).toBe(asHr.employee.idNumber);
   });
   it("quá trình công tác mới nhất trước, dòng hiện hành đánh dấu", () => {
     const d = getEmployeeDetail(ctxFor(IDS.users.hr), byCode("NV0002").id);
@@ -122,5 +127,26 @@ describe("hồ sơ nhân sự – ghi", () => {
     const d = getEmployeeDetail(ctx, e.id);
     expect(d.rewards[0]!.title).toBe("Nhân viên tiêu biểu tháng");
     expect(d.activity[0]!.summary).toBe("Thêm khen thưởng: Nhân viên tiêu biểu tháng");
+  });
+  it("chuyển vị trí sang chi nhánh không tồn tại trả lỗi trường, hồ sơ vẫn đọc được", () => {
+    const ctx = ctxFor(IDS.users.hr);
+    const e = byCode("NV0006");
+    const res = updateEmployeeSection(ctx, e.id, "position", { branchId: "b-khong-co", jobTitle: e.jobTitle, hireDate: e.hireDate });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.fieldErrors?.branchId).toBe("Chọn chi nhánh");
+    expect(() => getEmployeeDetail(ctx, e.id)).not.toThrow();
+  });
+  it("khen thưởng gắn mục tiêu không tồn tại bị từ chối; mục tiêu ngoài phạm vi bị chặn", () => {
+    const conduct = { kind: "reward", eventDate: "2026-12-05", title: "Khen", description: "Nội dung", decisionNo: "" };
+    const hr = ctxFor(IDS.users.hr);
+    const e = byCode("NV0010");
+    const unknown = addConduct(hr, e.id, { ...conduct, siteId: "s-khong-co" });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) expect(unknown.fieldErrors?.siteId).toBeDefined();
+    const mgr = ctxFor(IDS.users.managerHn);
+    const inHn = getDb().employees.find((x) => x.branchId === IDS.branches.hn && x.status === "active")!;
+    const otherSite = getDb().sites.find((x) => x.branchId !== IDS.branches.hn)!;
+    expect(() => addConduct(mgr, inHn.id, { ...conduct, siteId: otherSite.id })).toThrow(ForbiddenError);
+    expect(addConduct(hr, e.id, { ...conduct, siteId: otherSite.id }).ok).toBe(true);
   });
 });

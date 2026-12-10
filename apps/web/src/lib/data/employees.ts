@@ -11,7 +11,7 @@ import type {
 import { nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
-import { assertEmployeeInScope, requirePerm } from "./guards";
+import { assertEmployeeInScope, assertSiteInScope, requirePerm } from "./guards";
 import { employeesInScope } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -114,7 +114,7 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
   const account = e.userId ? db.users.find((u) => u.id === e.userId) : undefined;
   const names = userNames(db);
   return {
-    employee: e, branch: db.branches.find((b) => b.id === e.branchId)!, site, project,
+    employee: sensitive ? e : { ...e, idNumber: maskIdNumber(e.idNumber) }, branch: db.branches.find((b) => b.id === e.branchId)!, site, project,
     commanderName: commanderAssignment ? db.employees.find((x) => x.id === commanderAssignment.employeeId)?.fullName ?? null : null,
     history,
     emergency: db.employeeContacts.find((c) => c.employeeId === id && c.kind === "emergency") ?? null,
@@ -185,6 +185,7 @@ export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw
     const dup = duplicateIdError(db, String(values.idNumber), id);
     if (dup) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { idNumber: dup } };
   }
+  if (section === "position" && !db.branches.some((b) => b.id === String(values.branchId))) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { branchId: "Chọn chi nhánh" } };
   if (section === "position" && !inScope(ctx.user.scope, { branchId: String(values.branchId), siteIds: [] })) throw new ForbiddenError("Bạn chỉ chuyển hồ sơ trong chi nhánh mình phụ trách.");
 
   let d: ReturnType<typeof diff>;
@@ -243,6 +244,10 @@ export function addConduct(ctx: Ctx, employeeId: ID, raw: unknown): ActionResult
   assertEmployeeInScope(ctx, employeeId);
   const parsed = conductSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  if (parsed.data.siteId) {
+    if (!ctx.db.sites.some((x) => x.id === parsed.data.siteId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { siteId: "Chọn mục tiêu có trong danh sách" } };
+    assertSiteInScope(ctx, parsed.data.siteId);
+  }
   const c: ConductRecord = { id: nextId("cd"), employeeId, ...parsed.data };
   ctx.db.conduct.push(c);
   recordAudit(ctx.db, { userId: ctx.user.id, action: "conduct.create", entityType: "employee", entityId: employeeId, summary: `Thêm ${c.kind === "reward" ? "khen thưởng" : "kỷ luật"}: ${c.title}`, before: null, after: c });
