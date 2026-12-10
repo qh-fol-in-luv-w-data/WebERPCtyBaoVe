@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CircleUser, ShieldCheck } from "lucide-react";
+import { QueueOwnerProvider } from "@/components/mobile/queue-owner";
 import { NetworkBanner } from "@/components/mobile/network-banner";
 import { BottomTabs } from "@/components/mobile/bottom-tabs";
 import { guardPage } from "@/lib/data/page-guard";
@@ -16,6 +17,7 @@ export default async function MobileLayout({ children }: { children: React.React
   // Chặn một lần ở layout: cần patrol.submit, phạm vi mục tiêu và hồ sơ nhân viên
   guardPage(() => guardSiteId({ db: getDb(), user, scope: user.scope, now: getNow() }));
   return (
+    <QueueOwnerProvider ownerId={user.id}>
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-background">
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-card px-4">
         <span className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden className="size-5 text-primary" />Tuần tra</span>
@@ -27,5 +29,6 @@ export default async function MobileLayout({ children }: { children: React.React
       <main id="noi-dung" className="flex-1 space-y-4 px-4 pt-4 pb-24">{children}</main>
       <BottomTabs />
     </div>
+    </QueueOwnerProvider>
   );
 }

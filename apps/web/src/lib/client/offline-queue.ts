@@ -3,7 +3,11 @@ import type { SlotStatus } from "@/lib/domain/types";
 import { isAuthExpired, isRetryable, postSubmission } from "./submission-sender";
 
 export interface QueueItem {
-  clientId: string; slotId: string; pointLabel: string; capturedAt: string; payload: SubmissionPayload;
+  clientId: string; slotId: string; pointLabel: string; capturedAt: string;
+  /** Tài khoản đã chụp (id từ phiên server lúc xếp hàng). Chỉ chủ sở hữu mới được gửi/xem mục này */
+  ownerId: string;
+  /** Chỉ có khi `pending`; mục `sent`/`rejected` bỏ payload (ảnh) để không phình IndexedDB */
+  payload?: SubmissionPayload;
   state: "pending" | "sent" | "rejected"; status?: SlotStatus; error?: string; updatedAt: number;
   /** Phiên đăng nhập hết hạn khi gửi: giữ nguyên mục, chờ đăng nhập lại */
   authRequired?: boolean;
@@ -46,24 +50,36 @@ export async function listItems(): Promise<QueueItem[]> {
   return items.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt));
 }
 
-export async function pruneSent(maxAgeMs = 24 * 3_600_000): Promise<void> {
-  const cutoff = Date.now() - maxAgeMs;
-  for (const it of await listItems()) if (it.state === "sent" && it.updatedAt < cutoff) await run("readwrite", (s) => s.delete(it.clientId));
+/** Xóa mục `sent` quá 24 giờ và mục `rejected` quá 7 ngày; mục `pending` không bao giờ bị xóa */
+export async function pruneSent(maxAgeMs = 24 * 3_600_000, maxRejectedAgeMs = 7 * 24 * 3_600_000): Promise<void> {
+  const now = Date.now();
+  for (const it of await listItems()) {
+    const expired = (it.state === "sent" && it.updatedAt < now - maxAgeMs) || (it.state === "rejected" && it.updatedAt < now - maxRejectedAgeMs);
+    if (expired) await run("readwrite", (s) => s.delete(it.clientId));
+  }
 }
 
-let flushing: Promise<void> | null = null;
+/** Bỏ payload (ảnh) khi mục đã có kết quả cuối */
+function stripPayload(item: QueueItem): Omit<QueueItem, "payload"> {
+  const { payload: _p, ...rest } = item; void _p;
+  return rest;
+}
+
+const flushing = new Map<string, Promise<void>>();   // mỗi tài khoản một lượt flush
 
 /**
- * Gửi lần lượt các mục `pending`, cũ nhất trước. Mỗi mục gửi lại đúng payload (đúng clientId, capturedAt lúc chụp) nên server xử lý idempotent.
+ * Gửi lần lượt các mục `pending` của `ownerId`, cũ nhất trước; mục của tài khoản khác giữ nguyên (không gửi, không từ chối). Mỗi mục gửi lại đúng payload (đúng clientId, capturedAt lúc chụp) nên server xử lý idempotent.
  * - 2xx: `sent`. 4xx nghiệp vụ/dữ liệu: `rejected` kèm thông báo server, không thử lại.
  * - Mạng đứt: dừng. 401: giữ mục, đánh dấu cần đăng nhập, dừng. 5xx: giữ `pending`, thử mục kế, lần sau gửi lại.
  */
-export function flushQueue(): Promise<void> {
-  flushing ??= (async () => {
+export function flushQueue(ownerId: string): Promise<void> {
+  const running = flushing.get(ownerId);
+  if (running) return running;
+  const job = (async () => {
     try {
-      const pending = (await listItems()).filter((i) => i.state === "pending").sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
+      const pending = (await listItems()).filter((i) => i.state === "pending" && i.ownerId === ownerId && i.payload).sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
       for (const item of pending) {
-        const r = await postSubmission(item.payload);
+        const r = await postSubmission(item.payload!);
         if (r.kind === "network") break;
         if (isAuthExpired(r) && r.kind === "rejected") {
           await putItem({ ...item, authRequired: true, error: r.error, updatedAt: Date.now() });
@@ -73,16 +89,17 @@ export function flushQueue(): Promise<void> {
           await putItem({ ...item, authRequired: undefined, error: "Máy chủ chưa nhận được lượt chụp, sẽ tự thử lại.", updatedAt: Date.now() });
           continue;
         }
-        const { authRequired: _a, error: _e, ...rest } = item; void _a; void _e;
+        const { authRequired: _a, error: _e, ...rest } = stripPayload(item) as QueueItem; void _a; void _e;
         await putItem(r.kind === "sent"
           ? { ...rest, state: "sent", status: r.status, updatedAt: Date.now() }
           : { ...rest, state: "rejected", error: r.kind === "rejected" ? r.error : "Gửi không thành công.", updatedAt: Date.now() });
       }
     } finally {
-      flushing = null;
+      flushing.delete(ownerId);
     }
   })();
-  return flushing;
+  flushing.set(ownerId, job);
+  return job;
 }
 
 export function subscribe(fn: () => void): () => void {

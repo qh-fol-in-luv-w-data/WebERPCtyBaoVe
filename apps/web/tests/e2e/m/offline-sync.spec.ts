@@ -95,3 +95,47 @@ test("hết phiên (401): giữ mục, hiện Đăng nhập lại để gửi, b
   await expect(item).toContainText("Đăng nhập lại để gửi");
   await expect(page.getByTestId("banner-mang")).toContainText("1 lượt chờ gửi");
 });
+
+// Dùng guardS4 (mục tiêu khác) để chứng minh lượt chụp của A không bị B gửi hay thấy
+test("máy dùng chung: A xếp hàng rồi đăng xuất (có hộp thoại xác nhận), B đăng nhập chỉ thấy số lượt thuộc tài khoản khác và không có request gửi clientId của A; A đăng nhập lại thì được gửi", async ({ page, context }) => {
+  const sentIds: string[] = [];
+  let blockSend = true;
+  await page.route("**/api/m/submissions", (route) => {
+    sentIds.push(route.request().postDataJSON().clientId);
+    return blockSend ? route.abort("failed") : route.continue();
+  });
+  await queueOneOffline(page, context);
+  const aClientId = sentIds.length === 0 ? null : sentIds[0];
+  expect(aClientId).toBeNull();   // offline: chưa có request nào
+  await context.setOffline(false);
+
+  await page.goto("/m/tai-khoan");
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Còn 1 lượt chụp chưa gửi. Nếu đăng xuất, chúng sẽ được gửi khi bạn đăng nhập lại.");
+  await confirm.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/\/m\/dang-nhap/);
+  const idOfA = sentIds[0];   // trang tuần tra đã thử gửi một lần (bị chặn mạng) trước khi đăng xuất
+  const before = sentIds.length;
+
+  await page.locator(`button[name="userId"][value="${IDS.users.guardS4}"]`).click();
+  await expect(page).not.toHaveURL(/dang-nhap/);
+  await page.goto("/m/dong-bo");
+  await expect(page.getByTestId("hang-doi-khac")).toHaveText("Có 1 lượt chụp thuộc tài khoản khác — đăng nhập đúng tài khoản để gửi.");
+  await expect(page.getByTestId("muc-hang-doi")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Cổng chính");
+  await expect(page.getByTestId("banner-mang")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(sentIds.length).toBe(before);
+  if (idOfA) expect(sentIds.slice(before)).not.toContain(idOfA);
+
+  // Quay lại đúng tài khoản A: lượt chụp được gửi
+  blockSend = false;
+  await page.goto("/m/tai-khoan");
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await page.locator(`button[name="userId"][value="${IDS.users.guardS1}"]`).click();
+  await expect(page).not.toHaveURL(/dang-nhap/);
+  await page.goto("/m/dong-bo");
+  await expect(page.getByTestId("muc-hang-doi")).toContainText("Đã gửi");
+  await expect(page.getByTestId("hang-doi-khac")).toHaveCount(0);
+});

@@ -4,16 +4,20 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { useQueue } from "@/components/mobile/use-queue";
+import { useQueueOwner } from "@/components/mobile/queue-owner";
 import { flushQueue } from "@/lib/client/offline-queue";
 import { formatDateTime } from "@/lib/domain/format";
 
 export function QueueList() {
-  const { items, online, ready, pending } = useQueue();
+  const ownerId = useQueueOwner();
+  const { items, online, ready, pending, otherPending } = useQueue();
   if (!ready) return <p className="text-sm text-muted-foreground">Đang đọc hàng đợi…</p>;
-  if (items.length === 0) return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Không có lượt chụp nào lưu trên máy trong 24 giờ qua.</p>;
+  const other = otherPending > 0 && <p data-testid="hang-doi-khac" className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">Có {otherPending} lượt chụp thuộc tài khoản khác — đăng nhập đúng tài khoản để gửi.</p>;
+  if (items.length === 0) return <>{other}<p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Không có lượt chụp nào lưu trên máy trong 24 giờ qua.</p></>;
   return (
     <div className="space-y-3">
-      {pending > 0 && <Button className="h-12 w-full" disabled={!online} onClick={() => void flushQueue()}><CloudUpload aria-hidden className="size-4" />{online ? "Gửi ngay" : "Chờ có mạng để gửi"}</Button>}
+      {other}
+      {pending > 0 && <Button className="h-12 w-full" disabled={!online} onClick={() => void flushQueue(ownerId)}><CloudUpload aria-hidden className="size-4" />{online ? "Gửi ngay" : "Chờ có mạng để gửi"}</Button>}
       <ul className="space-y-2">
         {items.map((it) => (
           <li key={it.clientId} data-testid="muc-hang-doi" data-state={it.state} className="space-y-1 rounded-xl border bg-card p-3">

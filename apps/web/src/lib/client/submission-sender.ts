@@ -27,18 +27,30 @@ export function isAuthExpired(r: SendOutcome | { kind: "network" }): boolean {
   return r.kind === "rejected" && r.httpStatus === 401;
 }
 
-export async function sendSubmission(payload: SubmissionPayload, meta: { pointLabel: string }): Promise<SendOutcome> {
-  const { putItem } = await import("./offline-queue");   // import động: tránh vòng import offline-queue ↔ submission-sender lúc nạp module
-  const base = { clientId: payload.clientId, slotId: payload.slotId, pointLabel: meta.pointLabel, capturedAt: payload.capturedAt, payload };
-  const queue = (extra: { error?: string; authRequired?: boolean } = {}) => putItem({ ...base, state: "pending", ...extra, updatedAt: Date.now() });
-  if (!navigator.onLine) { await queue(); return { kind: "queued" }; }
+export const STORAGE_ERROR = "Không lưu được trên máy. Giữ nguyên màn hình và thử lại khi có mạng.";
+
+export async function sendSubmission(payload: SubmissionPayload, meta: { pointLabel: string; ownerId: string }): Promise<SendOutcome> {
+  const base = { clientId: payload.clientId, slotId: payload.slotId, pointLabel: meta.pointLabel, capturedAt: payload.capturedAt, ownerId: meta.ownerId };
+  // Lưu hàng đợi: false nếu IndexedDB không dùng được (chế độ riêng tư, hết dung lượng...)
+  const queue = async (extra: { error?: string; authRequired?: boolean } = {}): Promise<boolean> => {
+    try {
+      const { putItem } = await import("./offline-queue");   // import động: tránh vòng import offline-queue ↔ submission-sender lúc nạp module
+      await putItem({ ...base, payload, state: "pending", ...extra, updatedAt: Date.now() });
+      return true;
+    } catch { return false; }
+  };
+  const storageFailed: SendOutcome = { kind: "rejected", code: "STORAGE", error: STORAGE_ERROR };
+  if (!navigator.onLine) return (await queue()) ? { kind: "queued" } : storageFailed;
   const r = await postSubmission(payload);
-  if (isRetryable(r)) { await queue(); return { kind: "queued" }; }
-  if (r.kind === "sent") { await putItem({ ...base, state: "sent", status: r.status, updatedAt: Date.now() }); return r; }
-  if (r.kind === "network") return { kind: "queued" };   // đã xử lý ở isRetryable; thu hẹp kiểu
+  if (r.kind === "network" || isRetryable(r)) return (await queue()) ? { kind: "queued" } : storageFailed;
+  if (r.kind === "sent") {
+    // Ghi lịch sử là phụ: server đã nhận thì luôn trả sent dù IndexedDB lỗi
+    try { const { putItem } = await import("./offline-queue"); await putItem({ ...base, state: "sent", status: r.status, updatedAt: Date.now() }); } catch { /* bỏ qua */ }
+    return r;
+  }
   if (isAuthExpired(r) && r.kind === "rejected") {
     // Phiên hết hạn: giữ dữ liệu trong hàng đợi, không làm mất lượt chụp
-    await queue({ authRequired: true, error: r.error });
+    if (!(await queue({ authRequired: true, error: r.error }))) return storageFailed;
     return { ...r, error: "Phiên đăng nhập đã hết. Lượt chụp đã lưu trên máy. Đăng nhập lại để gửi." };
   }
   return r;

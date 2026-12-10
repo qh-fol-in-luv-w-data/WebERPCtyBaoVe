@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusChip } from "@/components/patterns/status-chip";
+import { useQueueOwner } from "@/components/mobile/queue-owner";
 import { useCamera } from "@/components/mobile/use-camera";
 import { capturePhoto, type CapturedPhoto } from "@/lib/client/photo";
 import { sendSubmission, type SendOutcome } from "@/lib/client/submission-sender";
@@ -16,6 +17,7 @@ import { toIsoVn } from "@/lib/domain/time";
 import { cn } from "@/lib/utils";
 
 export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () => void }) {
+  const ownerId = useQueueOwner();
   const { videoRef, state: camState, torch, toggleTorch, retry } = useCamera(true);
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const [result, setResult] = useState<"safe" | "unsafe" | null>(null);
@@ -47,13 +49,19 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
     const payloadKey = JSON.stringify([slot.slotId, photos.map((p) => `${p.aHash}:${p.takenAt}`), result, result === "unsafe" ? [...unsafeItems].sort() : [], result === "unsafe" ? note.trim() : ""]);
     if (clientIdRef.current?.key !== payloadKey) clientIdRef.current = { key: payloadKey, id: crypto.randomUUID() };
     setSending(true);
-    const out = await sendSubmission({
-      clientId: clientIdRef.current.id, slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
-      photos: photos.map((p) => ({ dataUrl: p.dataUrl, aHash: p.aHash })),
-      answers: slot.checklist.map((it) => ({ itemId: it.id, result: result === "unsafe" && unsafeItems.includes(it.id) ? "unsafe" : "safe" })),
-      note: result === "unsafe" ? note.trim() : undefined,
-    }, { pointLabel: `${slot.pointName} · ${slot.pointCode}` });
-    setSending(false);
+    let out: SendOutcome;
+    try {
+      out = await sendSubmission({
+        clientId: clientIdRef.current.id, slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
+        photos: photos.map((p) => ({ dataUrl: p.dataUrl, aHash: p.aHash })),
+        answers: slot.checklist.map((it) => ({ itemId: it.id, result: result === "unsafe" && unsafeItems.includes(it.id) ? "unsafe" : "safe" })),
+        note: result === "unsafe" ? note.trim() : undefined,
+      }, { pointLabel: `${slot.pointName} · ${slot.pointCode}`, ownerId });
+    } catch {
+      out = { kind: "rejected", code: "UNEXPECTED", error: "Không gửi được. Giữ nguyên màn hình và thử lại." };
+    } finally {
+      setSending(false);
+    }
     if (out.kind === "rejected") {
       setServerError(out.code === "SLOT_DONE" ? "Ô này đã được ghi nhận trước đó, nội dung gửi lúc này không được lưu. Đóng hộp thoại để xem trạng thái hiện tại." : out.error); setErrors(out.fieldErrors ?? {}); return; }
     setOutcome(out);
