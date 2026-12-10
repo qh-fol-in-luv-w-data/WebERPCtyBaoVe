@@ -1,14 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
 
 test.beforeEach(async ({ request }) => resetData(request));
 
-test("thêm điểm Cổng phụ + lịch 22:00–06:00 mỗi 60 phút, ân hạn 10 → lưới ngày mai có đúng 8 ô cho điểm mới", async ({ page }) => {
-  await loginAs(page, IDS.users.managerHn);
+async function themCongPhuVaLich(page: Page) {
   await page.goto(`/muc-tieu/${IDS.sites.s1}?tab=tuan-tra`);
-  await expect(page.getByRole("tab")).toHaveText(["Tổng quan", "Tuần tra", "Nhân sự", "Báo cáo"]); // tab Hoạt động ẩn ở xl, thay bằng aside
-
   await page.getByRole("button", { name: "Thêm điểm tuần tra" }).click();
   let dlg = page.getByRole("dialog");
   await dlg.getByLabel(/^Tên điểm/).fill("Cổng phụ");
@@ -28,12 +25,20 @@ test("thêm điểm Cổng phụ + lịch 22:00–06:00 mỗi 60 phút, ân hạ
   await expect(dlg.getByTestId("xem-truoc-o")).toHaveText("Ngày mai (11/12/2026) sinh 8 ô, từ 22:00 đến 06:00 hôm sau.");
   await dlg.getByRole("button", { name: "Lưu lịch tuần tra" }).click();
   await expect(page.locator("#lich-tuan-tra").getByRole("row", { name: /Cổng phụ/ }).getByText("22:00–06:00")).toBeVisible();
+}
+
+test("thêm điểm Cổng phụ + lịch 22:00–06:00 mỗi 60 phút, ân hạn 10 → lưới ngày mai có đúng 8 ô cho điểm mới", async ({ page }) => {
+  await loginAs(page, IDS.users.managerHn);
+  await page.goto(`/muc-tieu/${IDS.sites.s1}?tab=tuan-tra`);
+  await expect(page.getByRole("tab")).toHaveText(["Tổng quan", "Tuần tra", "Nhân sự", "Báo cáo"]); // tab Hoạt động ẩn ở xl, thay bằng aside
+  await themCongPhuVaLich(page);
   await expect(page.getByRole("complementary", { name: "Hoạt động" }).getByText(/Thêm lịch tuần tra S01-P5/)).toBeVisible();
 });
 
-// Trang lưới /tuan-tra chưa có ở nhánh này (module khác); bật lại khi trang đó được gộp vào.
-test.fixme("lưới tuần tra ngày mai có đúng 8 ô cho điểm Cổng phụ vừa cấu hình", async ({ page }) => {
+// Mỗi test bắt đầu bằng resetData nên phải tự cấu hình điểm + lịch trước khi kiểm lưới.
+test("lưới tuần tra ngày mai có đúng 8 ô cho điểm Cổng phụ vừa cấu hình", async ({ page }) => {
   await loginAs(page, IDS.users.managerHn);
+  await themCongPhuVaLich(page);
   await page.goto(`/tuan-tra?ngay=2026-12-11&muc-tieu=${IDS.sites.s1}`);
   const row = page.locator("tr", { has: page.getByRole("rowheader", { name: /Cổng phụ/ }) });
   await expect(row.locator("[data-slot-id]")).toHaveCount(8);
