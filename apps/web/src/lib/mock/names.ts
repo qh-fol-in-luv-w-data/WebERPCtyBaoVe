@@ -1,0 +1,10 @@
+export const HO = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý"] as const;
+export const DEM_NAM = ["Văn", "Đức", "Minh", "Quang", "Hữu", "Thành", "Công", "Xuân"] as const;
+export const DEM_NU = ["Thị", "Ngọc", "Thu", "Thanh", "Phương"] as const;
+export const TEN_NAM = ["An", "Bình", "Cường", "Dũng", "Hải", "Hùng", "Khánh", "Long", "Mạnh", "Nam", "Phong", "Quân", "Sơn", "Tài", "Thắng", "Trung", "Tuấn", "Việt"] as const;
+export const TEN_NU = ["Anh", "Hà", "Hạnh", "Hương", "Lan", "Linh", "Mai", "Nga", "Thảo", "Trang"] as const;
+export const TINH = ["Hà Nội", "Nam Định", "Thái Bình", "Nghệ An", "Thanh Hóa", "Hải Dương", "Bắc Ninh", "TP. Hồ Chí Minh", "Đồng Nai", "Long An", "Quảng Ngãi", "Bình Định"] as const;
+export const DAN_TOC = ["Kinh", "Kinh", "Kinh", "Kinh", "Tày", "Mường"] as const;
+export const NHOM_MAU = ["O", "A", "B", "AB"] as const;
+export const KHEN_THUONG = ["Hoàn thành xuất sắc nhiệm vụ quý", "Phát hiện và ngăn chặn kẻ gian", "Hỗ trợ khách hàng xử lý sự cố cháy nhỏ", "Nhân viên tiêu biểu tháng"] as const;
+export const KY_LUAT = ["Đi trễ ca trực nhiều lần", "Không mặc đúng trang phục quy định", "Rời vị trí trực không báo cáo"] as const;
