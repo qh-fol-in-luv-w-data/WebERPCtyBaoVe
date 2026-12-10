@@ -1,0 +1,144 @@
+import { randomBytes } from "node:crypto";
+import { formatTime } from "@/lib/domain/format";
+import { can } from "@/lib/domain/permissions";
+import { approveReportSchema, reportLinkSchema } from "@/lib/domain/report-schema";
+import { toIsoVn, toVnDate } from "@/lib/domain/time";
+import type { AccessLink, Customer, DailyReport, ID, ISODate, ISODateTime, Incident, Project, Site } from "@/lib/domain/types";
+import { sha256Hex } from "@/lib/mock/photo";
+import { nextId, type Db } from "@/lib/mock/store";
+import { recordAudit } from "./audit";
+import { NotFoundError, type ActionResult } from "./errors";
+import { assertSiteInScope, requirePerm } from "./guards";
+import { buildSiteBoard, submissionIndex, type BoardCell, type SiteBoard } from "./patrol";
+import { sitesInScope } from "./scope";
+import type { Ctx } from "./types";
+import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
+
+export const REPORT_STATUS_LABEL: Record<DailyReport["status"], string> = { draft: "Chờ duyệt", approved: "Đã duyệt", sent: "Đã gửi KH" };
+const LINK_DAYS = 7;
+
+export interface DailyReportData {
+  report: DailyReport; site: Site; customer: Customer; project: Project; board: SiteBoard;
+  incidents: Incident[]; photos: { url: string; caption: string }[]; guards: { name: string; role: "Bảo vệ" | "Chỉ huy" }[]; approvedByName: string | null;
+}
+export interface ReportRow { id: ID; siteId: ID; siteName: string; customerName: string; reportDate: ISODate; status: DailyReport["status"]; compliancePct: number | null; missed: number; incidents: number }
+export interface LinkRow { id: ID; contactName: string; expiresAt: ISODateTime; state: "active" | "expired" | "revoked" }
+
+export function ensureDailyReports(db: Db, date: ISODate, now: Date, siteIds: ID[]): void {
+  if (date >= toVnDate(now)) return;
+  for (const siteId of siteIds) {
+    if (db.dailyReports.some((r) => r.siteId === siteId && r.reportDate === date)) continue;
+    const ps = db.projectSites.find((x) => x.siteId === siteId && x.toDate === null);
+    if (!ps) continue;
+    db.dailyReports.push({ id: nextId("dr"), siteId, projectId: ps.projectId, reportDate: date, status: "draft", approvedBy: null, approvedAt: null, commanderNote: null });
+  }
+}
+
+export function buildDailyReportData(db: Db, report: DailyReport, now: Date): DailyReportData {
+  const subsIdx = submissionIndex(db);
+  const board = buildSiteBoard(db, report.siteId, report.reportDate, now, subsIdx);
+  const cells = board.rows.flatMap((r) => r.cells.filter((c): c is BoardCell => c !== null).map((c) => ({ c, point: r.point })));
+  const subs = cells.map(({ c, point }) => ({ sub: subsIdx.get(c.slotId), point })).filter((x) => x.sub);
+  const site = db.sites.find((s) => s.id === report.siteId)!;
+  const subIds = new Set(subs.map((x) => x.sub!.id));
+  const photos = [...subs].sort((a, b) => Number(b.sub!.overallResult === "unsafe") - Number(a.sub!.overallResult === "unsafe")).slice(0, 6)
+    .map(({ sub, point }) => ({ url: sub!.photoUrls[0]!, caption: `${point.name} · ${formatTime(sub!.capturedAtDevice)}` }));
+  return {
+    report, site, customer: db.customers.find((c) => c.id === site.customerId)!, project: db.projects.find((p) => p.id === report.projectId)!, board,
+    incidents: db.incidents.filter((i) => i.siteId === report.siteId && ((i.submissionId && subIds.has(i.submissionId)) || toVnDate(new Date(i.occurredAt)) === report.reportDate)),
+    photos,
+    guards: db.assignments.filter((a) => a.siteId === report.siteId && a.endDate === null)
+      .map((a) => ({ name: db.employees.find((e) => e.id === a.employeeId)!.fullName, role: a.assignmentRole === "commander" ? "Chỉ huy" as const : "Bảo vệ" as const }))
+      .sort((a, b) => (a.role === b.role ? 0 : a.role === "Chỉ huy" ? -1 : 1)),
+    approvedByName: report.approvedBy ? db.users.find((u) => u.id === report.approvedBy)?.displayName ?? null : null,
+  };
+}
+
+function findReport(ctx: Ctx, id: ID): DailyReport {
+  const r = ctx.db.dailyReports.find((x) => x.id === id);
+  if (!r) throw new NotFoundError("Không tìm thấy báo cáo.");
+  assertSiteInScope(ctx, r.siteId);
+  return r;
+}
+
+export function listDailyReports(ctx: Ctx, filter: { date: ISODate }): ReportRow[] {
+  requirePerm(ctx, "report.read");
+  const { db } = ctx;
+  const sites = sitesInScope(db, ctx.scope);
+  ensureDailyReports(db, filter.date, ctx.now, sites.map((s) => s.id));
+  return sites.flatMap((s) => {
+    const r = db.dailyReports.find((x) => x.siteId === s.id && x.reportDate === filter.date);
+    if (!r) return [];
+    const data = buildDailyReportData(db, r, ctx.now);
+    return [{ id: r.id, siteId: s.id, siteName: s.name, customerName: data.customer.name, reportDate: r.reportDate, status: r.status, compliancePct: data.board.summary.compliancePct, missed: data.board.summary.missed, incidents: data.incidents.length }];
+  });
+}
+
+function linkState(l: AccessLink, now: Date): LinkRow["state"] {
+  if (l.revokedAt) return "revoked";
+  return Date.parse(l.expiresAt) <= now.getTime() ? "expired" : "active";
+}
+
+export function getDailyReport(ctx: Ctx, id: ID) {
+  requirePerm(ctx, "report.read");
+  const r = findReport(ctx, id);
+  const { db } = ctx;
+  const data = buildDailyReportData(db, r, ctx.now);
+  return {
+    data,
+    links: db.accessLinks.filter((l) => l.siteId === r.siteId && l.reportDate === r.reportDate).map((l) => ({ id: l.id, contactName: db.contacts.find((c) => c.id === l.customerContactId)?.fullName ?? "", expiresAt: l.expiresAt, state: linkState(l, ctx.now) })),
+    contacts: db.contacts.filter((c) => c.customerId === data.customer.id && c.receiveDailyReport).map((c) => ({ value: c.id, label: `${c.fullName} – ${c.email}` })),
+    can: { approve: can(ctx.user, "report.approve") },
+  };
+}
+
+export function approveDailyReport(ctx: Ctx, id: ID, raw: unknown): ActionResult {
+  requirePerm(ctx, "report.approve");
+  const r = findReport(ctx, id);
+  if (r.status !== "draft") return { ok: false, error: "Báo cáo đã được duyệt trước đó." };
+  const parsed = approveReportSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  Object.assign(r, { status: "approved", approvedBy: ctx.user.id, approvedAt: toIsoVn(ctx.now), commanderNote: parsed.data.note ?? r.commanderNote });
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "daily_report.approve", entityType: "daily_report", entityId: id, summary: "Duyệt báo cáo ngày", before: { status: "draft" }, after: { status: "approved", note: parsed.data.note } });
+  return { ok: true, data: undefined };
+}
+
+export function createReportLink(ctx: Ctx, id: ID, raw: unknown): ActionResult<{ token: string; path: string; expiresAt: ISODateTime }> {
+  requirePerm(ctx, "report.approve");
+  const r = findReport(ctx, id);
+  if (r.status === "draft") return { ok: false, error: "Duyệt báo cáo trước khi gửi cho khách hàng." };
+  const parsed = reportLinkSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  const { db } = ctx;
+  const site = db.sites.find((s) => s.id === r.siteId)!;
+  const contact = db.contacts.find((c) => c.id === parsed.data.contactId);
+  if (!contact || contact.customerId !== site.customerId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { contactId: "Người nhận không thuộc khách hàng của mục tiêu này" } };
+  if (!contact.receiveDailyReport) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { contactId: "Người nhận này không bật nhận báo cáo ngày" } };
+  const token = randomBytes(24).toString("base64url");
+  const expiresAt = toIsoVn(new Date(ctx.now.getTime() + LINK_DAYS * 86_400_000));
+  db.accessLinks.push({ id: nextId("al"), tokenHash: sha256Hex(token), purpose: "daily_report", customerContactId: contact.id, projectId: r.projectId, siteId: r.siteId, reportDate: r.reportDate, expiresAt, revokedAt: null });
+  r.status = "sent";
+  recordAudit(db, { userId: ctx.user.id, action: "access_link.create", entityType: "daily_report", entityId: id, summary: `Tạo link gửi ${contact.fullName}, hiệu lực ${LINK_DAYS} ngày`, before: null, after: { contactId: contact.id, expiresAt } });
+  return { ok: true, data: { token, path: `/r/${token}`, expiresAt } };
+}
+
+export function revokeReportLink(ctx: Ctx, reportId: ID, linkId: ID): ActionResult {
+  requirePerm(ctx, "report.approve");
+  const r = findReport(ctx, reportId);
+  const l = ctx.db.accessLinks.find((x) => x.id === linkId && x.siteId === r.siteId && x.reportDate === r.reportDate);
+  if (!l) throw new NotFoundError("Không tìm thấy link.");
+  if (l.revokedAt) return { ok: true, data: undefined };
+  l.revokedAt = toIsoVn(ctx.now);
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "access_link.revoke", entityType: "daily_report", entityId: reportId, summary: "Thu hồi link gửi khách hàng", before: { revokedAt: null }, after: { revokedAt: l.revokedAt } });
+  return { ok: true, data: undefined };
+}
+
+export function resolveAccessToken(db: Db, token: string, now: Date): { link: AccessLink; report: DailyReport } | null {
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) return null;
+  const hash = sha256Hex(token);
+  const link = db.accessLinks.find((l) => l.tokenHash === hash);
+  if (!link || link.revokedAt || Date.parse(link.expiresAt) <= now.getTime()) return null;
+  const report = db.dailyReports.find((r) => r.siteId === link.siteId && r.reportDate === link.reportDate);
+  if (!report || report.status === "draft") return null;
+  return { link, report };
+}
