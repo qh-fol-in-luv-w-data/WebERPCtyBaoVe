@@ -70,8 +70,9 @@ const flushing = new Map<string, Promise<void>>();   // mỗi tài khoản một
 
 /**
  * Gửi lần lượt các mục `pending` của `ownerId`, cũ nhất trước; mục của tài khoản khác giữ nguyên (không gửi, không từ chối). Mỗi mục gửi lại đúng payload (đúng clientId, capturedAt lúc chụp) nên server xử lý idempotent.
- * - 2xx: `sent`. 4xx nghiệp vụ/dữ liệu: `rejected` kèm thông báo server, không thử lại.
- * - Mạng đứt: dừng. 401: giữ mục, đánh dấu cần đăng nhập, dừng. 5xx: giữ `pending`, thử mục kế, lần sau gửi lại.
+ * - 2xx có trạng thái ô: `sent`. Lỗi nghiệp vụ có mã của app (SubmitErrorCode): `rejected` kèm thông báo server, không thử lại.
+ * - Mạng đứt: dừng. 401: giữ mục, đánh dấu cần đăng nhập, dừng. 5xx/408/429/phản hồi không phải của app (không JSON,
+ *   không có mã): giữ `pending`, thử mục kế, lần sau gửi lại (xem isRetryable).
  */
 export function flushQueue(ownerId: string): Promise<void> {
   const running = flushing.get(ownerId);

@@ -1,4 +1,4 @@
-import type { SubmissionPayload } from "@/lib/domain/submission-schema";
+import { isSubmitErrorCode, type SubmissionPayload } from "@/lib/domain/submission-schema";
 import { OWNER_MISMATCH, OWNER_MISMATCH_MESSAGE } from "./owner-mismatch";
 import type { SlotStatus } from "@/lib/domain/types";
 
@@ -19,9 +19,16 @@ export async function postSubmission(payload: SubmissionPayload, ownerId?: strin
   return { kind: "rejected", code: body.code ?? `HTTP_${res.status}`, error: body.error ?? "Gửi không thành công.", fieldErrors: body.fieldErrors, httpStatus: res.status };
 }
 
-/** Lỗi tạm thời (mạng, 5xx): giữ trong hàng đợi và thử lại. 4xx là lỗi nghiệp vụ/dữ liệu: gửi lại không thay đổi kết quả */
+/**
+ * Lỗi tạm thời: giữ trong hàng đợi và thử lại. Chỉ coi là lỗi cuối (bỏ ảnh) khi chính API của app trả JSON có `code`
+ * thuộc SubmitErrorCode. Mạng đứt, 5xx, 408, 429, phản hồi không đọc được hoặc không có mã của app (trang đăng nhập
+ * Wi-Fi trả 200 HTML, proxy trả 413/404...) đều giữ `pending`. 401 và OWNER_MISMATCH xử lý riêng.
+ */
 export function isRetryable(r: SendOutcome | { kind: "network" }): boolean {
-  return r.kind === "network" || (r.kind === "rejected" && (r.httpStatus ?? 0) >= 500);
+  if (r.kind === "network") return true;
+  if (r.kind !== "rejected" || r.httpStatus === 401 || r.code === OWNER_MISMATCH) return false;
+  const status = r.httpStatus ?? 0;
+  return status >= 500 || status === 408 || status === 429 || !isSubmitErrorCode(r.code);
 }
 
 export function isAuthExpired(r: SendOutcome | { kind: "network" }): boolean {
