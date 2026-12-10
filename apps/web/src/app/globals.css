@@ -1,1 +1,213 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.002 75);
+  --foreground: oklch(0.216 0.006 56);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.216 0.006 56);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.216 0.006 56);
+  --primary: oklch(0.38 0.07 165);
+  --primary-foreground: oklch(0.985 0.01 160);
+  --secondary: oklch(0.955 0.004 75);
+  --secondary-foreground: oklch(0.268 0.007 34);
+  --muted: oklch(0.955 0.004 75);
+  --muted-foreground: oklch(0.47 0.01 60);
+  --accent: oklch(0.94 0.02 165);
+  --accent-foreground: oklch(0.3 0.06 165);
+  --destructive: oklch(0.5 0.19 27);
+  --destructive-foreground: oklch(0.985 0.01 27);
+  --border: oklch(0.912 0.006 70);
+  --input: oklch(0.88 0.006 70);
+  --ring: oklch(0.45 0.08 165);
+  --brass: oklch(0.72 0.12 80);
+  --brass-foreground: oklch(0.25 0.05 70);
+  --chart-1: oklch(0.45 0.08 165);
+  --chart-2: oklch(0.6 0.13 245);
+  --chart-3: oklch(0.72 0.12 80);
+  --chart-4: oklch(0.58 0.2 27);
+  --chart-5: oklch(0.55 0.02 60);
+  --sidebar: oklch(0.29 0.05 165);
+  --sidebar-foreground: oklch(0.93 0.015 160);
+  --sidebar-primary: oklch(0.72 0.12 80);
+  --sidebar-primary-foreground: oklch(0.25 0.05 70);
+  --sidebar-accent: oklch(0.35 0.055 165);
+  --sidebar-accent-foreground: oklch(0.98 0.01 160);
+  --sidebar-border: oklch(0.36 0.04 165);
+  --sidebar-ring: oklch(0.72 0.12 80);
+  --sidebar-muted: oklch(0.8 0.03 160);
+
+  --status-on-time: oklch(0.58 0.15 152);
+  --status-on-time-on: oklch(0.99 0.01 152);
+  --status-on-time-bg: oklch(0.95 0.04 152);
+  --status-on-time-fg: oklch(0.38 0.1 152);
+  --status-late: oklch(0.78 0.15 75);
+  --status-late-on: oklch(0.3 0.07 60);
+  --status-late-bg: oklch(0.96 0.05 85);
+  --status-late-fg: oklch(0.45 0.1 65);
+  --status-missed: oklch(0.56 0.2 27);
+  --status-missed-on: oklch(0.99 0.01 27);
+  --status-missed-bg: oklch(0.95 0.03 27);
+  --status-missed-fg: oklch(0.45 0.17 27);
+  --status-unsafe: oklch(0.4 0.15 20);
+  --status-unsafe-on: oklch(0.99 0.01 20);
+  --status-unsafe-bg: oklch(0.93 0.04 20);
+  --status-unsafe-fg: oklch(0.36 0.13 20);
+  --status-upcoming: oklch(0.97 0.003 75);
+  --status-upcoming-on: oklch(0.45 0.01 60);
+  --status-upcoming-bg: oklch(0.96 0.003 75);
+  --status-upcoming-fg: oklch(0.45 0.01 60);
+  --status-pending-sync: oklch(0.55 0.13 245);
+  --status-pending-sync-on: oklch(0.99 0.01 245);
+  --status-pending-sync-bg: oklch(0.95 0.03 245);
+  --status-pending-sync-fg: oklch(0.42 0.12 250);
+}
+
+.dark {
+  --background: oklch(0.17 0.006 60);
+  --foreground: oklch(0.95 0.005 75);
+  --card: oklch(0.21 0.006 60);
+  --card-foreground: oklch(0.95 0.005 75);
+  --popover: oklch(0.23 0.006 60);
+  --popover-foreground: oklch(0.95 0.005 75);
+  --primary: oklch(0.72 0.1 165);
+  --primary-foreground: oklch(0.17 0.03 165);
+  --secondary: oklch(0.26 0.006 60);
+  --secondary-foreground: oklch(0.95 0.005 75);
+  --muted: oklch(0.26 0.006 60);
+  --muted-foreground: oklch(0.74 0.01 70);
+  --accent: oklch(0.29 0.03 165);
+  --accent-foreground: oklch(0.93 0.03 160);
+  --destructive: oklch(0.68 0.18 25);
+  --destructive-foreground: oklch(0.17 0.03 25);
+  --border: oklch(0.31 0.006 60);
+  --input: oklch(0.35 0.006 60);
+  --ring: oklch(0.72 0.1 165);
+  --brass: oklch(0.78 0.12 80);
+  --brass-foreground: oklch(0.22 0.05 70);
+  --sidebar: oklch(0.2 0.03 165);
+  --sidebar-foreground: oklch(0.92 0.015 160);
+  --sidebar-primary: oklch(0.78 0.12 80);
+  --sidebar-primary-foreground: oklch(0.22 0.05 70);
+  --sidebar-accent: oklch(0.27 0.04 165);
+  --sidebar-accent-foreground: oklch(0.98 0.01 160);
+  --sidebar-border: oklch(0.28 0.03 165);
+  --sidebar-ring: oklch(0.78 0.12 80);
+  --sidebar-muted: oklch(0.76 0.03 160);
+
+  --status-on-time: oklch(0.7 0.16 152);
+  --status-on-time-on: oklch(0.2 0.05 152);
+  --status-on-time-bg: oklch(0.28 0.05 152);
+  --status-on-time-fg: oklch(0.86 0.1 152);
+  --status-late: oklch(0.8 0.15 75);
+  --status-late-on: oklch(0.25 0.06 60);
+  --status-late-bg: oklch(0.3 0.05 75);
+  --status-late-fg: oklch(0.88 0.1 80);
+  --status-missed: oklch(0.66 0.2 27);
+  --status-missed-on: oklch(0.18 0.04 27);
+  --status-missed-bg: oklch(0.3 0.06 27);
+  --status-missed-fg: oklch(0.86 0.08 27);
+  --status-unsafe: oklch(0.55 0.17 20);
+  --status-unsafe-on: oklch(0.98 0.01 20);
+  --status-unsafe-bg: oklch(0.28 0.07 20);
+  --status-unsafe-fg: oklch(0.85 0.09 20);
+  --status-upcoming: oklch(0.24 0.006 60);
+  --status-upcoming-on: oklch(0.74 0.01 70);
+  --status-upcoming-bg: oklch(0.24 0.006 60);
+  --status-upcoming-fg: oklch(0.74 0.01 70);
+  --status-pending-sync: oklch(0.68 0.13 245);
+  --status-pending-sync-on: oklch(0.18 0.04 245);
+  --status-pending-sync-bg: oklch(0.28 0.05 245);
+  --status-pending-sync-fg: oklch(0.86 0.07 245);
+}
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brass: var(--brass);
+  --color-brass-foreground: var(--brass-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-status-on-time: var(--status-on-time);
+  --color-status-on-time-on: var(--status-on-time-on);
+  --color-status-on-time-bg: var(--status-on-time-bg);
+  --color-status-on-time-fg: var(--status-on-time-fg);
+  --color-status-late: var(--status-late);
+  --color-status-late-on: var(--status-late-on);
+  --color-status-late-bg: var(--status-late-bg);
+  --color-status-late-fg: var(--status-late-fg);
+  --color-status-missed: var(--status-missed);
+  --color-status-missed-on: var(--status-missed-on);
+  --color-status-missed-bg: var(--status-missed-bg);
+  --color-status-missed-fg: var(--status-missed-fg);
+  --color-status-unsafe: var(--status-unsafe);
+  --color-status-unsafe-on: var(--status-unsafe-on);
+  --color-status-unsafe-bg: var(--status-unsafe-bg);
+  --color-status-unsafe-fg: var(--status-unsafe-fg);
+  --color-status-upcoming: var(--status-upcoming);
+  --color-status-upcoming-on: var(--status-upcoming-on);
+  --color-status-upcoming-bg: var(--status-upcoming-bg);
+  --color-status-upcoming-fg: var(--status-upcoming-fg);
+  --color-status-pending-sync: var(--status-pending-sync);
+  --color-status-pending-sync-on: var(--status-pending-sync-on);
+  --color-status-pending-sync-bg: var(--status-pending-sync-bg);
+  --color-status-pending-sync-fg: var(--status-pending-sync-fg);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-feature-settings: "tnum" 0; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .hatch { background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklch, currentColor 22%, transparent) 4px 6px); }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}
