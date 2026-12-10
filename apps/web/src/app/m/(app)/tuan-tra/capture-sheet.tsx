@@ -25,7 +25,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   const [serverError, setServerError] = useState<string>();
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<SendOutcome>();
-  // Một clientId cho mỗi bộ ảnh: gửi lại sau khi mất phản hồi phải trùng id để server trả 200 (idempotent)
+  // Một clientId cho mỗi nội dung gửi: gửi lại sau khi mất phản hồi phải trùng id để server trả 200 (idempotent)
   const clientIdRef = useRef<{ key: string; id: string } | null>(null);
 
   const shoot = () => {
@@ -43,8 +43,9 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
     setErrors(e);
     setServerError(undefined);
     if (Object.keys(e).length) return;
-    const photoKey = photos.map((p) => `${p.aHash}:${p.takenAt}`).join("|");
-    if (clientIdRef.current?.key !== photoKey) clientIdRef.current = { key: photoKey, id: crypto.randomUUID() };
+    // Khóa theo toàn bộ nội dung gửi: đổi bất cứ trường nào thì là lượt nộp khác -> clientId mới
+    const payloadKey = JSON.stringify([slot.slotId, photos.map((p) => `${p.aHash}:${p.takenAt}`), result, result === "unsafe" ? [...unsafeItems].sort() : [], result === "unsafe" ? note.trim() : ""]);
+    if (clientIdRef.current?.key !== payloadKey) clientIdRef.current = { key: payloadKey, id: crypto.randomUUID() };
     setSending(true);
     const out = await sendSubmission({
       clientId: clientIdRef.current.id, slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
@@ -53,7 +54,8 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
       note: result === "unsafe" ? note.trim() : undefined,
     }, { pointLabel: `${slot.pointName} · ${slot.pointCode}` });
     setSending(false);
-    if (out.kind === "rejected") { setServerError(out.error); setErrors(out.fieldErrors ?? {}); return; }
+    if (out.kind === "rejected") {
+      setServerError(out.code === "SLOT_DONE" ? "Ô này đã được ghi nhận trước đó, nội dung gửi lúc này không được lưu. Đóng hộp thoại để xem trạng thái hiện tại." : out.error); setErrors(out.fieldErrors ?? {}); return; }
     setOutcome(out);
   };
 

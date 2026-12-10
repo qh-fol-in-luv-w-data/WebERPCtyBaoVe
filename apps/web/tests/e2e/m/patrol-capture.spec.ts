@@ -142,3 +142,32 @@ test("camera lỗi → nút Thử lại cao ≥ 44px", async ({ page }) => {
   // hộp thoại có hiệu ứng phóng to lúc mở nên chờ kích thước ổn định
   await expect.poll(async () => (await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+test("mất phản hồi lần gửi An toàn, rồi đổi sang Không an toàn → clientId mới, báo đã ghi nhận trước đó, ô vẫn là kết quả cũ", async ({ page }) => {
+  const ids: string[] = [];
+  let first = true;
+  await page.route("**/api/m/submissions", async (route) => {
+    ids.push(route.request().postDataJSON().clientId);
+    if (first) { first = false; await route.fetch(); await route.abort("failed"); return; }
+    await route.continue();
+  });
+  const { slotId, dialog } = await openRow(page, "Cổng chính");
+  await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
+  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Không gửi được. Kiểm tra mạng rồi thử lại.");
+  await dialog.getByRole("button", { name: "Không an toàn" }).click();
+  await dialog.getByRole("checkbox", { name: "Cửa/cổng đã khóa đúng quy định" }).check();
+  await dialog.getByLabel(/^Mô tả tình huống/).fill("Phát hiện cửa không khóa.");
+  await dialog.getByRole("button", { name: "Gửi" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("đã được ghi nhận trước đó");
+  await expect(dialog.getByText("Đã ghi nhận", { exact: true })).toHaveCount(0);
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  const row = page.locator(`[data-slot-id="${slotId}"]`);
+  await expect(row).toHaveAttribute("data-state", "done");
+  await expect(row).toContainText("Đúng giờ");
+  await expect(row).not.toContainText("Không an toàn");
+});
