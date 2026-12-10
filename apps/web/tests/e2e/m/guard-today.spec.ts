@@ -46,3 +46,21 @@ test("chưa đăng nhập vào /m → trang đăng nhập app; quản trị vào
   await page.goto("/m");
   await expect(page).toHaveURL(/\/khong-co-quyen$/);
 });
+
+test("quản trị mở /m/lich-ca → không có quyền", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/m/lich-ca");
+  await expect(page).toHaveURL(/\/khong-co-quyen$/);
+});
+
+test("không cuộn ngang ở 390×844 trên các trang app", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/m/dang-nhap");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.locator(`button[value="${IDS.users.guardS1}"]`).click();
+  for (const path of ["/m", "/m/tuan-tra", "/m/tai-khoan"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
+  }
+});
