@@ -2,14 +2,16 @@ import { randomBytes } from "node:crypto";
 import { formatTime } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
 import { approveReportSchema, reportLinkSchema } from "@/lib/domain/report-schema";
-import { toIsoVn, toVnDate } from "@/lib/domain/time";
-import type { AccessLink, Customer, DailyReport, ID, ISODate, ISODateTime, Incident, Project, Site } from "@/lib/domain/types";
+import { diffDays, isRealDate, toIsoVn, toVnDate } from "@/lib/domain/time";
+import type { AccessLink, DailyReport, ID, ISODate, ISODateTime } from "@/lib/domain/types";
 import { sha256Hex } from "@/lib/mock/photo";
 import { nextId, type Db } from "@/lib/mock/store";
 import { recordAudit } from "./audit";
 import { NotFoundError, type ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
-import { buildSiteBoard, submissionIndex, type BoardCell, type SiteBoard } from "./patrol";
+import type { GridBoard } from "@/components/patrol/patrol-grid";
+import type { StatusSummary } from "@/lib/domain/patrol";
+import { buildSiteBoard, submissionIndex, type BoardCell } from "./patrol";
 import { sitesInScope } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -17,18 +19,28 @@ import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 export const REPORT_STATUS_LABEL: Record<DailyReport["status"], string> = { draft: "Chờ duyệt", approved: "Đã duyệt", sent: "Đã gửi KH" };
 const LINK_DAYS = 7;
 
+/** Chỉ gồm những gì DailyReportView hiển thị – an toàn để đưa ra trang công khai /r/[token]. */
 export interface DailyReportData {
-  report: DailyReport; site: Site; customer: Customer; project: Project; board: SiteBoard;
-  incidents: Incident[]; photos: { url: string; caption: string }[]; guards: { name: string; role: "Bảo vệ" | "Chỉ huy" }[]; approvedByName: string | null;
+  report: { reportDate: ISODate; status: DailyReport["status"]; commanderNote: string | null; approvedAt: ISODateTime | null };
+  site: { name: string };
+  customer: { name: string };
+  board: GridBoard & { summary: StatusSummary };
+  incidents: { occurredAt: ISODateTime; incidentType: string; description: string; severity: "low" | "medium" | "high"; status: "open" | "in_progress" | "resolved" }[];
+  photos: { url: string; caption: string }[];
+  guards: { name: string; role: "Bảo vệ" | "Chỉ huy" }[];
+  approvedByName: string | null;
 }
 export interface ReportRow { id: ID; siteId: ID; siteName: string; customerName: string; reportDate: ISODate; status: DailyReport["status"]; compliancePct: number | null; missed: number; incidents: number }
 export interface LinkRow { id: ID; contactName: string; expiresAt: ISODateTime; state: "active" | "expired" | "revoked" }
 
+export const DRAFT_WINDOW_DAYS = 31;
+
 export function ensureDailyReports(db: Db, date: ISODate, now: Date, siteIds: ID[]): void {
-  if (date >= toVnDate(now)) return;
+  const today = toVnDate(now);
+  if (!isRealDate(date) || date >= today || diffDays(date, today) > DRAFT_WINDOW_DAYS) return;
   for (const siteId of siteIds) {
     if (db.dailyReports.some((r) => r.siteId === siteId && r.reportDate === date)) continue;
-    const ps = db.projectSites.find((x) => x.siteId === siteId && x.toDate === null);
+    const ps = db.projectSites.find((x) => x.siteId === siteId && x.fromDate <= date && (x.toDate === null || date <= x.toDate));
     if (!ps) continue;
     db.dailyReports.push({ id: nextId("dr"), siteId, projectId: ps.projectId, reportDate: date, status: "draft", approvedBy: null, approvedAt: null, commanderNote: null });
   }
@@ -43,14 +55,19 @@ export function buildDailyReportData(db: Db, report: DailyReport, now: Date): Da
   const subIds = new Set(subs.map((x) => x.sub!.id));
   const photos = [...subs].sort((a, b) => Number(b.sub!.overallResult === "unsafe") - Number(a.sub!.overallResult === "unsafe")).slice(0, 6)
     .map(({ sub, point }) => ({ url: sub!.photoUrls[0]!, caption: `${point.name} · ${formatTime(sub!.capturedAtDevice)}` }));
+  const approvedByName = report.approvedBy ? db.users.find((u) => u.id === report.approvedBy)?.displayName ?? null : null;
   return {
-    report, site, customer: db.customers.find((c) => c.id === site.customerId)!, project: db.projects.find((p) => p.id === report.projectId)!, board,
-    incidents: db.incidents.filter((i) => i.siteId === report.siteId && ((i.submissionId && subIds.has(i.submissionId)) || toVnDate(new Date(i.occurredAt)) === report.reportDate)),
+    report: { reportDate: report.reportDate, status: report.status, commanderNote: report.commanderNote, approvedAt: report.approvedAt },
+    site: { name: site.name },
+    customer: { name: db.customers.find((c) => c.id === site.customerId)!.name },
+    board: { site: { name: site.name }, date: board.date, columns: board.columns, summary: board.summary, rows: board.rows.map((r) => ({ point: { id: r.point.id, name: r.point.name, code: r.point.code }, cells: r.cells })) },
+    incidents: db.incidents.filter((i) => i.siteId === report.siteId && ((i.submissionId && subIds.has(i.submissionId)) || toVnDate(new Date(i.occurredAt)) === report.reportDate))
+      .map((i) => ({ occurredAt: i.occurredAt, incidentType: i.incidentType, description: i.description, severity: i.severity, status: i.status })),
     photos,
     guards: db.assignments.filter((a) => a.siteId === report.siteId && a.endDate === null)
       .map((a) => ({ name: db.employees.find((e) => e.id === a.employeeId)!.fullName, role: a.assignmentRole === "commander" ? "Chỉ huy" as const : "Bảo vệ" as const }))
       .sort((a, b) => (a.role === b.role ? 0 : a.role === "Chỉ huy" ? -1 : 1)),
-    approvedByName: report.approvedBy ? db.users.find((u) => u.id === report.approvedBy)?.displayName ?? null : null,
+    approvedByName,
   };
 }
 
@@ -64,6 +81,7 @@ function findReport(ctx: Ctx, id: ID): DailyReport {
 export function listDailyReports(ctx: Ctx, filter: { date: ISODate }): ReportRow[] {
   requirePerm(ctx, "report.read");
   const { db } = ctx;
+  if (!isRealDate(filter.date)) return [];
   const sites = sitesInScope(db, ctx.scope);
   ensureDailyReports(db, filter.date, ctx.now, sites.map((s) => s.id));
   return sites.flatMap((s) => {
@@ -87,7 +105,7 @@ export function getDailyReport(ctx: Ctx, id: ID) {
   return {
     data,
     links: db.accessLinks.filter((l) => l.siteId === r.siteId && l.reportDate === r.reportDate).map((l) => ({ id: l.id, contactName: db.contacts.find((c) => c.id === l.customerContactId)?.fullName ?? "", expiresAt: l.expiresAt, state: linkState(l, ctx.now) })),
-    contacts: db.contacts.filter((c) => c.customerId === data.customer.id && c.receiveDailyReport).map((c) => ({ value: c.id, label: `${c.fullName} – ${c.email}` })),
+    contacts: !can(ctx.user, "report.approve") ? [] : db.contacts.filter((c) => c.customerId === db.sites.find((s) => s.id === r.siteId)!.customerId && c.receiveDailyReport).map((c) => ({ value: c.id, label: `${c.fullName} – ${c.email}` })),
     can: { approve: can(ctx.user, "report.approve") },
   };
 }

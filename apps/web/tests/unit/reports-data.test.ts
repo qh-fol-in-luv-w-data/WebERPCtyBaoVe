@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError } from "@/lib/data/errors";
-import { approveDailyReport, createReportLink, getDailyReport, listDailyReports, resolveAccessToken, revokeReportLink } from "@/lib/data/reports";
+import { approveDailyReport, buildDailyReportData, createReportLink, getDailyReport, listDailyReports, resolveAccessToken, revokeReportLink } from "@/lib/data/reports";
 import { DEMO_NOW, DEMO_TOKENS, IDS } from "@/lib/mock/fixtures";
 import { getDb, resetDb } from "@/lib/mock/store";
 import { ctxFor } from "./helpers";
@@ -114,5 +114,37 @@ describe("báo cáo ngày", () => {
     const r = reportOf(IDS.sites.s1);
     r.status = "draft";
     expect(resolveAccessToken(getDb(), DEMO_TOKENS.s1Yesterday, new Date(DEMO_NOW))).toBeNull();
+  });
+
+  it("ngày không hợp lệ hoặc quá 31 ngày không tạo bản nháp", () => {
+    const admin = ctxFor(IDS.users.admin);
+    const before = getDb().dailyReports.length;
+    for (const d of ["2026-02-31", "rac", "", "2026-12-10", "2026-12-20", "2026-10-30"]) expect(listDailyReports(admin, { date: d })).toEqual([]);
+    expect(getDb().dailyReports.length).toBe(before);
+    expect(listDailyReports(admin, { date: "2026-11-09" }).length).toBeGreaterThan(0);
+  });
+  it("ngày trước khi mục tiêu thuộc dự án không tạo nháp; dùng dòng dự án phủ đúng ngày", () => {
+    const db = getDb();
+    const ps = db.projectSites.find((x) => x.siteId === IDS.sites.s1 && x.toDate === null)!;
+    ps.fromDate = "2026-12-08";
+    db.dailyReports = db.dailyReports.filter((r) => !(r.siteId === IDS.sites.s1 && r.reportDate === "2026-12-07"));
+    const rows = listDailyReports(ctxFor(IDS.users.admin), { date: "2026-12-07" });
+    expect(rows.some((r) => r.siteId === IDS.sites.s1)).toBe(false);
+    ps.fromDate = "2026-01-01"; ps.toDate = "2026-12-06";
+    expect(listDailyReports(ctxFor(IDS.users.admin), { date: "2026-12-07" }).some((r) => r.siteId === IDS.sites.s1)).toBe(false);
+  });
+  it("dữ liệu báo cáo dùng cho trang công khai không chứa trường nội bộ", () => {
+    const now = new Date(DEMO_NOW);
+    for (const siteId of [IDS.sites.s1, IDS.sites.s2, IDS.sites.s3]) {
+      const json = JSON.stringify(buildDailyReportData(getDb(), reportOf(siteId), now));
+      for (const k of ["idNumber", "\"reportedBy\"", "\"approvedBy\"", "taxCode", "\"lat\"", "\"lng\"", "submissionId", "customerId"]) expect(json).not.toContain(k);
+      expect(json).not.toMatch(/NV\d{3,}/);
+      for (const u of Object.values(IDS.users)) expect(json).not.toContain(`"${u}"`);
+    }
+  });
+  it("người không có report.approve nhận contacts rỗng", () => {
+    const r = reportOf(IDS.sites.s1);
+    expect(getDailyReport(ctxFor(IDS.users.commanderS1), r.id).contacts).toEqual([]);
+    expect(getDailyReport(ctxFor(IDS.users.managerHn), r.id).contacts.length).toBeGreaterThan(0);
   });
 });

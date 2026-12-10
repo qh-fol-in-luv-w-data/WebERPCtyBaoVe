@@ -34,8 +34,8 @@ export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyR
       <Part title="Lưới tuần tra"><PatrolGrid board={data.board} variant="client" /><PatrolLegend /></Part>
       <Part title="Sự cố">
         {data.incidents.length === 0 ? <p className="text-sm text-muted-foreground">Không có sự cố trong ngày.</p> : (
-          <ul className="divide-y text-sm">{data.incidents.map((i) => (
-            <li key={i.id} className="py-2"><p className="font-medium">{i.incidentType} · {formatDateTime(i.occurredAt)}</p><p>{i.description}</p>
+          <ul className="divide-y text-sm">{data.incidents.map((i, n) => (
+            <li key={n} className="py-2"><p className="font-medium">{i.incidentType} · {formatDateTime(i.occurredAt)}</p><p>{i.description}</p>
               <p className="text-xs text-muted-foreground">Mức độ: {SEVERITY[i.severity]} · {INCIDENT_STATUS[i.status]}</p></li>
           ))}</ul>
         )}
