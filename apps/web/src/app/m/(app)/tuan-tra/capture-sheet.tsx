@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Camera, CircleCheck, Flashlight, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +25,8 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   const [serverError, setServerError] = useState<string>();
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<SendOutcome>();
+  // Một clientId cho mỗi bộ ảnh: gửi lại sau khi mất phản hồi phải trùng id để server trả 200 (idempotent)
+  const clientIdRef = useRef<{ key: string; id: string } | null>(null);
 
   const shoot = () => {
     const video = videoRef.current;
@@ -41,9 +43,11 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
     setErrors(e);
     setServerError(undefined);
     if (Object.keys(e).length) return;
+    const photoKey = photos.map((p) => `${p.aHash}:${p.takenAt}`).join("|");
+    if (clientIdRef.current?.key !== photoKey) clientIdRef.current = { key: photoKey, id: crypto.randomUUID() };
     setSending(true);
     const out = await sendSubmission({
-      clientId: crypto.randomUUID(), slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
+      clientId: clientIdRef.current.id, slotId: slot.slotId, capturedAt: toIsoVn(new Date(photos[0]!.takenAt)),
       photos: photos.map((p) => ({ dataUrl: p.dataUrl, aHash: p.aHash })),
       answers: slot.checklist.map((it) => ({ itemId: it.id, result: result === "unsafe" && unsafeItems.includes(it.id) ? "unsafe" : "safe" })),
       note: result === "unsafe" ? note.trim() : undefined,
@@ -81,7 +85,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                 {camState === "error" && (
                   <div className="absolute inset-0 grid place-items-center bg-black/80 p-4 text-center text-sm text-white">
                     <div className="space-y-3"><p>Không mở được camera. Cho phép quyền camera trong trình duyệt rồi thử lại.</p>
-                      <Button variant="secondary" onClick={retry}><RotateCcw aria-hidden className="size-4" />Thử lại</Button></div>
+                      <Button variant="secondary" className="h-11" onClick={retry}><RotateCcw aria-hidden className="size-4" />Thử lại</Button></div>
                   </div>
                 )}
               </div>
@@ -120,10 +124,10 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium">Mục không an toàn</legend>
                   {slot.checklist.map((it) => (
-                    <div key={it.id} className="flex min-h-11 items-center gap-3">
+                    <Label key={it.id} htmlFor={`muc-${it.id}`} className="flex min-h-11 w-full items-center gap-3 font-normal">
                       <Checkbox id={`muc-${it.id}`} checked={unsafeItems.includes(it.id)} onCheckedChange={(v) => setUnsafeItems((xs) => (v ? [...xs, it.id] : xs.filter((x) => x !== it.id)))} />
-                      <Label htmlFor={`muc-${it.id}`} className="font-normal">{it.content}</Label>
-                    </div>
+                      {it.content}
+                    </Label>
                   ))}
                   {errors.items && <p role="alert" className="text-sm text-destructive">{errors.items}</p>}
                 </fieldset>
