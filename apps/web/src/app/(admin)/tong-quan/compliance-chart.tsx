@@ -2,11 +2,11 @@
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { formatPercent } from "@/lib/domain/format";
 
-export function ComplianceChart({ data }: { data: { name: string; compliance: number | null }[] }) {
+export function ComplianceChart({ data, label = "Tuân thủ tuần tra hôm qua theo mục tiêu" }: { data: { name: string; compliance: number | null }[]; label?: string }) {
   const rows = data.map((d) => ({ name: d.name.replace(" (demo)", ""), value: d.compliance ?? 0, label: formatPercent(d.compliance) }));
   return (
     <div>
-      <div role="img" aria-label="Tuân thủ tuần tra hôm qua theo mục tiêu" style={{ height: Math.max(160, rows.length * 44) }}>
+      <div role="img" aria-label={label} style={{ height: Math.max(160, rows.length * 44) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 48, top: 4, bottom: 4 }}>
             <CartesianGrid horizontal={false} stroke="var(--border)" />
