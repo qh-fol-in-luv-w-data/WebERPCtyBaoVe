@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { SLOT_STATUS_META, toneClasses } from "@/components/patterns/status-config";
 import { formatDate, formatTime } from "@/lib/domain/format";
-import type { SiteBoard } from "@/lib/data/patrol";
+import type { BoardCell } from "@/lib/data/patrol";
 import type { SlotStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
 const LEGEND: SlotStatus[] = ["on_time", "late", "missed", "unsafe", "pending_sync", "upcoming"];
+
+/** Dữ liệu tối thiểu để vẽ lưới – SiteBoard đầy đủ cũng thỏa kiểu này. */
+export interface GridBoard {
+  site: { name: string };
+  date: string;
+  columns: string[];
+  rows: { point: { id: string; name: string; code: string }; cells: (BoardCell | null)[] }[];
+}
 
 export function PatrolLegend() {
   return (
@@ -17,7 +25,7 @@ export function PatrolLegend() {
   );
 }
 
-export function PatrolGrid({ board, variant, hrefFor }: { board: SiteBoard; variant: "admin" | "client"; hrefFor?: (slotId: string) => string }) {
+export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; variant: "admin" | "client"; hrefFor?: (slotId: string) => string }) {
   const size = variant === "admin" ? "size-7" : "size-6";
   if (board.rows.length === 0) return <p className="text-sm text-muted-foreground">Mục tiêu chưa có điểm tuần tra.</p>;
   return (
