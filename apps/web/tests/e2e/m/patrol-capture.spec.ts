@@ -105,7 +105,8 @@ test("bấm 'Chụp Cổng chính' ở Hôm nay mở thẳng hộp thoại chụ
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Cổng chính · S01-P1" })).toBeVisible();
 });
 
-test("mất phản hồi lần gửi đầu → gửi lại dùng đúng clientId cũ → Đã ghi nhận (không báo lỗi trùng)", async ({ page }) => {
+// Từ 1c Task 4: mất phản hồi = lỗi mạng → lượt chụp vào hàng đợi; hàng đợi gửi lại đúng clientId cũ, server trả 200 (idempotent)
+test("mất phản hồi lần gửi đầu → Đã lưu trên máy → hàng đợi gửi lại đúng clientId cũ → ô Đúng giờ (không báo lỗi trùng)", async ({ page }) => {
   const ids: string[] = [];
   let first = true;
   await page.route("**/api/m/submissions", async (route) => {
@@ -113,13 +114,16 @@ test("mất phản hồi lần gửi đầu → gửi lại dùng đúng clientI
     if (first) { first = false; await route.fetch(); await route.abort("failed"); return; }   // server đã ghi, phản hồi bị mất
     await route.continue();
   });
-  const { dialog } = await openRow(page, "Cổng chính");
+  const { slotId, dialog } = await openRow(page, "Cổng chính");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
   await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Không gửi được. Kiểm tra mạng rồi thử lại.");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
-  await expect(dialog.getByText("Đã ghi nhận")).toBeVisible();
+  await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
+  await dialog.getByRole("button", { name: "Đóng" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));   // kích hoạt gửi lại ngay thay vì chờ chu kỳ 30 giây
+  const row = page.locator(`[data-slot-id="${slotId}"]`);
+  await expect(row).toHaveAttribute("data-state", "done");
+  await expect(row).toContainText("Đúng giờ");
   expect(ids).toHaveLength(2);
   expect(ids[1]).toBe(ids[0]);
 });
@@ -143,11 +147,9 @@ test("camera lỗi → nút Thử lại cao ≥ 44px", async ({ page }) => {
   await expect.poll(async () => (await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
-test("mất phản hồi lần gửi An toàn, rồi đổi sang Không an toàn → clientId mới, báo đã ghi nhận trước đó, ô vẫn là kết quả cũ", async ({ page }) => {
-  const ids: string[] = [];
+test("mất phản hồi → hàng đợi gửi lại: màn Đồng bộ báo Đã gửi, không có mục Bị từ chối, ô vẫn là kết quả đã ghi", async ({ page }) => {
   let first = true;
   await page.route("**/api/m/submissions", async (route) => {
-    ids.push(route.request().postDataJSON().clientId);
     if (first) { first = false; await route.fetch(); await route.abort("failed"); return; }
     await route.continue();
   });
@@ -155,19 +157,14 @@ test("mất phản hồi lần gửi An toàn, rồi đổi sang Không an toàn
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
   await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Không gửi được. Kiểm tra mạng rồi thử lại.");
-  await dialog.getByRole("button", { name: "Không an toàn" }).click();
-  await dialog.getByRole("checkbox", { name: "Cửa/cổng đã khóa đúng quy định" }).check();
-  await dialog.getByLabel(/^Mô tả tình huống/).fill("Phát hiện cửa không khóa.");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("đã được ghi nhận trước đó");
-  await expect(dialog.getByText("Đã ghi nhận", { exact: true })).toHaveCount(0);
-  expect(ids).toHaveLength(2);
-  expect(ids[1]).not.toBe(ids[0]);
-  await page.keyboard.press("Escape");
-  await page.reload();
+  await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
+  await page.goto("/m/dong-bo");
+  const item = page.getByTestId("muc-hang-doi");
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText("Đã gửi");
+  await expect(item).not.toContainText("Bị từ chối");
+  await page.goto("/m/tuan-tra");
   const row = page.locator(`[data-slot-id="${slotId}"]`);
   await expect(row).toHaveAttribute("data-state", "done");
   await expect(row).toContainText("Đúng giờ");
-  await expect(row).not.toContainText("Không an toàn");
 });
