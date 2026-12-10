@@ -49,5 +49,7 @@ export function diffDays(from: ISODate, to: ISODate): number {
 
 /** Ngày lịch hợp lệ dạng yyyy-MM-dd (từ chối 2026-02-31, chuỗi rác). */
 export function isRealDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const t = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === value;
 }

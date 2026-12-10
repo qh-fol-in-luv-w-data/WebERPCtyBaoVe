@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError } from "@/lib/data/errors";
 import { approveDailyReport, buildDailyReportData, createReportLink, getDailyReport, listDailyReports, resolveAccessToken, revokeReportLink } from "@/lib/data/reports";
+import { isRealDate } from "@/lib/domain/time";
 import { DEMO_NOW, DEMO_TOKENS, IDS } from "@/lib/mock/fixtures";
 import { getDb, resetDb } from "@/lib/mock/store";
 import { ctxFor } from "./helpers";
@@ -119,7 +120,7 @@ describe("báo cáo ngày", () => {
   it("ngày không hợp lệ hoặc quá 31 ngày không tạo bản nháp", () => {
     const admin = ctxFor(IDS.users.admin);
     const before = getDb().dailyReports.length;
-    for (const d of ["2026-02-31", "rac", "", "2026-12-10", "2026-12-20", "2026-10-30"]) expect(listDailyReports(admin, { date: d })).toEqual([]);
+    for (const d of ["2026-02-31", "2026-13-45", "0000-00-00", "9999-99-99", "rac", "", "2026-12-10", "2026-12-20", "2026-10-30"]) expect(listDailyReports(admin, { date: d })).toEqual([]);
     expect(getDb().dailyReports.length).toBe(before);
     expect(listDailyReports(admin, { date: "2026-11-09" }).length).toBeGreaterThan(0);
   });
@@ -146,5 +147,10 @@ describe("báo cáo ngày", () => {
     const r = reportOf(IDS.sites.s1);
     expect(getDailyReport(ctxFor(IDS.users.commanderS1), r.id).contacts).toEqual([]);
     expect(getDailyReport(ctxFor(IDS.users.managerHn), r.id).contacts.length).toBeGreaterThan(0);
+  });
+  it("isRealDate từ chối ngày ngoài khoảng mà không ném lỗi", () => {
+    for (const d of ["2026-13-45", "0000-00-00", "9999-99-99", "2026-02-31", "2026-1-1", ""]) expect(isRealDate(d)).toBe(false);
+    expect(isRealDate("2026-12-09")).toBe(true);
+    expect(isRealDate("2028-02-29")).toBe(true);
   });
 });
