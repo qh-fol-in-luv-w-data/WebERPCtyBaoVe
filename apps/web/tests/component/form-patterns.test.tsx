@@ -30,5 +30,10 @@ describe("EmptyState và KpiCard", () => {
     expect(screen.getByText("92,5%")).toBeInTheDocument();
     expect(screen.getByText(/\+1,2 điểm/)).toBeInTheDocument();
     expect(screen.getByText("so với hôm qua")).toBeInTheDocument();
+    expect(screen.getByText(/tốt/)).toBeVisible();
+  });
+  it("KpiCard hiện chữ xấu khi chênh lệch không tốt", () => {
+    render(<KpiCard label="Ca bỏ lỡ" value="5" delta={{ value: "+2 ca", direction: "up", good: false }} />);
+    expect(screen.getByText(/xấu/)).toBeVisible();
   });
 });

@@ -11,7 +11,7 @@ export function KpiCard({ label, value, delta, icon: Icon, href, footnote = "so 
       {delta && (
         <p className="flex items-center gap-1 text-xs">
           <span className={cn("inline-flex items-center gap-0.5 font-medium", delta.good ? "text-status-on-time-fg" : "text-status-missed-fg")}>
-            <DeltaIcon aria-hidden className="size-3.5" />{delta.value}<span className="sr-only">{delta.good ? " (tốt)" : " (xấu)"}</span>
+            <DeltaIcon aria-hidden className="size-3.5" />{delta.value}<span> · {delta.good ? "tốt" : "xấu"}</span>
           </span>
           <span className="text-muted-foreground">{footnote}</span>
         </p>
