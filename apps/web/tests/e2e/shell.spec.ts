@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { IDS } from "@/lib/mock/fixtures";
+import { loginAs, resetData } from "./helpers";
+
+test.beforeEach(async ({ request }) => resetData(request));
+
+test("sidebar theo vai trò: chỉ huy không có nhóm Hệ thống", async ({ page }) => {
+  await loginAs(page, IDS.users.commanderS1);
+  await page.goto("/tong-quan");
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(nav.getByRole("link", { name: "Giám sát tuần tra" })).toBeVisible();
+  await expect(nav.getByText("Hệ thống")).toHaveCount(0);
+});
+
+test("mục đề xuất có nhãn Đề xuất", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/tong-quan");
+  await expect(page.getByRole("link", { name: /Lương.*Đề xuất/ })).toBeVisible();
+});
+
+test("đổi phạm vi được giữ sau khi tải lại", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/tong-quan");
+  await page.getByRole("combobox", { name: "Phạm vi dữ liệu" }).click();
+  await page.getByRole("option", { name: "Chi nhánh TP. Hồ Chí Minh" }).click();
+  await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toContainText("Chi nhánh TP. Hồ Chí Minh");
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toContainText("Chi nhánh TP. Hồ Chí Minh");
+});
+
+test("Ctrl+K mở tìm nhanh và điều hướng", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/tong-quan");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder("Tìm nhân viên, mục tiêu hoặc lệnh").fill("Hồ sơ nhân sự");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/nhan-su$/);
+});
+
+test("trang module chưa làm hiển thị đợt dự kiến", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/phan-ca");
+  await expect(page.getByRole("heading", { name: "Phân ca" })).toBeVisible();
+  await expect(page.getByText("Màn này thuộc đợt 3")).toBeVisible();
+});
+
+test("chuyển giao diện tối", async ({ page }) => {
+  await loginAs(page, IDS.users.admin);
+  await page.goto("/tong-quan");
+  await page.getByRole("button", { name: "Đổi giao diện sáng/tối" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+});

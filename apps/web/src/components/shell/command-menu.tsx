@@ -1,0 +1,55 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { iconFor, type NavGroupData } from "./nav-config";
+
+export interface CommandEntity { id: string; label: string; hint: string; href: string; group: "Nhân viên" | "Mục tiêu" }
+export interface CommandAction { label: string; href: string }
+
+export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; entities: CommandEntity[]; actions: CommandAction[] }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const go = (href: string) => { setOpen(false); router.push(href); };
+  return (
+    <>
+      <Button variant="outline" size="sm" className="h-8 gap-2 text-muted-foreground" onClick={() => setOpen(true)}>
+        <Search aria-hidden className="size-4" /><span className="hidden md:inline">Tìm nhanh</span>
+        <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[11px] md:inline">Ctrl K</kbd>
+      </Button>
+      <CommandDialog open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu hoặc chạy lệnh">
+        <CommandInput placeholder="Tìm nhân viên, mục tiêu hoặc lệnh" />
+        <CommandList>
+          <CommandEmpty>Không tìm thấy kết quả phù hợp.</CommandEmpty>
+          <CommandGroup heading="Đi tới">
+            {nav.flatMap((g) => g.items).map((i) => {
+              const Icon = iconFor(i.href);
+              return <CommandItem key={i.href} value={i.title} onSelect={() => go(i.href)}><Icon aria-hidden />{i.title}</CommandItem>;
+            })}
+          </CommandGroup>
+          <CommandGroup heading="Lệnh">
+            {actions.map((a) => <CommandItem key={a.href} value={a.label} onSelect={() => go(a.href)}>{a.label}</CommandItem>)}
+          </CommandGroup>
+          {(["Nhân viên", "Mục tiêu"] as const).map((group) => (
+            <CommandGroup key={group} heading={group}>
+              {entities.filter((e) => e.group === group).map((e) => (
+                <CommandItem key={e.id} value={`${e.label} ${e.hint}`} onSelect={() => go(e.href)}>
+                  <span>{e.label}</span><span className="ml-auto font-mono text-xs text-muted-foreground">{e.hint}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
+    </>
+  );
+}
