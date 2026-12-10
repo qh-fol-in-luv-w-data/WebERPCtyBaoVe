@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   flexRender, getCoreRowModel, getFacetedRowModel, getFacetedUniqueValues, getFilteredRowModel, getPaginationRowModel, getSortedRowModel,
   useReactTable, type ColumnDef, type ColumnFiltersState, type RowSelectionState, type SortingState, type VisibilityState,
@@ -51,21 +51,27 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const [selection, setSelection] = useState<RowSelectionState>({});
 
   const q = String(url.q ?? "");
-  const searchIndex = useMemo(() => new Map(data.map((r) => [getRowId(r), normalizeVi(getSearchText(r))])), [data, getRowId, getSearchText]);
+  // getRowId/getSearchText thường là hàm inline (đổi tham chiếu mỗi render) nên giữ bản mới nhất trong ref, memo chỉ theo data và q
+  const fnRef = useRef({ getRowId, getSearchText });
+  useEffect(() => { fnRef.current = { getRowId, getSearchText }; });
+  const searchIndex = useMemo(() => new Map(data.map((r) => [fnRef.current.getRowId(r), normalizeVi(fnRef.current.getSearchText(r))])), [data]);
   const searched = useMemo(() => {
     const nq = normalizeVi(q);
-    return nq ? data.filter((r) => searchIndex.get(getRowId(r))!.includes(nq)) : data;
-  }, [data, q, searchIndex, getRowId]);
+    return nq ? data.filter((r) => searchIndex.get(fnRef.current.getRowId(r))!.includes(nq)) : data;
+  }, [data, q, searchIndex]);
 
-  const columnFilters: ColumnFiltersState = facets
-    .map((f) => ({ id: f.columnId, value: (url[`f.${f.columnId}`] as unknown as string[]) ?? [] }))
-    .filter((f) => f.value.length > 0);
-  const filterKey = `${q}|${columnFilters.map((f) => `${f.id}=${(f.value as string[]).join(",")}`).join("&")}`;
+  // Khóa theo giá trị URL (chuỗi) để columnFilters/sorting không đổi tham chiếu mỗi lần render: nếu đổi, TanStack tính lại row model liên tục
+  const facetSig = facets.map((f) => `${f.columnId}=${((url[`f.${f.columnId}`] as unknown as string[]) ?? []).join(",")}`).join("&");
+  const columnFilters = useMemo<ColumnFiltersState>(
+    () => facetSig.split("&").filter(Boolean).map((p) => { const i = p.indexOf("="); return { id: p.slice(0, i), value: p.slice(i + 1) ? p.slice(i + 1).split(",") : [] }; }).filter((f) => (f.value as string[]).length > 0),
+    [facetSig],
+  );
+  const filterKey = `${q}|${facetSig}`;
   useEffect(() => {
     setSelection({});
   }, [filterKey]);
   const sortParam = String(url.sort ?? "");
-  const sorting: SortingState = sortParam ? [{ id: sortParam.split(".")[0]!, desc: sortParam.endsWith(".desc") }] : [];
+  const sorting = useMemo<SortingState>(() => (sortParam ? [{ id: sortParam.split(".")[0]!, desc: sortParam.endsWith(".desc") }] : []), [sortParam]);
   const pageIndex = Math.max(0, Number(url.trang ?? 1) - 1);
 
   const columns = useMemo<ColumnDef<T, unknown>[]>(() => {
@@ -107,6 +113,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
   });
 
   const filteredCount = table.getFilteredRowModel().rows.length;
+  // autoResetPageIndex đã tắt (xem trên) nên tự kéo trang về khi dữ liệu co lại / liên kết sâu ?trang=99. URL 1-based; chỉ chạy khi trang vượt quá, nên không lặp.
+  const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
+  useEffect(() => {
+    if (pageIndex > 0 && pageIndex >= pageCount) void setUrl({ trang: pageCount > 1 ? pageCount : null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageIndex, pageCount]);
   const selectedRows = table.getFilteredSelectedRowModel().rows.map((r) => r.original);
   const anyFilter = q !== "" || columnFilters.length > 0;
   const clearFilters = () => void setUrl({ q: null, trang: null, ...Object.fromEntries(facets.map((f) => [`f.${f.columnId}`, null])) });
