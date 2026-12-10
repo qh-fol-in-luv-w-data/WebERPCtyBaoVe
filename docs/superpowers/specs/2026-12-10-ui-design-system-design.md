@@ -112,7 +112,7 @@ Các trạng thái nghiệp vụ khác (hợp đồng sắp hết hạn, kỳ l�
 |---|---|
 | – | Tổng quan |
 | Vận hành | Giám sát tuần tra · Sự cố & việc cần xử lý · Báo cáo ngày · Báo cáo tuần |
-| Nhân sự | Hồ sơ nhân sự · Lý lịch · Đào tạo |
+| Nhân sự | Hồ sơ nhân sự · Lý lịch · Sổ quản lý lao động · Đào tạo |
 | Ca & công *(Đề xuất)* | Phân ca · Chấm công · Lương |
 | Khách hàng | Khách hàng · Dự án & mục tiêu · Khảo sát · Hợp đồng *(Đề xuất)* |
 | Hệ thống | Người dùng & phân quyền · Audit log · Cài đặt |
@@ -371,7 +371,7 @@ kiểm tra trang mở được. Mỗi test E2E bắt đầu bằng gọi `/api/t
 | Module | Kịch bản (rút gọn) | Kiểm tra kết quả |
 |---|---|---|
 | Đăng nhập & phân quyền | Đăng nhập chỉ huy mục tiêu A → mở hồ sơ, giám sát tuần tra | Chỉ thấy NV và ô của mục tiêu A; gõ URL mục tiêu B → trang "không có quyền" |
-| Phạm vi | Admin đổi phạm vi Toàn công ty → Chi nhánh 2 | KPI, danh sách, lưới đổi theo; URL giữ phạm vi khi tải lại |
+| Phạm vi | Admin đổi phạm vi Toàn công ty → Chi nhánh 2 | KPI, danh sách, lưới đổi theo; phạm vi giữ khi tải lại (lưu trong cookie `weberp_scope`) |
 | Hồ sơ – danh sách | Lọc chi nhánh + trạng thái "Đang làm", tìm theo tên, ẩn cột, lưu chế độ xem | Số dòng khớp dữ liệu seed; tải lại trang giữ bộ lọc; chế độ xem đã lưu mở lại đúng |
 | Hồ sơ – tạo | Tạo hồ sơ thiếu trường bắt buộc → sửa → lưu | Lỗi hiện tại đúng trường; sau lưu xuất hiện trong danh sách; dòng thời gian có "Tạo hồ sơ" |
 | Hồ sơ – sửa | Sửa địa chỉ, rời trang chưa lưu → cảnh báo; lưu | Cảnh báo hiện; dữ liệu mới hiện ở chi tiết; audit ghi trước/sau |
@@ -386,9 +386,9 @@ kiểm tra trang mở được. Mỗi test E2E bắt đầu bằng gọi `/api/t
 | App – ảnh trùng | Gửi lại đúng file ảnh đó cho ô khác | Báo "Ảnh đã được sử dụng", ô không đổi trạng thái |
 | App – không an toàn | Chụp → Không an toàn → bỏ trống mô tả → gửi; nhập mô tả → gửi | Bị chặn khi thiếu mô tả; sau gửi: ô "Không an toàn", có sự cố mới ở web |
 | App – offline | Bật chế độ offline của trình duyệt → chụp 2 ô → bật mạng | Hàng đợi hiện "Chờ" → "Đã gửi"; giờ chụp giữ nguyên giờ lúc offline |
-| Bỏ sót | Tua đồng hồ (Playwright clock) quá `grace_until` | Ô chưa nộp chuyển "Bỏ sót" ở web và app |
+| Bỏ sót | Tua đồng hồ quá `grace_until` (server: `/api/test/clock`; trình duyệt: Playwright `page.clock`) | Ô chưa nộp chuyển "Bỏ sót" ở web và app |
 | Báo cáo ngày | Quản lý mở báo cáo ngày mục tiêu A → duyệt → mở link KH | Trang KH khớp số liệu lưới; có dấu "Đã duyệt bởi" |
-| Cách ly KH | Mở link của mục tiêu A; sửa token sang link mục tiêu B đã thu hồi | Không thấy dữ liệu B; link thu hồi/hết hạn → trang "Link không còn hiệu lực" (410) |
+| Cách ly KH | Mở link của mục tiêu A; sửa token sang link mục tiêu B đã thu hồi | Không thấy dữ liệu B; link thu hồi/hết hạn/sai → trang "Link không còn hiệu lực" (HTTP 404 qua `notFound()`; không phân biệt ba trường hợp để không lộ link nào từng tồn tại) |
 
 **Đợt 2 và 3** – mỗi module có kịch bản cùng tiêu chuẩn, viết chi tiết trong kế hoạch của đợt đó. Tối thiểu:
 sự cố (tạo → giao → đóng, việc tồn đọng chuyển tuần); báo cáo tuần (nộp trên app, quá hạn có nhắc, quản lý
