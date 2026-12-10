@@ -50,9 +50,12 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
   if (!parsed.success) return fail(400, "INVALID", { fieldErrors: fieldErrorsOf(parsed.error) });
   const v = parsed.data;
 
+  // Băm nội dung ảnh gửi lên: gửi lại cùng clientId chỉ là replay khi đúng ô và đúng ảnh
+  const payloadHash = sha256Hex(v.photos.map((p) => p.dataUrl).join("\n"));
   const replay = db.submissions.find((s) => s.clientId === v.clientId);
   if (replay) {
     if (replay.employeeId !== user.employeeId) return fail(403, "FORBIDDEN");
+    if (replay.slotId !== v.slotId || (replay.payloadHash !== undefined && replay.payloadHash !== payloadHash)) return fail(409, "CLIENT_ID_CONFLICT");
     const slot = db.slots.find((s) => s.id === replay.slotId)!;
     return { ok: true, httpStatus: 200, data: { id: replay.id, slotId: replay.slotId, status: computeSlotStatus(slot, replay, ctx.now), replay: true } };
   }
@@ -98,7 +101,7 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
   const nearDuplicate = v.photos.some((p) => siteAHashes.some((h) => hammingHex(h, p.aHash) <= NEAR_DUPLICATE_MAX_DISTANCE));
 
   const sub: PatrolSubmission = {
-    id: nextId("ps"), clientId: v.clientId, slotId: slot.id, employeeId: user.employeeId,
+    id: nextId("ps"), clientId: v.clientId, payloadHash, slotId: slot.id, employeeId: user.employeeId,
     capturedAtDevice: toIsoVn(captured), receivedAtServer: toIsoVn(ctx.now),
     overallResult: unsafe ? "unsafe" : "safe", note: v.note,
     photoHashes: hashes, photoAHashes: v.photos.map((p) => p.aHash), photoUrls: v.photos.map((p) => p.dataUrl),

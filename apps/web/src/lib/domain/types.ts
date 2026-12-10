@@ -55,6 +55,7 @@ export interface PatrolSubmission {
   overallResult: "safe" | "unsafe"; note: string | null; photoHashes: string[]; photoUrls: string[]; answers: ChecklistAnswer[];
   nearDuplicate: boolean;
   clientId?: string;        // mã lượt chụp do app sinh, để gửi lại từ hàng đợi không tạo bản trùng
+  payloadHash?: string;     // SHA-256 nội dung ảnh lúc nộp: gửi lại cùng clientId mà khác ảnh/ô → CLIENT_ID_CONFLICT
   photoAHashes?: string[];  // aHash 8×8 (hex 16 ký tự) của từng ảnh, để gắn cờ ảnh gần giống
 }
 export interface Incident { id: ID; siteId: ID; projectId: ID; submissionId: ID | null; reportedBy: ID; occurredAt: ISODateTime; severity: "low" | "medium" | "high"; incidentType: string; description: string; status: "open" | "in_progress" | "resolved" }

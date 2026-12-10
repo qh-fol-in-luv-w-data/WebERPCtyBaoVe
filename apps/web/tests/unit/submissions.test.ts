@@ -110,6 +110,18 @@ describe("nộp tuần tra – bảo mật bổ sung", () => {
     submitPatrol(ctxFor(IDS.users.guardS1), body);
     expect(submitPatrol(ctxFor(IDS.users.commanderS1), body)).toMatchObject({ ok: false, httpStatus: 403, code: "FORBIDDEN" });
   });
+  // Review cuối S1 (M1): replay theo clientId chỉ khi cùng ô và cùng ảnh
+  it("cùng clientId nhưng khác ô hoặc khác ảnh → 409 CLIENT_ID_CONFLICT, không ghi bản ghi", () => {
+    const ctx = ctxFor(IDS.users.guardS1);
+    const body = input();
+    expect(submitPatrol(ctx, body)).toMatchObject({ ok: true, httpStatus: 201 });
+    const count = getDb().submissions.length;
+    expect(submitPatrol(ctx, { ...body, slotId: open("S01-P2").id })).toMatchObject({ ok: false, httpStatus: 409, code: "CLIENT_ID_CONFLICT" });
+    expect(submitPatrol(ctx, { ...body, photos: [photo("khac", "fedcba9876543210")] })).toMatchObject({ ok: false, httpStatus: 409, code: "CLIENT_ID_CONFLICT" });
+    expect(getDb().submissions).toHaveLength(count);
+    expect(submitPatrol(ctx, body)).toMatchObject({ ok: true, httpStatus: 200, data: { replay: true } });
+    expect(getDb().submissions.at(-1)!.payloadHash).toMatch(/^[0-9a-f]{64}$/);
+  });
   it("giờ nhận lấy từ đồng hồ server, bỏ qua trường receivedAt do client gửi", () => {
     submitPatrol(ctxFor(IDS.users.guardS1), input({ receivedAtServer: "2020-01-01T00:00:00+07:00", receivedAt: "2020-01-01T00:00:00+07:00" }));
     expect(getDb().submissions.at(-1)!.receivedAtServer).toBe(`${TODAY}T21:30:00+07:00`);
