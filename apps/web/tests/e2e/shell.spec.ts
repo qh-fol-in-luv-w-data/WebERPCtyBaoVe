@@ -68,3 +68,16 @@ test("không cuộn ngang ở 390px", async ({ page }) => {
   const m = await overflow();
   expect(m.scrollWidth, "chỉ huy /tong-quan").toBeLessThanOrEqual(m.innerWidth);
 });
+
+for (const [w, h] of [[768, 1024], [1024, 768]] as const) {
+  test(`không cuộn ngang ở ${w}px (thanh bên đang mở)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await loginAs(page, IDS.users.admin);
+    for (const path of ["/tong-quan", "/phan-ca"]) {
+      await page.goto(path);
+      await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
+      const m = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+      expect(m.scrollWidth, `admin ${path} @${w}`).toBeLessThanOrEqual(m.innerWidth);
+    }
+  });
+}

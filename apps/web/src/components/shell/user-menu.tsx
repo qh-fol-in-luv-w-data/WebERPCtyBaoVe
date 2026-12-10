@@ -9,10 +9,10 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Tài khoản: ${name}`} className="size-10 shrink-0 gap-2 px-0 md:h-8 md:w-auto md:px-3" data-testid="user-menu">
-          <CircleUserRound aria-hidden className="size-5 md:hidden" />
-          <span data-testid="current-user" className="hidden max-w-[10rem] truncate md:inline">{name}</span>
-          <ChevronDown aria-hidden className="hidden size-4 md:block" />
+        <Button variant="ghost" size="sm" aria-label={`Tài khoản: ${name}`} className="size-10 shrink-0 gap-2 px-0 @4xl:h-8 @4xl:w-auto @4xl:px-3" data-testid="user-menu">
+          <CircleUserRound aria-hidden className="size-5 @4xl:hidden" />
+          <span data-testid="current-user" className="hidden max-w-[10rem] truncate @4xl:inline">{name}</span>
+          <ChevronDown aria-hidden className="hidden size-4 @4xl:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
