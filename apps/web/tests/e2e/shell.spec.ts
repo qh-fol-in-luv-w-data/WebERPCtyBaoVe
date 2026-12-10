@@ -51,3 +51,20 @@ test("chuyển giao diện tối", async ({ page }) => {
   await page.getByRole("button", { name: "Đổi giao diện sáng/tối" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
+
+test("không cuộn ngang ở 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = () => page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  await loginAs(page, IDS.users.admin);
+  for (const path of ["/tong-quan", "/phan-ca"]) {
+    await page.goto(path);
+    await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
+    const m = await overflow();
+    expect(m.scrollWidth, `admin ${path}`).toBeLessThanOrEqual(m.innerWidth);
+  }
+  await loginAs(page, IDS.users.commanderS1);
+  await page.goto("/tong-quan");
+  await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
+  const m = await overflow();
+  expect(m.scrollWidth, "chỉ huy /tong-quan").toBeLessThanOrEqual(m.innerWidth);
+});
