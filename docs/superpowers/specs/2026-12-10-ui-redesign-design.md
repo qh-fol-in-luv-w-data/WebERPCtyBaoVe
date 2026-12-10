@@ -52,18 +52,33 @@ Giá trị gốc ghi bằng hex. Khi đưa vào `globals.css` được đổi sa
 | Mục sidebar đang chọn | nền #FFFFFF, viền #E3E6EB, chữ #1B3F80 | nền #1D2129, viền #2A2F38, chữ #9DBDF5 |
 | `--sidebar-ring` | bằng `--ring` | bằng `--ring` |
 
-**Chip trạng thái.** Luôn kèm icon và chữ. Bộ token `--status-*` giữ nguyên tên, chỉ đổi giá trị.
+**Dấu trạng thái** (`status-chip`). Bỏ kiểu chip viên thuốc nền pastel kèm icon. Mỗi trạng thái hiển thị bằng **dấu hình + chữ**:
+- Dấu hình là SVG 9×9px, `aria-hidden`, đứng trước chữ, cách 6px.
+- Chữ 13px (14px ở `/m`), màu chữ thường. Có thể kèm chi tiết đã có sẵn trong dữ liệu, ví dụ "Trễ 12 phút".
+- Hình khác nhau cho từng trạng thái, nên không chỉ dựa vào màu. Chữ luôn hiện, nên đạt WCAG 1.4.1.
 
-| Trạng thái | Nền chip / chữ (sáng) | Nền chip / chữ (tối) | Ô lưới tuần tra (nền đặc / icon) |
-|---|---|---|---|
-| on-time · Đúng giờ | #DCFCE7 / #166534 | #12301F / #86EFAC | #15803D / #FFFFFF |
-| late · Trễ | #FEF3C7 / #92400E | #3A2A0B / #FCD34D | #F59E0B / #422006 |
-| missed · Bỏ sót | #FEE2E2 / #991B1B | #3B1515 / #FCA5A5 | #DC2626 / #FFFFFF |
-| unsafe · Không an toàn | #9F1239 / #FFF1F2 (chip đặc) | #BE123C / #FFF1F2 | #9F1239 / #FFFFFF, giữ họa tiết sọc |
-| pending-sync · Chờ đồng bộ | #EDE9FE / #5B21B6 | #2A1F4A / #C4B5FD | #6D28D9 / #FFFFFF |
-| upcoming · Chưa tới giờ | #F1F3F6 / #4B5563 | #1D2129 / #9AA1AD | chấm tròn #CBD1DA (tối: #3A404B) trên nền trong suốt |
+Bộ token `--status-*` giữ nguyên tên, đổi giá trị theo bảng.
 
-"Chờ đồng bộ" chuyển từ xanh dương sang tím để không trùng màu nhấn.
+| Trạng thái | Dấu hình | Màu dấu (sáng / tối) | Kiểu chữ | Ô lưới tuần tra (nền đặc / icon) |
+|---|---|---|---|---|
+| on-time · Đúng giờ | chấm tròn đặc | #15803D / #4ADE80 | thường | #15803D / #FFFFFF |
+| late · Trễ | nửa tròn đặc trong vòng tròn | #D97706 / #FBBF24 | thường | #F59E0B / #422006 |
+| missed · Bỏ sót | dấu X nét 2px | #DC2626 / #F87171 | đậm 600, màu #991B1B / #FCA5A5 | #DC2626 / #FFFFFF |
+| unsafe · Không an toàn | tam giác đặc | — | **nhãn đặc duy nhất:** nền #9F1239 (tối #BE123C), chữ và tam giác #FFFFFF, bo 4px, padding 2px 7px, đậm 600 | #9F1239 / #FFFFFF, giữ họa tiết sọc |
+| pending-sync · Chờ đồng bộ | vòng tròn nét đứt | #6D28D9 / #A78BFA | màu chữ phụ | #6D28D9 / #FFFFFF |
+| upcoming · Chưa tới giờ | vòng tròn rỗng nét 1.5px | #8A909C / #6B7280 | màu chữ phụ | chấm tròn #CBD1DA (tối: #3A404B) trên nền trong suốt |
+
+Quy tắc dùng:
+- "Chờ đồng bộ" chuyển từ xanh dương sang tím để không trùng màu nhấn.
+- Dấu trạng thái dùng trong bảng, danh sách, trang chi tiết, cột ngoại lệ, chú thích lưới và app `/m`.
+- Ô lưới tuần tra vẫn dùng nền đặc như cột cuối bảng, để quét nhanh.
+- Các chip không thuộc trạng thái tuần tra (ví dụ "Đang làm", "Chứng chỉ sắp hết hạn") dùng cùng cách dấu hình + chữ:
+
+  | Chip | Dấu hình | Màu |
+  |---|---|---|
+  | Đang làm | chấm tròn | xanh `on-time` |
+  | Sắp hết hạn | nửa tròn | `late` |
+  | Đã hết hạn / nghỉ việc | X | `missed` |
 
 **Mức nhấn cảnh báo** (ô số liệu và khối "cần xử lý") dùng một trong hai bộ:
 - Vàng: nền #FFFBEB, viền #FCD34D, chữ #92400E. Tối: #2A2108 / #6B5410 / #FCD34D.
@@ -274,9 +289,27 @@ Quy tắc chung:
 
 ### 5.3 Tổng quan và Giám sát tuần tra
 
-**KPI** (`kpi-card`, `kpi-row`):
-- Ô KPI của trạng thái cần xử lý (Bỏ sót, Không an toàn) dùng mức Nhấn **khi giá trị > 0**. Các ô khác dùng mức Phẳng: nhãn trên, số 26px/700, icon nhỏ màu chữ phụ.
-- Giữ `data-testid` `kpi-*`.
+**KPI: dải số liệu** (`kpi-row`, `kpi-card`). Bỏ kiểu nhiều thẻ rời giống nhau có icon ở góc.
+
+- **Bố cục:**
+  - Một khung duy nhất (mức Khung), các ô xếp ngang, ngăn bằng viền dọc 1px.
+  - Không icon trang trí.
+  - Dưới 768px, dải xếp thành lưới 2 cột với viền ngang/dọc; ô chính chiếm hết hàng đầu.
+- **Ô chính:**
+  - Mỗi dải có đúng một ô chính, ví dụ "Tuân thủ" trên tuần tra và tổng quan. Ô chính rộng 1.6 phần.
+  - Số 34px/700. Dòng phụ 12px ghi bối cảnh từ dữ liệu đã có, ví dụ "Tuân thủ hôm qua · 140 lượt".
+- **Ô thường:** số 24px/700, tabular-nums. Nhãn 12px màu chữ phụ, đứng sau dấu trạng thái tương ứng ở 2.1 nếu là số đếm theo trạng thái.
+- **Ô cần xử lý** (Bỏ sót, Không an toàn) **khi giá trị > 0:**
+  - Nền đỏ nhạt (bộ cảnh báo đỏ ở 2.1), số và nhãn màu chữ đỏ.
+  - Nhãn thêm "· xem" và cả ô là link tới danh sách ngoại lệ (neo `#ngoai-le` hoặc bộ lọc URL hiện có).
+  - Khi giá trị = 0 thì là ô thường, không link.
+- **Thanh phân bổ:**
+  - Ở đáy dải có thanh cao 6px, chia theo tỉ lệ số lượt đúng giờ / trễ / bỏ sót / không an toàn / chờ đồng bộ của chính dải. Màu lấy theo cột "ô lưới" ở 2.1.
+  - Thanh có `role="img"` và `aria-label` liệt kê số từng phần.
+  - Chỉ hiện khi dải có các số đếm theo trạng thái và tổng > 0.
+- **Test và áp dụng:**
+  - Giữ `data-testid` `kpi-*` cho từng ô; logic tính số không đổi.
+  - Áp dụng cho Giám sát tuần tra, Tổng quan và trang báo cáo khách hàng. Ô số liệu của trang chi tiết dùng `stat-tile` ở 5.1, không dùng dải này.
 
 **Biểu đồ:** mức Khung, màu theo `--chart-*`.
 
@@ -300,7 +333,7 @@ Quy tắc chung:
 
 **Băng trạng thái** (`network-banner`, hàng đợi) dính dưới phần đầu:
 - Mất mạng: bộ cảnh báo vàng.
-- Chờ đồng bộ n: chip tím `pending-sync`.
+- Chờ đồng bộ n: dấu vòng nét đứt tím `pending-sync` kèm chữ.
 - Hàng đợi của người khác: giữ chữ hiện có, bộ cảnh báo vàng.
 
 **Màn chụp** (`capture-sheet`):
@@ -368,6 +401,8 @@ Thay đổi tập trung ở bốn lớp. Lớp dữ liệu và nghiệp vụ kh�
   - `min`/`max` báo lỗi khi vượt.
 - `form-section-nav`: nhóm đủ trường chuyển "xong"; sau submit lỗi, nhóm có lỗi hiển thị số lỗi và nhận focus.
 - `stat-tile`: link tới đúng `?tab=`; không render khi thiếu dữ liệu; tone `warning`/`danger` theo ngưỡng chứng chỉ.
+- `status-chip`: mỗi trạng thái render đúng dấu hình (kiểm qua `data-shape`) và luôn có chữ; chỉ `unsafe` là nhãn đặc.
+- `kpi-row`: ô Bỏ sót / Không an toàn là link và có nền cảnh báo khi > 0, là ô thường khi = 0; thanh phân bổ có `aria-label` đúng số từng phần và ẩn khi tổng = 0.
 - `contrast*.test.ts`: phủ toàn bộ cặp ở bảng 2.1 cho sáng và tối, gồm cả quy tắc 7:1 của app `/m` (mục 6.1).
 - Chặn màu cũ: một test hoặc lệnh trong gate xác nhận `src/` không còn `--brass`, `sidebar-primary` màu vàng hay hue 165 cũ, và không còn `<input type="date">` ngoài `DateInput`.
 
