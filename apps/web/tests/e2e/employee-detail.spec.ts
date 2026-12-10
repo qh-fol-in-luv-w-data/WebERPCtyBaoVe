@@ -6,14 +6,23 @@ import { seedNow } from "./seed-expect";
 test.beforeEach(async ({ request }) => resetData(request));
 const idOf = (code: string) => seedNow().employees.find((e) => e.code === code)!.id;
 
-test("tab mặc định là Công tác, đúng thứ tự 6 tab với nhân sự", async ({ page }) => {
+test("tab mặc định là Công tác, đúng thứ tự 6 tab với nhân sự; cột Hoạt động hiện ở desktop", async ({ page }) => {
   await loginAs(page, IDS.users.hr);
   await page.goto(`/nhan-su/${idOf("NV0002")}`);
   const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveText(["Công tác", "Cá nhân", "Đào tạo & chứng chỉ", "Khen thưởng & kỷ luật", "Hợp đồng & lương", "Hồ sơ & tuân thủ", "Hoạt động"]);
+  await expect(tabs).toHaveText(["Công tác", "Cá nhân", "Đào tạo & chứng chỉ", "Khen thưởng & kỷ luật", "Hợp đồng & lương", "Hồ sơ & tuân thủ"]);
   await expect(page.getByRole("tab", { name: "Công tác" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("complementary", { name: "Hoạt động" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Quá trình công tác" })).toBeVisible();
   await expect(page.getByText(/sắp hết hạn/i).first()).toBeVisible();
+});
+
+test("ở 390px có tab Hoạt động và không cuộn ngang", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, IDS.users.hr);
+  await page.goto(`/nhan-su/${idOf("NV0002")}`);
+  await expect(page.getByRole("tab", { name: "Hoạt động" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("chỉ huy không có tab Hợp đồng & lương trong DOM; gõ URL tab đó bị chặn", async ({ page }) => {
