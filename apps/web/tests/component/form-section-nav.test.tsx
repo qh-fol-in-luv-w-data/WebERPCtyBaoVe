@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useForm, type FieldValues, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormSectionNav, remainingSummary, sectionStatuses, type FormSectionDef } from "@/components/patterns/form-section-nav";
+import { StickySaveBar } from "@/components/patterns/sticky-save-bar";
 
 const schema = z.object({ name: z.string().min(1, "Nhập họ tên"), phone: z.string().regex(/^0\d{9}$/, "Số điện thoại gồm 10 chữ số"), note: z.string() });
 const SECTIONS: FormSectionDef[] = [
@@ -95,5 +96,69 @@ describe("FormSectionNav", () => {
     render(<ServerHarness />);
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByRole("button", { name: "Liên hệ, 1 lỗi" })).toHaveFocus();
+  });
+});
+
+/** IntersectionObserver giả: giữ callback để test tự gửi từng đợt entry (trình duyệt chỉ gửi các entry vừa đổi) */
+class FakeIO {
+  static instances: FakeIO[] = [];
+  observed: Element[] = [];
+  constructor(public cb: IntersectionObserverCallback) { FakeIO.instances.push(this); }
+  observe(el: Element) { this.observed.push(el); }
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return []; }
+  emit(changes: [id: string, visible: boolean, top: number][]) {
+    const entries = changes.map(([id, visible, top]) => ({ target: document.getElementById(id)!, isIntersecting: visible, boundingClientRect: { top } } as unknown as IntersectionObserverEntry));
+    act(() => this.cb(entries, this as unknown as IntersectionObserver));
+  }
+}
+
+describe("FormSectionNav – Đang xem theo vị trí cuộn", () => {
+  afterEach(() => { vi.unstubAllGlobals(); FakeIO.instances = []; });
+  const THREE: FormSectionDef[] = [...SECTIONS, { id: "c", title: "Ghi chú", fields: ["note"], required: [] }];
+  function ScrollHarness() {
+    const form = useForm<FieldValues>({ defaultValues: { name: "", phone: "", note: "" } });
+    useWatch({ control: form.control }); // như form thật (useSectionStatuses ở form cha): mỗi phím gõ render lại form cha
+    return (
+      <form noValidate>
+        {/* mảng mới mỗi lần render: observer không được dựng lại khi id các nhóm không đổi */}
+        <FormSectionNav control={form.control} sections={[...THREE]} />
+        <section id="a"><h2 id="a-tieu-de" tabIndex={-1}>Nhận dạng</h2><label htmlFor="name">Họ tên</label><input id="name" {...form.register("name")} /></section>
+        <section id="b"><h2 id="b-tieu-de" tabIndex={-1}>Liên hệ</h2></section>
+        <section id="c"><h2 id="c-tieu-de" tabIndex={-1}>Ghi chú</h2></section>
+      </form>
+    );
+  }
+  const current = () => screen.getAllByRole("button").find((b) => b.getAttribute("aria-current") === "true")?.textContent;
+
+  it("nhóm Đang xem là nhóm trên cùng trong số mọi nhóm đang hiện, không chỉ các entry vừa đổi", () => {
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    render(<ScrollHarness />);
+    const io = FakeIO.instances.at(-1)!;
+    io.emit([["a", true, 130], ["b", true, 400]]);
+    expect(current()).toBe("Nhận dạng");
+    // Chỉ c vừa hiện: a vẫn hiện và nằm trên cùng
+    io.emit([["c", true, 700]]);
+    expect(current()).toBe("Nhận dạng");
+    // Chỉ a vừa khuất: b (vẫn hiện, không có trong đợt này) thành Đang xem
+    io.emit([["a", false, -50]]);
+    expect(current()).toBe("Liên hệ");
+  });
+  it("gõ vào ô không dựng lại observer", async () => {
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    render(<ScrollHarness />);
+    const before = FakeIO.instances.length;
+    await userEvent.type(screen.getByLabelText("Họ tên"), "Kiên");
+    expect(FakeIO.instances.length).toBe(before);
+  });
+});
+
+describe("StickySaveBar – dòng trạng thái", () => {
+  it("mỗi số đếm liền với chữ của nó (không tách '0' và 'lỗi' khi xuống dòng ở 390px); chữ đọc được giữ nguyên", () => {
+    render(<StickySaveBar visible saving={false} onCancel={() => {}} submitLabel="Tạo hồ sơ" status="Còn 12 trường bắt buộc · 0 lỗi" />);
+    const p = screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "Còn 12 trường bắt buộc · 0 lỗi");
+    const nowrap = Array.from(p.querySelectorAll(".whitespace-nowrap")).map((s) => s.textContent);
+    expect(nowrap).toEqual(["12 trường", "0 lỗi"]);
   });
 });
