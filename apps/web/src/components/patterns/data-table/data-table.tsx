@@ -4,6 +4,7 @@ import {
   flexRender, getCoreRowModel, getFacetedRowModel, getFacetedUniqueValues, getFilteredRowModel, getPaginationRowModel, getSortedRowModel,
   useReactTable, type ColumnDef, type ColumnFiltersState, type RowSelectionState, type SortingState, type VisibilityState,
 } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, SearchX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +30,7 @@ interface Prefs { hidden: VisibilityState; density: Density }
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { tableId, data, getRowId, getSearchText, facets = [], pageSize = 20, renderPreview, bulkActions, label = "Bảng dữ liệu" } = props;
+  const router = useRouter();
   const [url, setUrl] = useTableUrlState(facets.map((f) => f.columnId));
   const prefsKey = `dt:${tableId}:prefs`;
   const defaultPrefs: Prefs = { hidden: {}, density: "compact" };
@@ -135,7 +137,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
     });
   };
   const previewRow = url.xem ? data.find((r) => getRowId(r) === url.xem) : undefined;
-  const rowH = prefs.density === "compact" ? "h-9" : "h-11";
+  const rowH = prefs.density === "compact" ? "h-10" : "h-12";
+  // Chip bộ lọc đang bật (nằm ngoài nhóm "Bộ lọc"): mỗi giá trị một nút bỏ lọc
+  const activeChips = facets.flatMap((f) => (((url[`f.${f.columnId}`] as unknown as string[]) ?? []).map((v) => ({
+    key: `${f.columnId}:${v}`, columnId: f.columnId, value: v, title: f.title, text: f.options.find((o) => o.value === v)?.label ?? v,
+  }))));
+  const removeChip = (columnId: string, value: string) => {
+    const cur = ((url[`f.${columnId}`] as unknown as string[]) ?? []).filter((x) => x !== value);
+    void setUrl({ [`f.${columnId}`]: cur.length ? cur : null, trang: null });
+  };
+  // Bấm hàng (trừ link/nút/ô chọn) đi tới link của ô dữ liệu đầu tiên; không có link thì không làm gì. Link vẫn còn cho bàn phím.
+  const rowLinkHref = (tr: HTMLElement) => tr.querySelector<HTMLAnchorElement>("td a[href]")?.getAttribute("href") ?? null;
+  const onRowClick = (e: React.MouseEvent<HTMLElement>, rowId: string) => {
+    if (e.defaultPrevented || (e.target as HTMLElement).closest("a,button,input,label,select,textarea,[role=checkbox],[role=menuitem]")) return;
+    if (renderPreview) { void setUrl({ xem: rowId }); return; }
+    const href = rowLinkHref(e.currentTarget);
+    if (href) router.push(href);
+  };
 
   if (data.length === 0 && props.emptyState) return <>{props.emptyState}</>;
 
@@ -143,7 +161,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Bộ lọc" className="flex flex-wrap items-center gap-2">
-        <Input value={q} onChange={(e) => void setUrl({ q: e.target.value || null, trang: null })} placeholder={props.searchPlaceholder} aria-label={props.searchPlaceholder} className="h-8 w-full sm:w-64" />
+        <Input value={q} onChange={(e) => void setUrl({ q: e.target.value || null, trang: null })} placeholder={props.searchPlaceholder} aria-label={props.searchPlaceholder} className="h-8 w-[280px] max-sm:w-full" />
         {facets.map((f) => (
           <FacetedFilter key={f.columnId} title={f.title} options={f.options} counts={table.getColumn(f.columnId)?.getFacetedUniqueValues() ?? new Map()}
             selected={(url[`f.${f.columnId}`] as unknown as string[]) ?? []} onChange={(v) => void setUrl({ [`f.${f.columnId}`]: v.length ? v : null, trang: null })} />
@@ -157,6 +175,17 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       </div>
 
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {activeChips.map((c) => (
+            <button key={c.key} type="button" aria-label={`Bỏ lọc ${c.title}: ${c.text}`} onClick={() => removeChip(c.columnId, c.value)}
+              className="inline-flex h-7 items-center gap-1 rounded-full border bg-accent px-2.5 text-xs font-medium text-accent-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+              <span>{c.title}: {c.text}</span><X aria-hidden className="size-3.5" />
+            </button>
+          ))}
+        </div>
+      )}
+
       {bulkActions && selectedRows.length > 0 && (
         <div role="region" aria-label="Thao tác với các dòng đã chọn" className="flex items-center gap-3 rounded-lg border bg-accent px-3 py-2 text-sm text-accent-foreground">
           <span className="font-medium">Đã chọn {selectedRows.length}</span>
@@ -165,16 +194,17 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       )}
 
-      <Table regionLabel={label} containerClassName="rounded-lg border bg-card">
+      <Table regionLabel={label} containerClassName="surface-frame max-h-[70vh]">
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((h) => {
                   const sorted = h.column.getIsSorted();
+                  const numeric = Boolean((h.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric);
                   return (
-                    <TableHead key={h.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="whitespace-nowrap">
+                    <TableHead key={h.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className={cn("whitespace-nowrap", numeric && "text-right")}>
                       {h.isPlaceholder ? null : h.column.getCanSort() && h.column.id !== "_chon" ? (
-                        <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={h.column.getToggleSortingHandler()}>
+                        <button type="button" className={cn("inline-flex items-center gap-1 hover:text-foreground", numeric && "justify-end")} onClick={h.column.getToggleSortingHandler()}>
                           {flexRender(h.column.columnDef.header, h.getContext())}
                           {sorted === "asc" ? <ArrowUp aria-hidden className="size-3.5" /> : sorted === "desc" ? <ArrowDown aria-hidden className="size-3.5" /> : null}
                         </button>
@@ -196,12 +226,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </TableCell></TableRow>
             ) : table.getRowModel().rows.map((row) => (
               <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}
-                className={cn(rowH, renderPreview && "cursor-pointer")}
-                onClick={renderPreview ? () => void setUrl({ xem: row.id }) : undefined}
+                className={cn(rowH, "cursor-pointer hover:bg-muted")}
+                onClick={(e) => onRowClick(e, row.id)}
                 // Chỉ Enter trên chính dòng mới mở xem nhanh; Enter trên checkbox/nút bên trong giữ hành vi riêng
                 onKeyDown={renderPreview ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) void setUrl({ xem: row.id }); } : undefined}
                 tabIndex={renderPreview ? 0 : undefined}>
-                {row.getVisibleCells().map((cell) => <TableCell key={cell.id} className="py-1.5">{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+                {row.getVisibleCells().map((cell) => <TableCell key={cell.id} className={cn("py-1.5 text-[13px]", (cell.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric && "tabular text-right")}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
               </TableRow>
             ))}
           </TableBody>

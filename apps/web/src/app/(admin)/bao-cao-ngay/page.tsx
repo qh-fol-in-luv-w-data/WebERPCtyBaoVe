@@ -14,7 +14,7 @@ export default async function DailyReportsPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader title="Báo cáo ngày" description="Mỗi mục tiêu một báo cáo cho ngày đã khép lại. Duyệt rồi gửi link cho khách hàng." />
-      <UrlDate param="ngay" label="Ngày" value={date} />
+      <div className="surface-frame flex flex-wrap items-end gap-3 p-3"><UrlDate param="ngay" label="Ngày" value={date} /></div>
       <ReportTable rows={listDailyReports(ctx, { date })} />
     </>
   );

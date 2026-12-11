@@ -12,9 +12,9 @@ export function FacetedFilter(props: { title: string; options: { value: string; 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 border-dashed">
+        <Button variant="outline" size="sm" className="h-8 border-dashed text-[13px]">
           <PlusCircle aria-hidden className="size-4" />{title}
-          {selected.length > 0 && <Badge variant="secondary" className="ml-1 rounded-sm px-1 font-normal">{selected.length}</Badge>}
+          {selected.length > 0 && <Badge variant="secondary" className="ml-1 rounded-sm bg-accent px-1 font-normal text-accent-foreground">{selected.length}</Badge>}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-60 p-0" align="start">

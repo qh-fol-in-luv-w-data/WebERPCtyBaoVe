@@ -6,18 +6,18 @@ import { formatDateTime, formatTime } from "@/lib/domain/format";
 import type { SlotDetail } from "@/lib/data/patrol";
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-2"><h3 className="text-sm font-semibold">{title}</h3>{children}</section>;
+  return <section className="space-y-2"><h3 className="text-sm font-semibold tracking-tight">{title}</h3>{children}</section>;
 }
 
 export function SlotDetailView({ d }: { d: SlotDetail }) {
   const s = d.submission;
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2"><StatusChip status={d.status} /><span className="text-sm text-muted-foreground">{d.site.name}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><StatusChip status={d.status} /><span className="text-[13px] text-muted-foreground">{d.site.name}</span></div>
       <Block title="Ảnh">
         {s ? <div className="grid grid-cols-2 gap-2">{s.photos.map((p, i) => (
           // eslint-disable-next-line @next/next/no-img-element -- ảnh data URL/blob từ kho giả, không qua next/image
-          <img key={i} src={p} alt={`Ảnh tuần tra ${d.point.name} ${i + 1}`} className="aspect-[4/3] w-full rounded-md border object-cover" />
+          <img key={i} src={p} alt={`Ảnh tuần tra ${d.point.name} ${i + 1}`} className="aspect-[4/3] w-full rounded-lg border object-cover" />
         ))}</div> : <p className="text-sm text-muted-foreground">Chưa có ảnh.</p>}
       </Block>
       <Block title="Checklist">
@@ -46,7 +46,7 @@ export function SlotDetailView({ d }: { d: SlotDetail }) {
         </ul>
       </Block>
       <Block title="Sự cố liên quan">
-        {d.incident ? <p className="text-sm"><Link className="underline" href={`/su-co?ma=${d.incident.id}`}>{d.incident.incidentType}</Link> – {d.incident.description}</p> : <p className="text-sm text-muted-foreground">Không có.</p>}
+        {d.incident ? <p className="text-sm"><Link className="text-accent-foreground underline" href={`/su-co?ma=${d.incident.id}`}>{d.incident.incidentType}</Link> – {d.incident.description}</p> : <p className="text-sm text-muted-foreground">Không có.</p>}
       </Block>
     </div>
   );
