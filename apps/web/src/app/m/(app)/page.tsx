@@ -6,6 +6,7 @@ import { getCtx } from "@/lib/data/context";
 import { guardToday } from "@/lib/data/guard";
 import { guardPage } from "@/lib/data/page-guard";
 import { formatTime } from "@/lib/domain/format";
+import { slotChip } from "./slot-chip";
 
 export const metadata = { title: "Hôm nay" };
 
@@ -43,7 +44,7 @@ export default async function TodayPage() {
                   <div className="min-w-0 space-y-1">
                     <p className="font-medium">{s.pointName}</p>
                     <p className="font-mono text-xs text-muted-foreground">{s.pointCode}</p>
-                    <StatusChip size="lg" tone="late" label="Đang mở" />
+                    <StatusChip size="lg" {...slotChip(s, serverNow)} />
                   </div>
                   <p className="shrink-0 text-right text-sm tabular-nums">Hạn {formatTime(s.dueAt)}<span className="block text-xs text-muted-foreground"><Countdown to={s.dueAt} serverNow={serverNow} prefix="Còn" /></span></p>
                 </Link>
