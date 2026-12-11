@@ -27,7 +27,7 @@ test("chụp ảnh camera giả → An toàn → gửi → app Đúng giờ; web
   await expect(dialog.getByRole("heading", { name: "Cổng chính · S01-P1" })).toBeVisible();
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
   await expect(dialog.getByRole("img", { name: "Ảnh đã chụp 1" })).toBeVisible();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Đã ghi nhận")).toBeVisible();
   await expect(dialog.getByText("Đúng giờ")).toBeVisible();
@@ -50,7 +50,7 @@ test("dùng lại đúng file ảnh đã gửi cho ô khác → Ảnh đã đư�
   page.on("request", (r) => { if (r.url().endsWith("/api/m/submissions") && !firstPhotos) firstPhotos = r.postDataJSON().photos; });
   let { dialog } = await openRow(page, "Cổng chính");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Đã ghi nhận")).toBeVisible();
   await dialog.getByRole("button", { name: "Đóng" }).click();
@@ -64,7 +64,7 @@ test("dùng lại đúng file ảnh đã gửi cho ô khác → Ảnh đã đư�
   const slotId = second.slotId;
   dialog = second.dialog;
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Ảnh đã được sử dụng");
   await page.unroute("**/api/m/submissions");
@@ -80,7 +80,7 @@ test("Không an toàn: thiếu mô tả bị chặn; đủ mô tả → ô Khôn
 
   const { slotId, dialog } = await openRow(page, "Kho/hầm kỹ thuật");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "Không an toàn" }).click();
+  await dialog.getByRole("radio", { name: "Không an toàn" }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Chọn ít nhất một mục không an toàn")).toBeVisible();
   await expect(dialog.getByText("Mô tả tình huống không an toàn")).toBeVisible();
@@ -116,7 +116,7 @@ test("mất phản hồi lần gửi đầu → Đã lưu trên máy → hàng �
   });
   const { slotId, dialog } = await openRow(page, "Cổng chính");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
   await dialog.getByRole("button", { name: "Đóng" }).click();
@@ -130,7 +130,7 @@ test("mất phản hồi lần gửi đầu → Đã lưu trên máy → hàng �
 
 test("vùng chạm ≥ 44px: dòng mục không an toàn, nút Đóng của hộp thoại", async ({ page }) => {
   const { dialog } = await openRow(page, "Cổng chính");
-  await dialog.getByRole("button", { name: "Không an toàn" }).click();
+  await dialog.getByRole("radio", { name: "Không an toàn" }).click();
   const row = dialog.locator("label", { hasText: "Cửa/cổng đã khóa đúng quy định" });
   const close = dialog.locator('[data-slot="dialog-close"]');
   await expect.poll(async () => (await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -155,7 +155,7 @@ test("mất phản hồi → hàng đợi gửi lại: màn Đồng bộ báo Đ
   });
   const { slotId, dialog } = await openRow(page, "Cổng chính");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
   await page.goto("/m/dong-bo");

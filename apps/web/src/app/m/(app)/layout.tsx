@@ -20,13 +20,13 @@ export default async function MobileLayout({ children }: { children: React.React
     <QueueOwnerProvider ownerId={user.id}>
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-background">
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-card px-4">
-        <span className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden className="size-5 text-primary" />Tuần tra</span>
-        <Link href="/m/tai-khoan" aria-label="Tài khoản" className="grid size-11 place-items-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <span className="flex items-center gap-2 text-base font-semibold"><ShieldCheck aria-hidden className="size-6 text-primary" />Tuần tra</span>
+        <Link href="/m/tai-khoan" aria-label="Tài khoản" className="grid size-12 place-items-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <CircleUser aria-hidden className="size-6" />
         </Link>
       </header>
       <NetworkBanner />
-      <main id="noi-dung" className="flex-1 space-y-4 px-4 pt-4 pb-24">{children}</main>
+      <main id="noi-dung" className="flex-1 space-y-4 px-4 pt-4 pb-24 text-base">{children}</main>
       <BottomTabs />
     </div>
     </QueueOwnerProvider>

@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { RadioGroup } from "radix-ui";
 import { Camera, CircleCheck, Flashlight, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,6 @@ import { sendSubmission, type SendOutcome } from "@/lib/client/submission-sender
 import type { GuardSlot } from "@/lib/data/guard";
 import { formatDateTime, formatTime } from "@/lib/domain/format";
 import { toIsoVn } from "@/lib/domain/time";
-import { cn } from "@/lib/utils";
 
 export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () => void }) {
   const ownerId = useQueueOwner();
@@ -81,7 +81,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!o) requestClose(); }}>
-      <DialogContent className="flex h-dvh max-w-none flex-col gap-4 overflow-y-auto rounded-none p-4 sm:max-w-md">
+      <DialogContent className="flex h-dvh w-full max-w-none flex-col gap-4 overflow-y-auto rounded-none border-0 p-4 pb-0 sm:max-w-md">
         <DialogHeader className="text-left">
           <DialogTitle>{slot.pointName} · {slot.pointCode}</DialogTitle>
           <DialogDescription>{slot.instruction} Khung giờ {formatTime(slot.opensAt)}–{formatTime(slot.dueAt)}, ân hạn đến {formatTime(slot.graceUntil)}.</DialogDescription>
@@ -91,18 +91,18 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
           <div className="space-y-4 py-6 text-center">
             {outcome.kind === "sent" ? (
               <><CircleCheck aria-hidden className="mx-auto size-12 text-status-on-time-fg" /><p className="text-lg font-semibold">Đã ghi nhận</p>
-                <StatusChip status={outcome.status} /></>
+                <StatusChip size="lg" status={outcome.status} /></>
             ) : (
               <><CircleCheck aria-hidden className="mx-auto size-12 text-status-pending-sync-fg" /><p className="text-lg font-semibold">Đã lưu trên máy</p>
-                <p className="text-sm text-muted-foreground">Lượt chụp sẽ tự gửi khi có mạng. Giờ chụp được giữ nguyên.</p></>
+                <p className="text-muted-foreground">Lượt chụp sẽ tự gửi khi có mạng. Giờ chụp được giữ nguyên.</p></>
             )}
             <Button className="h-14 w-full text-base" onClick={onClose}>Đóng</Button>
           </div>
         ) : (
           <>
-            {serverError && <p role="alert" className="rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">{serverError}</p>}
+            {serverError && <p role="alert" className="surface-danger px-3 py-2">{serverError}</p>}
             <section aria-label="Camera" className="space-y-2">
-              <div className="relative overflow-hidden rounded-xl bg-black">
+              <div className="relative w-full overflow-hidden rounded-lg bg-black">
                 <video ref={videoRef} autoPlay playsInline muted aria-label="Khung camera" className="aspect-[4/3] w-full object-cover" />
                 {camState === "error" && (
                   <div className="absolute inset-0 grid place-items-center bg-black/80 p-4 text-center text-sm text-white">
@@ -117,7 +117,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                   <Button variant="outline" className="h-14" aria-pressed={torch.on} onClick={() => void toggleTorch()}><Flashlight aria-hidden className="size-5" /><span className="sr-only">Đèn pin</span></Button>
                 )}
               </div>
-              {errors.photos && <p role="alert" className="text-sm text-destructive">{errors.photos}</p>}
+              {errors.photos && <p role="alert" className="text-base text-destructive">{errors.photos}</p>}
               {photos.length > 0 && (
                 <ul className="grid grid-cols-2 gap-2">
                   {photos.map((p, i) => (
@@ -132,36 +132,40 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
             </section>
 
             <section aria-label="Kết quả kiểm tra" className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" aria-pressed={result === "safe"} className={cn("h-14 text-base", result === "safe" && "border-status-on-time-fg bg-status-on-time-bg")} onClick={() => setResult("safe")}>
-                  <CircleCheck aria-hidden className="size-5" />An toàn</Button>
-                <Button variant="outline" aria-pressed={result === "unsafe"} className={cn("h-14 text-base", result === "unsafe" && "border-status-unsafe-fg bg-status-unsafe-bg")} onClick={() => setResult("unsafe")}>
-                  <TriangleAlert aria-hidden className="size-5" />Không an toàn</Button>
-              </div>
-              {errors.result && <p role="alert" className="text-sm text-destructive">{errors.result}</p>}
+              <RadioGroup.Root aria-label="Kết quả kiểm tra" value={result ?? ""} onValueChange={(v) => setResult(v as "safe" | "unsafe")} className="grid grid-cols-2 gap-2">
+                <RadioGroup.Item value="safe" className="flex h-14 items-center justify-center gap-2 rounded-md border border-input bg-card text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-2 data-[state=checked]:border-status-on-time-mark">
+                  <CircleCheck aria-hidden className="size-5 text-status-on-time-mark" />An toàn
+                </RadioGroup.Item>
+                <RadioGroup.Item value="unsafe" className="flex h-14 items-center justify-center gap-2 rounded-md border border-input bg-card text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-2 data-[state=checked]:border-destructive data-[state=checked]:text-destructive">
+                  <TriangleAlert aria-hidden className="size-5" />Không an toàn
+                </RadioGroup.Item>
+              </RadioGroup.Root>
+              {errors.result && <p role="alert" className="text-base text-destructive">{errors.result}</p>}
             </section>
 
             {result === "unsafe" && (
               <section aria-label="Chi tiết không an toàn" className="space-y-3">
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium">Mục không an toàn</legend>
+                  <legend className="text-base font-medium">Mục không an toàn</legend>
                   {slot.checklist.map((it) => (
-                    <Label key={it.id} htmlFor={`muc-${it.id}`} className="flex min-h-11 w-full items-center gap-3 font-normal">
+                    <Label key={it.id} htmlFor={`muc-${it.id}`} className="flex min-h-12 w-full items-center gap-3 text-base font-normal">
                       <Checkbox id={`muc-${it.id}`} checked={unsafeItems.includes(it.id)} onCheckedChange={(v) => setUnsafeItems((xs) => (v ? [...xs, it.id] : xs.filter((x) => x !== it.id)))} />
                       {it.content}
                     </Label>
                   ))}
-                  {errors.items && <p role="alert" className="text-sm text-destructive">{errors.items}</p>}
+                  {errors.items && <p role="alert" className="text-base text-destructive">{errors.items}</p>}
                 </fieldset>
                 <div className="grid gap-1">
                   <Label htmlFor="mo-ta">Mô tả tình huống<span aria-hidden className="text-destructive"> *</span><span className="sr-only"> (bắt buộc)</span></Label>
                   <Textarea id="mo-ta" rows={3} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? "mo-ta-loi" : undefined} />
-                  {errors.note && <p id="mo-ta-loi" role="alert" className="text-sm text-destructive">{errors.note}</p>}
+                  {errors.note && <p id="mo-ta-loi" role="alert" className="text-base text-destructive">{errors.note}</p>}
                 </div>
               </section>
             )}
 
-            <Button className="mt-auto h-14 w-full text-base" onClick={() => void submit()} disabled={sending}>{sending ? "Đang gửi…" : "Gửi"}</Button>
+            <div className="sticky bottom-0 -mx-4 mt-auto border-t bg-card p-3">
+              <Button className="h-14 w-full text-base" onClick={() => void submit()} disabled={sending}>{sending ? "Đang gửi…" : "Gửi"}</Button>
+            </div>
           </>
         )}
       </DialogContent>

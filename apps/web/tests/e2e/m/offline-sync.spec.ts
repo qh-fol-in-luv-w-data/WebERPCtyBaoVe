@@ -20,7 +20,7 @@ test("mất mạng → chụp 2 ô → có mạng: Chờ gửi → Đã gửi, g
     await row.getByRole("button", { name: "Chụp" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-    await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+    await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
     await dialog.getByRole("button", { name: "Gửi" }).click();
     await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
     await dialog.getByRole("button", { name: "Đóng" }).click();
@@ -63,7 +63,7 @@ async function queueOneOffline(page: import("@playwright/test").Page, context: i
   await row.getByRole("button", { name: "Chụp" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
-  await dialog.getByRole("button", { name: "An toàn", exact: true }).click();
+  await dialog.getByRole("radio", { name: "An toàn", exact: true }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(dialog.getByText("Đã lưu trên máy")).toBeVisible();
   await dialog.getByRole("button", { name: "Đóng" }).click();

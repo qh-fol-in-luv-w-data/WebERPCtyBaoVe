@@ -1,23 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleDashed, Clock, CloudUpload, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/patterns/status-chip";
-import { SLOT_STATUS_META, type Tone } from "@/components/patterns/status-config";
 import { useQueue } from "@/components/mobile/use-queue";
 import type { GuardSlot } from "@/lib/data/guard";
 import { formatTime } from "@/lib/domain/format";
+import { slotChip, type ViewSlot } from "../slot-chip";
 import { CaptureSheet } from "./capture-sheet";
-
-type ViewSlot = Omit<GuardSlot, "state"> & { state: GuardSlot["state"] | "queued" };
-
-function chip(s: ViewSlot, now: number): { label: string; tone: Tone; icon: typeof Clock } {
-  if (s.state === "queued") return { label: "Chờ gửi", tone: "pending-sync", icon: CloudUpload };
-  if (s.state === "done" || s.state === "missed") { const m = SLOT_STATUS_META[s.status]; return { label: m.label, tone: m.tone, icon: m.icon }; }
-  if (s.state === "upcoming") return { label: "Chưa tới giờ", tone: "upcoming", icon: CircleDashed };
-  return now > Date.parse(s.dueAt) ? { label: "Quá giờ – còn ân hạn", tone: "late", icon: Clock } : { label: "Đang mở", tone: "pending-sync", icon: ScanLine };
-}
 
 type Group<T extends { opensAt: string; dueAt: string; state: string }> = { key: string; label: string; rank: number; slots: T[] };
 
@@ -65,18 +55,18 @@ export function PatrolList({ slots, now, initialCapture }: { slots: GuardSlot[];
   return (
     <>
       {view.length === 0 ? (
-        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
+        <p className="surface-frame p-4 text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
       ) : (
         <div className="space-y-5">
           {groupSlots(view).map((g) => (
             <section key={g.key} className="space-y-2">
               <h2 className="font-mono text-sm font-semibold text-muted-foreground">{g.label}</h2>
-              <ul className="space-y-2">
+              <ul className="surface-frame px-3">
                 {g.slots.map((s) => {
-                  const c = chip(s, now);
+                  const c = slotChip(s, now);
                   return (
-                    <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
-                      <div className="min-w-0"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="sm" tone={c.tone} icon={c.icon} label={c.label} /></div>
+                    <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex min-h-12 items-center justify-between gap-3 border-b px-1 py-3 last:border-b-0">
+                      <div className="min-w-0 space-y-1"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="lg" tone={c.tone} label={c.label} /></div>
                       {s.state === "open" && <Button className="h-12 min-w-24 text-base" onClick={() => openCapture(s.slotId)}>Chụp</Button>}
                     </li>
                   );

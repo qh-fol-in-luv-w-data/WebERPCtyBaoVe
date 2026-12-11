@@ -14,10 +14,10 @@ export function LogoutForm({ action }: { action: () => Promise<void> }) {
     <form ref={formRef} action={action} className="pt-4">
       {/* Chưa đọc xong hàng đợi thì chưa biết còn lượt chờ hay không: khóa nút để không bỏ qua cảnh báo */}
       {!ready
-        ? <Button type="button" variant="outline" className="h-12 w-full" disabled><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
+        ? <Button type="button" variant="outline" className="h-12 w-full text-base" disabled><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
         : pending > 0
-        ? <Button type="button" variant="outline" className="h-12 w-full" onClick={() => setOpen(true)}><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
-        : <Button type="submit" variant="outline" className="h-12 w-full"><LogOut aria-hidden className="size-4" />Đăng xuất</Button>}
+        ? <Button type="button" variant="outline" className="h-12 w-full text-base" onClick={() => setOpen(true)}><LogOut aria-hidden className="size-4" />Đăng xuất</Button>
+        : <Button type="submit" variant="outline" className="h-12 w-full text-base"><LogOut aria-hidden className="size-4" />Đăng xuất</Button>}
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
