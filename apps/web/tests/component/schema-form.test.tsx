@@ -30,4 +30,12 @@ describe("SchemaForm", () => {
     expect(action).toHaveBeenCalledWith(defaults);
     expect(await screen.findByText("Địa chỉ bị từ chối")).toBeInTheDocument();
   });
+  // Review cuối S9 (M9): lỗi server → focus vào trường lỗi đầu tiên (theo thứ tự trên form)
+  it("lỗi server ở nhiều trường: focus trường lỗi đầu tiên trên form", async () => {
+    const action = vi.fn().mockResolvedValue({ ok: false, error: "x", fieldErrors: { currentAddress: "Địa chỉ bị từ chối", phone: "Số điện thoại đã dùng" } });
+    render(<SchemaForm schemaKey="contact" fields={CONTACT_FIELDS} defaults={defaults} action={action} submitLabel="Lưu liên hệ" successMessage="Đã lưu" />);
+    await userEvent.click(screen.getByRole("button", { name: "Lưu liên hệ" }));
+    expect(await screen.findByText("Số điện thoại đã dùng")).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByLabelText(/Số điện thoại/)).toHaveFocus());
+  });
 });

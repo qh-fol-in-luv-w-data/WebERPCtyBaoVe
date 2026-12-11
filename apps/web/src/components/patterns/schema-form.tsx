@@ -63,6 +63,13 @@ export function RenderFields({ fields, form, idPrefix = "" }: { fields: FieldSpe
   );
 }
 
+/** Gắn lỗi server vào trường; focus trường lỗi đầu tiên theo thứ tự trên form (`order`), trường lạ xếp sau */
+export function applyServerErrors(form: Pick<UseFormReturn<FieldValues>, "setError">, fieldErrors: Record<string, string>, order: string[] = []): void {
+  const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
+  Object.entries(fieldErrors).sort(([a], [b]) => rank(a) - rank(b))
+    .forEach(([k, m], i) => form.setError(k, { message: m }, { shouldFocus: i === 0 }));
+}
+
 export function SchemaForm({ schemaKey, fields, defaults, action, submitLabel, successMessage }: {
   schemaKey: FormSchemaKey; fields: FieldSpec[]; defaults: Record<string, unknown>;
   action: (values: Record<string, unknown>) => Promise<ActionResult<unknown>>; submitLabel: string; successMessage: string;
@@ -76,7 +83,7 @@ export function SchemaForm({ schemaKey, fields, defaults, action, submitLabel, s
     start(async () => {
       const res = await action(form.getValues());
       if (!res.ok) {
-        if (res.fieldErrors) for (const [k, m] of Object.entries(res.fieldErrors)) form.setError(k, { message: m });
+        if (res.fieldErrors) applyServerErrors(form, res.fieldErrors, fields.map((f) => f.name));
         else toast.error(res.error);
         return;
       }
