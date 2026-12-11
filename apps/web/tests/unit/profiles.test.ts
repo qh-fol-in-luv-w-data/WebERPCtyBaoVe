@@ -46,6 +46,18 @@ describe("lý lịch", () => {
     expect(d.exports[0]).toMatchObject({ customerName: "An Phú Land (demo)", exportedByName: "Phòng Nhân sự" });
     expect(d.activity[0]!.summary).toBe("Xuất lý lịch cho An Phú Land (demo)");
   });
+  // Review cuối S6 (1b T6): người thiếu read_sensitive chỉ xuất được CCCD đã che → audit phải ghi đúng là id_number bị ẩn
+  it("người thiếu employee.read_sensitive xuất với showIdNumber=true: lịch sử và audit vẫn ghi id_number bị ẩn", () => {
+    const ctx = ctxFor(IDS.users.managerHn);
+    const res = recordProfileExport(ctx, { employeeIds: [id("NV0002")], customerId: "c-01", projectId: "", hiddenGroups: [], showIdNumber: true });
+    expect(res.ok).toBe(true);
+    expect(getDb().exports.at(-1)!.hiddenGroups).toContain("id_number");
+    expect((getDb().audit.at(-1)!.after as { hiddenGroups: string[] }).hiddenGroups).toContain("id_number");
+  });
+  it("người có employee.read_sensitive chọn hiện CCCD: không ghi id_number bị ẩn", () => {
+    expect(recordProfileExport(ctxFor(IDS.users.hr), { employeeIds: [id("NV0002")], customerId: "c-01", projectId: "", hiddenGroups: [], showIdNumber: true }).ok).toBe(true);
+    expect(getDb().exports.at(-1)!.hiddenGroups).not.toContain("id_number");
+  });
   it("thiếu khách hàng thì báo lỗi trường", () => {
     const res = recordProfileExport(ctxFor(IDS.users.hr), { employeeIds: [id("NV0002")], customerId: "", projectId: "", hiddenGroups: [], showIdNumber: false });
     expect(res.ok).toBe(false);
