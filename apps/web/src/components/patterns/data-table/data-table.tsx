@@ -200,10 +200,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
               <TableRow key={hg.id}>
                 {hg.headers.map((h) => {
                   const sorted = h.column.getIsSorted();
+                  const numeric = Boolean((h.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric);
                   return (
-                    <TableHead key={h.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="whitespace-nowrap">
+                    <TableHead key={h.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className={cn("whitespace-nowrap", numeric && "text-right")}>
                       {h.isPlaceholder ? null : h.column.getCanSort() && h.column.id !== "_chon" ? (
-                        <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={h.column.getToggleSortingHandler()}>
+                        <button type="button" className={cn("inline-flex items-center gap-1 hover:text-foreground", numeric && "justify-end")} onClick={h.column.getToggleSortingHandler()}>
                           {flexRender(h.column.columnDef.header, h.getContext())}
                           {sorted === "asc" ? <ArrowUp aria-hidden className="size-3.5" /> : sorted === "desc" ? <ArrowDown aria-hidden className="size-3.5" /> : null}
                         </button>
