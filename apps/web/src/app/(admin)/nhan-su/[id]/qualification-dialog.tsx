@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
+import { focusSectionHeading } from "@/components/patterns/section-card";
 import { removeDocumentAction } from "../actions";
 
 export function DeleteDocumentButton({ employeeId, documentId, label }: { employeeId: string; documentId: string; label: string }) {
@@ -16,7 +17,7 @@ export function DeleteDocumentButton({ employeeId, documentId, label }: { employ
       title={`Xóa ${label}?`} description="Giấy tờ sẽ bị gỡ khỏi hồ sơ và điều kiện tuân thủ được tính lại. Thao tác được ghi vào audit log." confirmLabel="Xóa giấy tờ" destructive
       onConfirm={() => start(async () => {
         const res = await removeDocumentAction(employeeId, documentId);
-        if (res.ok) { toast.success(`Đã xóa ${label}`); router.refresh(); } else toast.error(res.error);
+        if (res.ok) { toast.success(`Đã xóa ${label}`); focusSectionHeading("giay-to-dinh-kem"); router.refresh(); } else toast.error(res.error);
       })} />
   );
 }
