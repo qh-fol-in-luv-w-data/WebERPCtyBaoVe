@@ -10,7 +10,7 @@ export default async function CreateEmployeePage() {
   const branches = ctx.db.branches.filter((b) => inScope(ctx.user.scope, { branchId: b.id, siteIds: [] })).map((b) => ({ value: b.id, label: b.name }));
   return (
     <div className="space-y-6">
-      <PageHeader title="Tạo hồ sơ nhân sự" />
+      <PageHeader title="Tạo hồ sơ nhân sự" description="Nhập theo thứ tự sơ yếu lý lịch." />
       <EmployeeCreateForm branches={branches} />
     </div>
   );
