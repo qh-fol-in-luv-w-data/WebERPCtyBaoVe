@@ -20,7 +20,7 @@ export default function LoginPage() {
         <form action={loginAs} className="grid gap-2">
           {users.map((u) => (
             <button key={u.id} name="userId" value={u.id} type="submit"
-              className="relative flex min-h-12 w-full flex-col items-start rounded-md border px-3 py-2 pr-12 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none">
+              className="relative flex min-h-12 w-full flex-col items-start rounded-md border px-3 py-2 pr-12 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none">
               <span className="text-sm font-semibold">{u.displayName}</span>
               <span className="text-xs text-muted-foreground">{ROLE_LABEL[u.role]} · {u.username}</span>
               <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-accent-foreground">Vào</span>

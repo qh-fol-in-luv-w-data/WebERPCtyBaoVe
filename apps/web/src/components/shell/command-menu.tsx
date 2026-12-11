@@ -30,7 +30,7 @@ export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; e
   const go = (href: string) => { setOpen(false); router.push(href); };
   return (
     <>
-      <Button variant="outline" className="h-8 w-[15rem] justify-start gap-2 text-muted-foreground max-sm:w-8 max-sm:justify-center max-sm:px-0" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="h-8 w-auto min-w-[15rem] justify-start gap-2 text-muted-foreground max-sm:w-8 max-sm:min-w-0 max-sm:justify-center max-sm:px-0" onClick={() => setOpen(true)}>
         <Search aria-hidden className="size-4" /><span className="max-sm:sr-only">Tìm hoặc chuyển trang</span>
         <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[11px] max-sm:hidden">Ctrl K</kbd>
       </Button>

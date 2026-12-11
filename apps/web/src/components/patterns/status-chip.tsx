@@ -14,7 +14,8 @@ export function StatusChip(props: Props) {
   return (
     <span data-slot="status-chip" data-tone={meta.tone} data-variant={solid ? "solid" : "mark"}
       className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", props.size === "lg" ? "text-sm" : "text-[13px]", toneClasses(meta.tone).text, props.className)}>
-      <StatusMark tone={meta.tone} />
+      {/* Nhãn đặc: tam giác cùng màu chữ trắng của nhãn (--status-unsafe-mark là màu dấu đứng riêng trên nền trang) */}
+      <StatusMark tone={meta.tone} className={solid ? "text-status-unsafe-fg" : undefined} />
       <span>{meta.label}{props.detail && <span className={solid ? undefined : "text-muted-foreground"}> · {props.detail}</span>}</span>
     </span>
   );

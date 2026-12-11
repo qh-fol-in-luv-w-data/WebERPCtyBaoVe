@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusChip } from "@/components/patterns/status-chip";
 import { StatusMark } from "@/components/patterns/status-mark";
 import { SLOT_STATUS_META, toneClasses } from "@/components/patterns/status-config";
 import { formatDate, formatTime } from "@/lib/domain/format";
@@ -35,7 +36,8 @@ export function PatrolLegend() {
       {LEGEND.map((s) => { const m = SLOT_STATUS_META[s]; return (
         <li key={s} className="flex items-center gap-1.5">
           <span aria-hidden data-print-keep-color className={cellClass(s, "grid size-4 place-items-center rounded-[4px]")}><CellGlyph status={s} className="size-3" /></span>
-          <StatusMark tone={m.tone} />{m.label}
+          {/* Spec 2.1: "Không an toàn" là nhãn đặc duy nhất, kể cả trong chú giải */}
+          {m.tone === "unsafe" ? <StatusChip status={s} className="text-xs" /> : <><StatusMark tone={m.tone} />{m.label}</>}
         </li>
       ); })}
     </ul>

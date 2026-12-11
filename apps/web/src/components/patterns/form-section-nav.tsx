@@ -67,16 +67,21 @@ export function FormSectionNav({ sections, control, focusSignal = 0 }: { section
     }
   }, [focusSignal, firstError]);
 
-  // "Đang xem" theo vị trí cuộn
+  // "Đang xem" theo vị trí cuộn. Trình duyệt chỉ gửi các entry vừa đổi, nên giữ bảng nhóm đang hiện qua các lần gọi
+  // và chọn nhóm đầu tiên (theo thứ tự trên form) còn hiện. Observer chỉ dựng lại khi danh sách id nhóm đổi.
+  const sectionIds = sections.map((s) => s.id).join("|");
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
+    const ids = sectionIds.split("|");
+    const visible = new Set<string>();
     const io = new IntersectionObserver((entries) => {
-      const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (top) setCurrent(top.target.id);
+      for (const e of entries) { if (e.isIntersecting) visible.add(e.target.id); else visible.delete(e.target.id); }
+      const top = ids.find((id) => visible.has(id));
+      if (top) setCurrent(top);
     }, { rootMargin: "-120px 0px -60% 0px" });
-    for (const s of sections) { const el = document.getElementById(s.id); if (el) io.observe(el); }
+    for (const id of ids) { const el = document.getElementById(id); if (el) io.observe(el); }
     return () => io.disconnect();
-  }, [sections]);
+  }, [sectionIds]);
 
   const go = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -98,7 +103,7 @@ export function FormSectionNav({ sections, control, focusSignal = 0 }: { section
                 className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   st.state === "error" ? "bg-danger-bg font-medium text-danger-fg"
                     : isCurrent ? "bg-accent font-semibold text-accent-foreground"
-                    : st.state === "done" ? "text-status-on-time-fg" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                    : st.state === "done" ? "text-status-on-time-mark" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 {st.state === "error" ? <CircleAlert aria-hidden className="size-3.5" /> : st.state === "done" ? <Check aria-hidden className="size-3.5 text-status-on-time-mark" /> : null}
                 <span>{s.title}</span>
                 {st.state === "error" && <span> · {st.errorCount} lỗi</span>}

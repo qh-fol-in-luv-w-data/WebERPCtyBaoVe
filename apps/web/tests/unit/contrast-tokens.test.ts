@@ -5,7 +5,11 @@ import { contrastRatio, parseCssVariables } from "@/lib/color/contrast";
 
 const css = readFileSync(path.resolve(import.meta.dirname, "../../src/app/globals.css"), "utf8");
 const STATUSES = ["on-time", "late", "missed", "unsafe", "upcoming", "pending-sync"] as const;
-const MARKED = STATUSES.filter((s) => s !== "unsafe"); // unsafe là nhãn đặc: kiểm chữ trên nền nhãn, không kiểm dấu trên nền trang
+const MARKED = STATUSES.filter((s) => s !== "unsafe"); // unsafe là nhãn đặc: chữ kiểm trên nền nhãn, không kiểm trên nền trang
+/** Dấu hình đứng riêng (chú giải, ô KPI) của mọi trạng thái, gồm cả unsafe, phải thấy được trên nền trang và bề mặt */
+const MARKS = STATUSES;
+/** Ô KPI cần xử lý (Bỏ sót, Không an toàn) có nền đỏ nhạt: dấu hình trên --danger-bg */
+const ALERT_MARKS = ["missed", "unsafe"] as const;
 const SOLID_CELLS = STATUSES.filter((s) => s !== "upcoming"); // upcoming không có nền đặc, chỉ có chấm
 
 type Pair = [fg: string, bg: string, min: number];
@@ -21,7 +25,12 @@ const PAIRS: Pair[] = [
   ["input", "background", 3], ["input", "card", 3],
   ["ring", "background", 3], ["ring", "card", 3], ["sidebar-ring", "sidebar", 3], ["primary", "background", 3],
   ...STATUSES.map((s): Pair => [`status-${s}-fg`, `status-${s}-bg`, 4.5]),
-  ...MARKED.flatMap((s): Pair[] => [[`status-${s}-fg`, "background", 4.5], [`status-${s}-mark`, "background", 3], [`status-${s}-mark`, "card", 3]]),
+  ...MARKED.map((s): Pair => [`status-${s}-fg`, "background", 4.5]),
+  ...MARKS.flatMap((s): Pair[] => [[`status-${s}-mark`, "background", 3], [`status-${s}-mark`, "card", 3]]),
+  ...ALERT_MARKS.map((s): Pair => [`status-${s}-mark`, "danger-bg", 3]),
+  // Chữ màu ngoài chip: "Xong" của thanh nhóm, chênh lệch tốt của KpiCard (xanh) và cờ chống gian lận (vàng)
+  ["status-on-time-mark", "card", 4.5], ["status-on-time-mark", "background", 4.5],
+  ["warning-fg", "card", 4.5], ["warning-fg", "background", 4.5],
   ...SOLID_CELLS.map((s): Pair => [`status-${s}-on`, `status-${s}`, 3]),
   ["status-upcoming-on", "card", 3],
 ];
@@ -62,6 +71,29 @@ describe("token đã bỏ", () => {
       const v = vars(mode);
       expect(v["sidebar-ring"]).toBe(v.ring);
     }
+  });
+});
+
+/** Bản in luôn trên giấy trắng: token tối chỉ áp trên màn hình, kể cả khi người dùng đang ở chế độ tối */
+describe("token tối chỉ cho màn hình", () => {
+  it("khối .dark nằm trong @media screen", () => {
+    expect(css).toMatch(/@media screen\s*\{\s*\.dark\s*\{/);
+    expect(css).not.toMatch(/(^|\n)\.dark\s*\{/);
+  });
+  it("biến thể dark: của Tailwind chỉ áp trên màn hình", () => {
+    const start = css.indexOf("@custom-variant dark");
+    expect(start).toBeGreaterThanOrEqual(0);
+    // Dạng ngắn kết thúc ở ";", dạng khối kết thúc ở dấu } khớp với { đầu tiên
+    let end = start, depth = 0;
+    for (; end < css.length; end++) {
+      const ch = css[end];
+      if (ch === ";" && depth === 0) break;
+      if (ch === "{") depth++;
+      if (ch === "}" && --depth === 0) break;
+    }
+    const variant = css.slice(start, end + 1);
+    expect(variant).toContain("@media screen");
+    expect(variant).toContain("&:is(.dark *)");
   });
 });
 

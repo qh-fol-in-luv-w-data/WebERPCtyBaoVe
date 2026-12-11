@@ -12,7 +12,7 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={`Tài khoản: ${name}`} data-testid="user-menu"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
           <span aria-hidden>{initial}</span><span data-testid="current-user" className="sr-only">{name}</span>
         </button>
       </DropdownMenuTrigger>

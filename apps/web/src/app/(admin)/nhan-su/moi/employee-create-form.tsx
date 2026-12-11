@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,20 +39,24 @@ export function EmployeeCreateForm({ branches }: { branches: { value: string; la
 
   const [serverErrorSignal, setServerErrorSignal] = useState(0);
   const dates = useDateErrorGate();
-  const familyRequired = family.fields.flatMap((_, i) => [`family.${i}.relation`, `family.${i}.fullName`]);
-  const req = (fs: FieldSpec[]) => fs.filter((f) => f.required).map((f) => f.name);
-  const names = (fs: FieldSpec[]) => fs.map((f) => f.name);
-  const position = positionFields(branches);
-  const sections: FormSectionDef[] = [
-    { id: "nhan-dang", title: "Nhận dạng", fields: names(IDENTITY_FIELDS), required: req(IDENTITY_FIELDS) },
-    { id: "giay-to", title: "Giấy tờ tùy thân", fields: names(ID_DOC_FIELDS), required: req(ID_DOC_FIELDS) },
-    { id: "lien-he", title: "Liên hệ và địa chỉ", fields: names(CONTACT_FIELDS), required: req(CONTACT_FIELDS) },
-    { id: "khan-cap", title: "Liên hệ khẩn cấp", fields: names(EMERGENCY_FIELDS), required: req(EMERGENCY_FIELDS) },
-    { id: "gia-dinh", title: "Quan hệ gia đình", fields: ["family"], required: familyRequired },
-    { id: "trinh-do", title: "Trình độ", fields: names(EDUCATION_FIELDS), required: req(EDUCATION_FIELDS) },
-    { id: "chung-chi-nvbv", title: "Chứng chỉ nghiệp vụ bảo vệ", fields: names(GUARD_CERT_FIELDS), required: req(GUARD_CERT_FIELDS) },
-    { id: "vao-lam", title: "Vào làm", fields: names(position), required: req(position) },
-  ];
+  const familyCount = family.fields.length;
+  const position = useMemo(() => positionFields(branches), [branches]);
+  // Ghi nhớ: form render lại mỗi phím gõ (useSectionStatuses), danh sách nhóm chỉ đổi khi thêm/bỏ người hoặc đổi chi nhánh
+  const sections = useMemo<FormSectionDef[]>(() => {
+    const req = (fs: FieldSpec[]) => fs.filter((f) => f.required).map((f) => f.name);
+    const names = (fs: FieldSpec[]) => fs.map((f) => f.name);
+    const familyRequired = Array.from({ length: familyCount }, (_, i) => [`family.${i}.relation`, `family.${i}.fullName`]).flat();
+    return [
+      { id: "nhan-dang", title: "Nhận dạng", fields: names(IDENTITY_FIELDS), required: req(IDENTITY_FIELDS) },
+      { id: "giay-to", title: "Giấy tờ tùy thân", fields: names(ID_DOC_FIELDS), required: req(ID_DOC_FIELDS) },
+      { id: "lien-he", title: "Liên hệ và địa chỉ", fields: names(CONTACT_FIELDS), required: req(CONTACT_FIELDS) },
+      { id: "khan-cap", title: "Liên hệ khẩn cấp", fields: names(EMERGENCY_FIELDS), required: req(EMERGENCY_FIELDS) },
+      { id: "gia-dinh", title: "Quan hệ gia đình", fields: ["family"], required: familyRequired },
+      { id: "trinh-do", title: "Trình độ", fields: names(EDUCATION_FIELDS), required: req(EDUCATION_FIELDS) },
+      { id: "chung-chi-nvbv", title: "Chứng chỉ nghiệp vụ bảo vệ", fields: names(GUARD_CERT_FIELDS), required: req(GUARD_CERT_FIELDS) },
+      { id: "vao-lam", title: "Vào làm", fields: names(position), required: req(position) },
+    ];
+  }, [familyCount, position]);
   const statuses = useSectionStatuses(sections, form.control);
   const order = [...IDENTITY_FIELDS, ...ID_DOC_FIELDS, ...CONTACT_FIELDS, ...EMERGENCY_FIELDS, ...EDUCATION_FIELDS, ...GUARD_CERT_FIELDS, ...position].map((f) => f.name);
 
@@ -87,9 +91,10 @@ export function EmployeeCreateForm({ branches }: { branches: { value: string; la
         <FormSection id="khan-cap" title="Liên hệ khẩn cấp" description="Người được báo khi có sự cố trong ca trực."><RenderFields fields={EMERGENCY_FIELDS} form={form} /></FormSection>
         <FormSection id="gia-dinh" title="Quan hệ gia đình" description="Bố, mẹ, vợ/chồng, con – theo sơ yếu lý lịch.">
           {family.fields.map((f, i) => (
-            <div key={f.id} className="grid grid-cols-6 items-start gap-x-3 gap-y-2 border-b py-3 sm:grid-cols-[repeat(5,minmax(0,1fr))_2.5rem]">
-              {FAMILY_FIELDS.map((spec) => <FieldInput key={spec.name} spec={{ ...spec, name: `family.${i}.${spec.name}` }} form={form} id={`family-${i}-${spec.name}`} className="col-span-6 sm:col-span-1" />)}
-              <Button type="button" variant="ghost" size="icon" aria-label={`Bỏ người thứ ${i + 1}`} onClick={() => family.remove(i)}><Trash2 aria-hidden /></Button>
+            // Từ sm: mỗi ô là subgrid 3 hàng (nhãn · ô nhập · lỗi) nên nhãn xuống dòng "(không bắt buộc)" không đẩy ô nhập lệch hàng; nút xóa nằm ở hàng ô nhập
+            <div key={f.id} className="grid grid-cols-6 items-start gap-x-3 gap-y-2 border-b py-3 sm:grid-cols-[repeat(5,minmax(0,1fr))_2.5rem] sm:grid-rows-[auto_auto_auto] sm:gap-y-1.5">
+              {FAMILY_FIELDS.map((spec) => <FieldInput key={spec.name} spec={{ ...spec, name: `family.${i}.${spec.name}` }} form={form} id={`family-${i}-${spec.name}`} className="col-span-6 sm:col-span-1 sm:row-span-3 sm:grid-rows-subgrid sm:[&>label]:self-end" />)}
+              <Button type="button" variant="ghost" size="icon" className="sm:col-start-6 sm:row-start-2 sm:self-center" aria-label={`Bỏ người thứ ${i + 1}`} onClick={() => family.remove(i)}><Trash2 aria-hidden /></Button>
             </div>
           ))}
           <Button type="button" variant="link" className="px-0" onClick={() => family.append({ relation: "", fullName: "", birthYear: "", occupation: "", address: "" })}><Plus aria-hidden className="size-4" />Thêm người</Button>

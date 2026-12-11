@@ -3,6 +3,16 @@ import { expect, test } from "@playwright/test";
 import { IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "../helpers";
 
+/** Vùng chạm < 48px chiều cao (spec 6.1). Bỏ qua link nằm trong đoạn chữ; control bọc trong <label> tính theo label. */
+function smallTargets(els: Element[]) {
+  return els.filter((e) => {
+    if (e.tagName === "A" && getComputedStyle(e).display === "inline"
+      && (e.parentElement?.textContent ?? "").trim().length > (e.textContent ?? "").trim().length) return false;
+    const target = e.closest("label") ?? e;
+    return target.getBoundingClientRect().height < 48;
+  }).map((e) => `${e.tagName.toLowerCase()} "${(e.getAttribute("aria-label") ?? e.textContent ?? "").trim()}" ${Math.round(e.getBoundingClientRect().height)}px`);
+}
+
 const ROUTES = [
   { name: "m-dang-nhap", path: "/m/dang-nhap", user: null },
   { name: "m-hom-nay", path: "/m", user: IDS.users.guardS1 },
@@ -39,9 +49,7 @@ for (const scheme of ["light", "dark"] as const) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(1);
       // Vùng chạm ≥ 48px cho nút và link trong main (spec 6.1)
-      const small = await page.locator("main a:visible, main button:visible, nav a:visible").evaluateAll((els) =>
-        els.filter((e) => { const b = e.getBoundingClientRect(); return b.height < 48 && b.width < 48; }).map((e) => (e.textContent ?? e.getAttribute("aria-label") ?? "").trim()));
-      expect(small).toEqual([]);
+      expect(await page.locator("main a:visible, main button:visible, nav a:visible").evaluateAll(smallTargets)).toEqual([]);
       expect(errors).toEqual([]);
     });
   }
@@ -58,5 +66,11 @@ for (const scheme of ["light", "dark"] as const) {
     await page.screenshot({ path: `tests/e2e/__screenshots__/mobile-man-chup-${scheme}.png`, fullPage: true });
     const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    // Vùng chạm trong màn chụp: sau khi chụp một ảnh (nút Xóa ảnh) và chọn Không an toàn (danh sách mục kiểm tra)
+    await dialog.getByRole("button", { name: "Chụp ảnh" }).click();
+    await expect(dialog.getByRole("img", { name: "Ảnh đã chụp 1" })).toBeVisible();
+    await dialog.getByRole("radio", { name: "Không an toàn" }).click();
+    await expect(dialog.getByRole("group", { name: "Mục không an toàn" })).toBeVisible();
+    expect(await dialog.locator("a:visible, button:visible").evaluateAll(smallTargets)).toEqual([]);
   });
 }

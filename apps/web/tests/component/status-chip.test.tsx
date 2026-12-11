@@ -27,6 +27,15 @@ describe("StatusChip", () => {
       unmount();
     }
   });
+  it("nhãn đặc unsafe: tam giác cùng màu chữ trắng của nhãn; chip thường giữ màu dấu", () => {
+    const { container, unmount } = render(<StatusChip status="unsafe" />);
+    const cls = container.querySelector("svg")!.getAttribute("class")!.split(/\s+/);
+    expect(cls).toContain("text-status-unsafe-fg");
+    expect(cls).not.toContain("text-status-unsafe-mark");
+    unmount();
+    const late = render(<StatusChip status="late" />);
+    expect(late.container.querySelector("svg")!.getAttribute("class")).toContain("text-status-late-mark");
+  });
   it("chip theo tone dùng cùng dấu hình và hiện chi tiết", () => {
     const { container } = render(<StatusChip tone="late" label="Sắp hết hạn" detail="còn 20 ngày" />);
     expect(container.querySelector("svg")!.getAttribute("data-shape")).toBe("half");

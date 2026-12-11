@@ -81,7 +81,8 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!o) requestClose(); }}>
-      <DialogContent className="flex h-dvh w-full max-w-none flex-col gap-4 overflow-y-auto rounded-none border-0 p-4 pb-0 sm:max-w-md">
+      {/* Nút đóng của DialogContent cao 44px → 48px theo vùng chạm /m (spec 6.1) */}
+      <DialogContent className="flex h-dvh w-full max-w-none flex-col gap-4 overflow-y-auto rounded-none border-0 p-4 pb-0 sm:max-w-md [&>[data-slot=dialog-close]]:size-12">
         <DialogHeader className="text-left">
           <DialogTitle>{slot.pointName} · {slot.pointCode}</DialogTitle>
           <DialogDescription>{slot.instruction} Khung giờ {formatTime(slot.opensAt)}–{formatTime(slot.dueAt)}, ân hạn đến {formatTime(slot.graceUntil)}.</DialogDescription>
@@ -90,10 +91,10 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
         {outcome ? (
           <div className="space-y-4 py-6 text-center">
             {outcome.kind === "sent" ? (
-              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-on-time-fg" /><p className="text-lg font-semibold">Đã ghi nhận</p>
+              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-on-time-mark" /><p className="text-lg font-semibold">Đã ghi nhận</p>
                 <StatusChip size="lg" status={outcome.status} /></>
             ) : (
-              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-pending-sync-fg" /><p className="text-lg font-semibold">Đã lưu trên máy</p>
+              <><CircleCheck aria-hidden className="mx-auto size-12 text-status-pending-sync-mark" /><p className="text-lg font-semibold">Đã lưu trên máy</p>
                 <p className="text-muted-foreground">Lượt chụp sẽ tự gửi khi có mạng. Giờ chụp được giữ nguyên.</p></>
             )}
             <Button className="h-14 w-full text-base" onClick={onClose}>Đóng</Button>
@@ -107,7 +108,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                 {camState === "error" && (
                   <div className="absolute inset-0 grid place-items-center bg-black/80 p-4 text-center text-sm text-white">
                     <div className="space-y-3"><p>Không mở được camera. Cho phép quyền camera trong trình duyệt rồi thử lại.</p>
-                      <Button variant="secondary" className="h-11" onClick={retry}><RotateCcw aria-hidden className="size-4" />Thử lại</Button></div>
+                      <Button variant="secondary" className="h-12" onClick={retry}><RotateCcw aria-hidden className="size-4" />Thử lại</Button></div>
                   </div>
                 )}
               </div>
@@ -124,7 +125,7 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                     <li key={p.takenAt + i} className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh data URL vừa chụp */}
                       <img src={p.dataUrl} alt={`Ảnh đã chụp ${i + 1}`} className="aspect-[4/3] w-full rounded-md border object-cover" />
-                      <Button size="icon" variant="secondary" className="absolute top-1 right-1 size-11" aria-label={`Xóa ảnh ${i + 1}`} onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}><Trash2 aria-hidden className="size-4" /></Button>
+                      <Button size="icon" variant="secondary" className="absolute top-1 right-1 size-12" aria-label={`Xóa ảnh ${i + 1}`} onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}><Trash2 aria-hidden className="size-4" /></Button>
                     </li>
                   ))}
                 </ul>
@@ -156,8 +157,8 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
                   {errors.items && <p role="alert" className="text-base text-destructive">{errors.items}</p>}
                 </fieldset>
                 <div className="grid gap-1">
-                  <Label htmlFor="mo-ta">Mô tả tình huống<span aria-hidden className="text-destructive"> *</span><span className="sr-only"> (bắt buộc)</span></Label>
-                  <Textarea id="mo-ta" rows={3} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? "mo-ta-loi" : undefined} />
+                  <Label htmlFor="mo-ta">Mô tả tình huống<span className="sr-only"> (bắt buộc)</span></Label>
+                  <Textarea id="mo-ta" rows={3} aria-required value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? "mo-ta-loi" : undefined} />
                   {errors.note && <p id="mo-ta-loi" role="alert" className="text-base text-destructive">{errors.note}</p>}
                 </div>
               </section>

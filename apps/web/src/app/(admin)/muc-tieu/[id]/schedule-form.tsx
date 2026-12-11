@@ -58,7 +58,7 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
         <select id="patrolPointId" className={selectClass} {...aria("patrolPointId")} {...form.register("patrolPointId")}><option value="">Chọn…</option>{points.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
       </Field></div>
       <fieldset className="col-span-6 space-y-2" aria-describedby={err("daysOfWeek") ? "daysOfWeek-loi" : undefined}>
-        <legend className="text-sm font-medium">Ngày trong tuần<span aria-hidden className="text-destructive"> *</span></legend>
+        <legend className="text-sm font-medium">Ngày trong tuần<span className="sr-only"> (bắt buộc)</span></legend>
         <div className="flex flex-wrap items-center gap-2">
           {DAYS.map((d) => (
             <label key={d.v} className="flex items-center gap-1 rounded-md border px-2 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">

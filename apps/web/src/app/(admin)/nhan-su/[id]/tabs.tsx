@@ -195,7 +195,7 @@ export function ComplianceTab({ d }: { d: EmployeeDetail }) {
           <ul className="divide-y text-sm">
             {d.compliance.map((c) => (
               <li key={c.key} className="flex items-start gap-2 py-2">
-                {c.ok ? <CircleCheck aria-hidden className="mt-0.5 size-4 text-status-on-time-fg" /> : <CircleX aria-hidden className="mt-0.5 size-4 text-status-missed-fg" />}
+                {c.ok ? <CircleCheck aria-hidden className="mt-0.5 size-4 text-status-on-time-mark" /> : <CircleX aria-hidden className="mt-0.5 size-4 text-status-missed-mark" />}
                 <span className="flex-1"><span className="font-medium">{c.label}</span><span className="sr-only">{c.ok ? ": đạt" : ": chưa đạt"}</span><span className="block text-muted-foreground">{c.detail}</span></span>
               </li>
             ))}

@@ -194,7 +194,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       )}
 
-      <Table regionLabel={label} containerClassName="surface-frame max-h-[70vh]">
+      {/* Dưới md không giới hạn chiều cao: không cuộn lồng trên cảm ứng. Từ md giới hạn 70vh để tiêu đề cột dính (Ruling 15-24) */}
+      <Table regionLabel={label} containerClassName="surface-frame md:max-h-[70vh]">
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
@@ -231,7 +232,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 // Chỉ Enter trên chính dòng mới mở xem nhanh; Enter trên checkbox/nút bên trong giữ hành vi riêng
                 onKeyDown={renderPreview ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) void setUrl({ xem: row.id }); } : undefined}
                 tabIndex={renderPreview ? 0 : undefined}>
-                {row.getVisibleCells().map((cell) => <TableCell key={cell.id} className={cn("py-1.5 text-[13px]", (cell.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric && "tabular text-right")}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+                {row.getVisibleCells().map((cell) => { const meta = cell.column.columnDef.meta as { numeric?: boolean; wrap?: boolean } | undefined; return <TableCell key={cell.id} className={cn("py-1.5 text-[13px]", meta?.numeric && "tabular text-right", meta?.wrap && "min-w-[16rem] whitespace-normal")}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>; })}
               </TableRow>
             ))}
           </TableBody>
