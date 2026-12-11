@@ -1,6 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { selectClass } from "./schema-form";
 
@@ -22,7 +22,7 @@ export function UrlSelect({ param, label, value, options, allLabel }: { param: s
   return (
     <div className="grid gap-1">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <select id={id} className={`${selectClass} h-8 min-w-[12rem]`} value={value} onChange={(e) => set(param, e.target.value)}>
+      <select id={id} className={`${selectClass} min-w-[12rem]`} value={value} onChange={(e) => set(param, e.target.value)}>
         {allLabel !== undefined && <option value="">{allLabel}</option>}
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -36,7 +36,7 @@ export function UrlDate({ param, label, value }: { param: string; label: string;
   return (
     <div className="grid gap-1">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <Input id={id} type="date" className="h-8 w-[10.5rem]" value={value} onChange={(e) => e.target.value && set(param, e.target.value)} />
+      <DateInput id={id} value={value} className="w-[10.5rem]" onChange={(iso) => iso && set(param, iso)} />
     </div>
   );
 }

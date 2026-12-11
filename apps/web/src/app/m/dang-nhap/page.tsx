@@ -26,7 +26,7 @@ export default function MobileLoginPage() {
             <button key={u.id} name="userId" value={u.id} type="submit"
               className="flex min-h-14 items-center justify-between rounded-xl border bg-card px-4 py-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               <span><span className="block font-medium">{u.displayName}</span><span className="block text-sm text-muted-foreground">{ROLE_LABEL[u.role]} · {site?.name}</span></span>
-              <span className="text-sm text-primary">Vào</span>
+              <span className="text-sm text-accent-foreground">Vào</span>
             </button>
           );
         })}

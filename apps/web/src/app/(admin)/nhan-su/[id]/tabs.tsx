@@ -131,7 +131,7 @@ export function TrainingTab({ d }: { d: EmployeeDetail }) {
           rows={d.otherQualifications.map((q) => ({ key: q.id, cells: [q.qualType === "degree" ? "Bằng cấp" : q.qualType === "certificate" ? "Chứng chỉ" : "Chứng chỉ NVBV", q.name, q.issuer, formatDate(q.issueDate), q.expiryDate ? formatDate(q.expiryDate) : "Không thời hạn"] }))} />
       </SectionCard>
       <SectionCard id="khoa-dao-tao" title="Khóa đào tạo nội bộ" description="Kết quả lấy từ module Đào tạo, sửa tại đó."
-        action={<Link href="/dao-tao" className="text-sm text-primary underline">Xem ở module Đào tạo</Link>}>
+        action={<Link href="/dao-tao" className="text-sm text-accent-foreground underline">Xem ở module Đào tạo</Link>}>
         <SimpleTable caption="Khóa đào tạo nội bộ" columns={["Khóa", "Ngày hoàn thành", "Điểm cao nhất", "Kết quả"]} empty="Chưa tham gia khóa nào."
           rows={d.courses.map((c) => ({ key: c.id, cells: [c.courseName, c.completedAt ? formatDate(c.completedAt) : "Chưa hoàn thành", c.bestScore ?? "", c.completedAt ? (c.passed ? "Đạt" : "Chưa đạt") : ""] }))} />
       </SectionCard>

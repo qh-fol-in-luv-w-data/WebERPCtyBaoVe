@@ -26,7 +26,7 @@ export default function LoginPage() {
               <span className="block font-medium">{u.displayName}</span>
               <span className="block text-sm text-muted-foreground">{ROLE_LABEL[u.role]} · {u.username}</span>
             </span>
-            <span className="text-sm text-primary">Vào</span>
+            <span className="text-sm text-accent-foreground">Vào</span>
           </button>
         ))}
       </form>

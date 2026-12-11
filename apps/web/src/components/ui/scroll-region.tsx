@@ -4,8 +4,8 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * Khung cuộn ngang cho bảng. Markup lúc SSR không có role/tabIndex (ổn định hydration).
- * Sau khi mount, chỉ khi nội dung thật sự tràn (scrollWidth > clientWidth) mới thành
+ * Khung cuộn cho bảng (ngang, và dọc khi có max-height). Markup lúc SSR không có role/tabIndex (ổn định hydration).
+ * Sau khi mount, chỉ khi nội dung thật sự tràn (ngang hoặc dọc) mới thành
  * region có tên và có đúng một điểm dừng Tab, để bàn phím cuộn được (axe: scrollable-region-focusable).
  * Tên lấy từ `label`, hoặc từ <caption> bên trong nếu có; thiếu cả hai thì dùng tên chung
  * "Vùng cuộn bảng" để vùng tràn luôn focus được bằng bàn phím.
@@ -20,7 +20,8 @@ export function ScrollRegion({ label, className, children }: { label?: string; c
   React.useEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => setOverflowing(el.scrollWidth > el.clientWidth)
+    // Dung sai 1px: làm tròn subpixel không được tính là tràn
+    const measure = () => setOverflowing(el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1)
     if (!label) {
       const cap = el.querySelector("caption")
       if (cap) {

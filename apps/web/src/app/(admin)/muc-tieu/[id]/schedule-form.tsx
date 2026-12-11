@@ -1,14 +1,15 @@
 "use client";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Field, FieldRow } from "@/components/patterns/field";
 import { useFormHost } from "@/components/patterns/form-host";
-import { applyServerErrors, selectClass } from "@/components/patterns/schema-form";
+import { applyServerErrors, blockOnDateErrors, selectClass, useDateErrorGate } from "@/components/patterns/schema-form";
 import { formatDate } from "@/lib/domain/format";
 import { generateSlots } from "@/lib/domain/patrol";
 import { patrolScheduleSchema } from "@/lib/domain/patrol-schema";
@@ -26,7 +27,9 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
     defaultValues: { patrolPointId: "", daysOfWeek: [], windowStart: "", windowEnd: "", intervalMinutes: "60", graceMinutes: "10", minPhotos: "1", checklistTemplateId: "", effectiveFrom: tomorrow, effectiveTo: "" },
   });
   const v = useWatch({ control: form.control });
-  const err = (k: string) => form.formState.errors[k]?.message as string | undefined;
+  const dates = useDateErrorGate();
+  // Lỗi của ô ngày (sai ngày) hiện qua Field, ưu tiên hơn lỗi zod: một chỗ lỗi duy nhất
+  const err = (k: string) => dates.errors[k] ?? (form.formState.errors[k]?.message as string | undefined);
   const aria = (k: string) => ({ "aria-invalid": err(k) ? true : undefined, "aria-describedby": err(k) ? `${k}-loi` : undefined });
 
   const preview = (() => {
@@ -44,8 +47,13 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
     toast.success("Đã thêm lịch tuần tra"); close(); router.refresh();
   }));
 
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (blockOnDateErrors(form, dates.errors, SCHEDULE_FIELD_ORDER)) { e.preventDefault(); return; }
+    void onSubmit(e);
+  };
+
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <Field label="Điểm tuần tra" htmlFor="patrolPointId" required error={err("patrolPointId")}>
         <select id="patrolPointId" className={selectClass} {...aria("patrolPointId")} {...form.register("patrolPointId")}><option value="">Chọn…</option>{points.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
       </Field>
@@ -76,8 +84,16 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
         <select id="checklistTemplateId" className={selectClass} {...aria("checklistTemplateId")} {...form.register("checklistTemplateId")}><option value="">Chọn…</option>{checklists.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
       </Field>
       <FieldRow>
-        <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}><Input id="effectiveFrom" type="date" {...form.register("effectiveFrom")} /></Field>
-        <Field label="Hiệu lực đến" htmlFor="effectiveTo" error={err("effectiveTo")}><Input id="effectiveTo" type="date" {...form.register("effectiveTo")} /></Field>
+        <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}>
+          <Controller control={form.control} name="effectiveFrom" render={({ field }) => (
+            <DateInput id="effectiveFrom" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} onErrorChange={(m) => dates.report("effectiveFrom", m)} aria-required {...aria("effectiveFrom")} />
+          )} />
+        </Field>
+        <Field label="Hiệu lực đến" htmlFor="effectiveTo" error={err("effectiveTo")}>
+          <Controller control={form.control} name="effectiveTo" render={({ field }) => (
+            <DateInput id="effectiveTo" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} onErrorChange={(m) => dates.report("effectiveTo", m)} {...aria("effectiveTo")} />
+          )} />
+        </Field>
       </FieldRow>
       <p data-testid="xem-truoc-o" aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm">{preview}</p>
       <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>Lưu lịch tuần tra</Button></div>

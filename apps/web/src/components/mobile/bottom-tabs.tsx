@@ -21,7 +21,7 @@ export function BottomTabs() {
           return (
             <li key={t.href}>
               <Link href={t.href} aria-current={active ? "page" : undefined}
-                className={cn("flex h-16 flex-col items-center justify-center gap-1 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", active ? "font-semibold text-primary" : "text-muted-foreground")}>
+                className={cn("flex h-16 flex-col items-center justify-center gap-1 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", active ? "font-semibold text-accent-foreground" : "text-muted-foreground")}>
                 <t.icon aria-hidden className="size-5" />{t.label}
               </Link>
             </li>

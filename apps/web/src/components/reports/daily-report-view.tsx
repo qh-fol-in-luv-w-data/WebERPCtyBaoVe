@@ -10,11 +10,11 @@ import { PrintButton } from "./print-button";
 const SEVERITY = { low: "Thấp", medium: "Trung bình", high: "Cao" } as const;
 const INCIDENT_STATUS = { open: "Đang mở", in_progress: "Đang xử lý", resolved: "Đã xử lý" } as const;
 
-function Part({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-3 break-inside-avoid rounded-xl border bg-card p-4 print:border-0 print:p-0"><h2 className="text-base font-semibold">{title}</h2>{children}</section>;
+function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return <section id={id} className="scroll-mt-20 space-y-3 break-inside-avoid rounded-xl border bg-card p-4 print:border-0 print:p-0"><h2 className="text-base font-semibold">{title}</h2>{children}</section>;
 }
 
-export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyReportData; variant: "admin" | "client"; linkExpiresAt?: string }) {
+export function DailyReportView({ data, variant, linkExpiresAt, headerExtra }: { data: DailyReportData; variant: "admin" | "client"; linkExpiresAt?: string; headerExtra?: React.ReactNode }) {
   const r = data.report;
   return (
     <div className="space-y-4">
@@ -30,9 +30,10 @@ export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyR
         </div>
         <PrintButton />
       </header>
-      <Part title="Tổng hợp tuần tra"><PatrolKpiRow summary={data.board.summary} /></Part>
-      <Part title="Lưới tuần tra"><PatrolGrid board={data.board} variant="client" /><PatrolLegend /></Part>
-      <Part title="Sự cố">
+      {headerExtra}
+      <Part id="tong-hop" title="Tổng hợp tuần tra"><PatrolKpiRow summary={data.board.summary} /></Part>
+      <Part id="luoi-tuan-tra" title="Lưới tuần tra"><PatrolGrid board={data.board} variant="client" /><PatrolLegend /></Part>
+      <Part id="su-co" title="Sự cố">
         {data.incidents.length === 0 ? <p className="text-sm text-muted-foreground">Không có sự cố trong ngày.</p> : (
           <ul className="divide-y text-sm">{data.incidents.map((i, n) => (
             <li key={n} className="py-2"><p className="font-medium">{i.incidentType} · {formatDateTime(i.occurredAt)}</p><p>{i.description}</p>
@@ -40,7 +41,7 @@ export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyR
           ))}</ul>
         )}
       </Part>
-      <Part title="Ảnh tiêu biểu">
+      <Part id="anh" title="Ảnh tiêu biểu">
         {data.photos.length === 0 ? <p className="text-sm text-muted-foreground">Không có ảnh.</p> : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{data.photos.map((p, i) => (
             <li key={i}><figure>
@@ -50,11 +51,11 @@ export function DailyReportView({ data, variant, linkExpiresAt }: { data: DailyR
           ))}</ul>
         )}
       </Part>
-      <Part title="Bảo vệ trực tại mục tiêu">
+      <Part id="bao-ve" title="Bảo vệ trực tại mục tiêu">
         <ul className="grid gap-1 text-sm sm:grid-cols-2">{data.guards.map((g, i) => <li key={i}>{g.name} <span className="text-muted-foreground">– {g.role}</span></li>)}</ul>
         {variant === "admin" && <p className="text-xs text-muted-foreground">Giờ vào/ra ca có khi triển khai chấm công (đợt 3).</p>}
       </Part>
-      <Part title="Ghi chú của chỉ huy và phê duyệt">
+      <Part id="phe-duyet" title="Ghi chú của chỉ huy và phê duyệt">
         <p className="text-sm">{r.commanderNote ?? <span className="text-muted-foreground">Không có ghi chú.</span>}</p>
         {data.approvedByName && r.approvedAt
           ? <StatusChip tone="on-time" icon={CircleCheck} label={`Đã duyệt bởi ${data.approvedByName} lúc ${formatDateTime(r.approvedAt)}`} className="max-w-full whitespace-normal" />
