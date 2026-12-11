@@ -176,8 +176,13 @@ export function createEmployee(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; c
   return { ok: true, data: { id, code } };
 }
 
+export const INVALID_SECTION_MESSAGE = "Phần hồ sơ không hợp lệ.";
+/** section đến từ client (server action): chỉ nhận khóa có thật trong SECTION_SCHEMAS (không nhận __proto__, constructor...) */
+export const isSectionKey = (section: unknown): section is SectionKey => typeof section === "string" && Object.hasOwn(SECTION_SCHEMAS, section);
+
 export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw: unknown): ActionResult {
   requirePerm(ctx, "employee.write");
+  if (!isSectionKey(section)) return { ok: false, error: INVALID_SECTION_MESSAGE };
   if (section === "idDocs") requirePerm(ctx, "employee.read_sensitive");
   const e = assertEmployeeInScope(ctx, id);
   const { db } = ctx;
