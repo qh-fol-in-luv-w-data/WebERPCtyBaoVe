@@ -110,3 +110,31 @@ describe("I1 – khóa báo cáo đã duyệt", () => {
     expect(names).not.toContain(future.fullName);
   });
 });
+
+// Vòng N2: báo cáo đã duyệt mà chưa có bản chốt (vd. S01 trong seed) được chốt ở lần đọc đầu
+describe("N2 – chốt lười báo cáo đã duyệt không có bản chốt", () => {
+  beforeEach(() => resetDb({ now: DEMO_NOW }));
+
+  it("đổi tên bảo vệ hoặc thêm điểm tuần tra sau khi duyệt không làm đổi báo cáo (trang quản trị và /r)", () => {
+    const db = getDb();
+    const r = reportOf(IDS.sites.s1);
+    expect(r.status).toBe("approved");
+    expect(db.reportSnapshots[r.id]).toBeUndefined();
+    const mgr = ctxFor(IDS.users.managerHn);
+    const before = getDailyReport(mgr, r.id).data;
+    expect(db.reportSnapshots[r.id]).toBeDefined();
+    const a = db.assignments.find((x) => x.siteId === IDS.sites.s1 && x.endDate === null)!;
+    db.employees.find((e) => e.id === a.employeeId)!.fullName = "Tên Đã Đổi Sau Duyệt";
+    db.patrolPoints.push({ id: "pt-n2", siteId: IDS.sites.s1, code: "S01-P9", name: "Điểm thêm sau duyệt", instruction: "", active: true });
+    expect(getDailyReport(ctxFor(IDS.users.managerHn), r.id).data).toEqual(before);
+    expect(dailyReportDataFor(db, r, new Date(DEMO_NOW))).toEqual(before);
+    expect(JSON.stringify(before)).not.toContain("Tên Đã Đổi Sau Duyệt");
+  });
+  it("báo cáo nháp không bị chốt khi đọc", () => {
+    const db = getDb();
+    const r = reportOf(IDS.sites.s2);
+    getDailyReport(ctxFor(IDS.users.managerHn), r.id);
+    expect(db.reportSnapshots[r.id]).toBeUndefined();
+  });
+});
+

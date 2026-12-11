@@ -75,10 +75,11 @@ export function buildDailyReportData(db: Db, report: DailyReport, now: Date): Da
 /**
  * Dữ liệu báo cáo để hiển thị (trang quản trị, danh sách và trang KH /r): báo cáo đã duyệt dùng bản chốt lúc duyệt,
  * chỉ trạng thái (đã duyệt → đã gửi KH) lấy theo hiện tại. Báo cáo nháp tính từ dữ liệu sống.
+ * Báo cáo đã duyệt mà chưa có bản chốt (vd. S01 trong seed) được chốt ở lần đọc đầu tiên (Vòng N2).
  */
 export function dailyReportDataFor(db: Db, report: DailyReport, now: Date): DailyReportData {
-  const snap = db.reportSnapshots[report.id];
-  if (!snap) return buildDailyReportData(db, report, now);
+  if (report.status === "draft") return buildDailyReportData(db, report, now);
+  const snap = (db.reportSnapshots[report.id] ??= buildDailyReportData(db, report, now));
   const copy = structuredClone(snap);
   copy.report.status = report.status;
   return copy;
