@@ -1,6 +1,13 @@
 import { addDays, addMinutes, toIsoVn, toVnDate, vnDateTime, vnDayOfWeek } from "./time";
 import type { ISODate, PatrolSchedule, PatrolSlot, PatrolSubmission, SlotStatus } from "./types";
 
+/** Số ngày trong khoảng có ô tuần tra / số ngày của khoảng */
+export interface Coverage { days: number; total: number }
+/** Ghi chú khi khoảng thiếu ngày có số liệu, vd. "Có số liệu 1/7 ngày"; đủ ngày thì null */
+export function coverageNote(c: Coverage): string | null {
+  return c.days < c.total ? `Có số liệu ${c.days}/${c.total} ngày` : null;
+}
+
 export const SLOT_STATUS_ORDER: SlotStatus[] = ["missed", "unsafe", "late", "pending_sync", "on_time", "upcoming"];
 
 export function generateSlots(schedule: PatrolSchedule, date: ISODate): PatrolSlot[] {

@@ -52,8 +52,8 @@ export function nextId(prefix: string): string {
   return `${prefix}-${db.seq}`;
 }
 
-export function ensureSlotsFor(date: ISODate): void {
-  const db = getDb();
+/** Sinh ô cho mọi lịch vào ngày `date` (một lần mỗi ngày; luật I4 trong generateSlots: không sinh trước effectiveFrom/createdAt) */
+export function ensureSlotsFor(date: ISODate, db: Db = getDb()): void {
   if (db.slotDates.has(date)) return;
   for (const sch of db.schedules) db.slots.push(...generateSlots(sch, date));
   db.slotDates.add(date);

@@ -1,4 +1,4 @@
-import { generateSlots, summarizeStatuses, computeSlotStatus } from "@/lib/domain/patrol";
+import { generateSlots, summarizeStatuses, computeSlotStatus, type Coverage } from "@/lib/domain/patrol";
 import { patrolPointSchema, patrolScheduleSchema, windowMinutes } from "@/lib/domain/patrol-schema";
 import { formatDate } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
@@ -6,7 +6,7 @@ import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
 import type {
   AuditEntry, Branch, ChecklistTemplate, Customer, CustomerContact, DailyReport, ID, ISODate, PatrolPoint, PatrolSchedule, Project, Site,
 } from "@/lib/domain/types";
-import { nextId, type Db } from "@/lib/mock/store";
+import { ensureSlotsFor, nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
 import type { ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
@@ -15,12 +15,12 @@ import { sitesInScope } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
-export interface SiteRow { id: ID; code: string; name: string; customerName: string; projectName: string; branchId: ID; branchName: string; commanderName: string | null; pointCount: number; compliance7d: number | null; status: Site["status"] }
+export interface SiteRow { id: ID; code: string; name: string; customerName: string; projectName: string; branchId: ID; branchName: string; commanderName: string | null; pointCount: number; compliance7d: number | null; coverage7d: Coverage; status: Site["status"] }
 export interface SiteDetail {
   site: Site; customer: Customer; project: Project; branch: Branch; commanderName: string | null; contacts: CustomerContact[];
   points: PatrolPoint[]; schedules: (PatrolSchedule & { pointName: string; checklistName: string })[]; checklists: ChecklistTemplate[];
   staff: { employeeId: ID; name: string; code: string; role: "Bảo vệ" | "Chỉ huy"; since: ISODate }[];
-  reports: DailyReport[]; compliance7d: number | null; activity: AuditEntry[]; userNames: Record<ID, string>; can: { configure: boolean };
+  reports: DailyReport[]; compliance7d: number | null; coverage7d: Coverage; activity: AuditEntry[]; userNames: Record<ID, string>; can: { configure: boolean };
 }
 
 const projectOf = (db: Db, siteId: ID): Project | undefined => db.projects.find((p) => db.projectSites.some((ps) => ps.siteId === siteId && ps.projectId === p.id && ps.toDate === null));
@@ -29,21 +29,27 @@ const commanderOf = (db: Db, siteId: ID) => {
   return a ? db.employees.find((e) => e.id === a.employeeId)?.fullName ?? null : null;
 };
 
-export function compliance7d(db: Db, siteId: ID, now: Date): number | null {
-  const from = addDays(toVnDate(now), -6);
+/**
+ * Tuân thủ 7 ngày gần nhất (gồm hôm nay). Sinh ô cho cả 7 ngày (Ruling F-4) để số liệu không đổi theo việc ai đã mở lưới ngày nào;
+ * `coverage` = số ngày có ô / 7.
+ */
+export function compliance7d(db: Db, siteId: ID, now: Date): { pct: number | null; coverage: Coverage } {
+  const today = toVnDate(now);
+  const from = addDays(today, -6);
+  for (let i = 0; i < 7; i++) ensureSlotsFor(addDays(from, i), db);
   const subs = submissionIndex(db);
-  const statuses = db.slots.filter((s) => s.siteId === siteId && s.slotDate >= from && s.slotDate <= toVnDate(now)).map((s) => computeSlotStatus(s, subs.get(s.id), now));
-  return summarizeStatuses(statuses).compliancePct;
+  const slots = db.slots.filter((s) => s.siteId === siteId && s.slotDate >= from && s.slotDate <= today);
+  return { pct: summarizeStatuses(slots.map((s) => computeSlotStatus(s, subs.get(s.id), now))).compliancePct, coverage: { days: new Set(slots.map((s) => s.slotDate)).size, total: 7 } };
 }
 
 export function listSiteRows(ctx: Ctx): SiteRow[] {
   requirePerm(ctx, "site.read");
   const { db } = ctx;
-  return sitesInScope(db, ctx.scope).map((s) => ({
+  return sitesInScope(db, ctx.scope).map((s) => { const c7 = compliance7d(db, s.id, ctx.now); return {
     id: s.id, code: s.code, name: s.name, customerName: db.customers.find((c) => c.id === s.customerId)?.name ?? "", projectName: projectOf(db, s.id)?.name ?? "—",
     branchId: s.branchId, branchName: db.branches.find((b) => b.id === s.branchId)?.name ?? "", commanderName: commanderOf(db, s.id),
-    pointCount: db.patrolPoints.filter((p) => p.siteId === s.id && p.active).length, compliance7d: compliance7d(db, s.id, ctx.now), status: s.status,
-  }));
+    pointCount: db.patrolPoints.filter((p) => p.siteId === s.id && p.active).length, compliance7d: c7.pct, coverage7d: c7.coverage, status: s.status,
+  }; });
 }
 
 export function getSiteDetail(ctx: Ctx, id: ID): SiteDetail {
@@ -51,6 +57,7 @@ export function getSiteDetail(ctx: Ctx, id: ID): SiteDetail {
   const site = assertSiteInScope(ctx, id);
   const { db } = ctx;
   const points = db.patrolPoints.filter((p) => p.siteId === id);
+  const c7 = compliance7d(db, id, ctx.now);
   return {
     site, customer: db.customers.find((c) => c.id === site.customerId)!, project: projectOf(db, id) ?? { id: "", code: "—", customerId: site.customerId, branchId: site.branchId, name: "—", serviceType: "—", startDate: "", endDate: null, status: "ended" }, branch: db.branches.find((b) => b.id === site.branchId)!,
     commanderName: commanderOf(db, id), contacts: db.contacts.filter((c) => c.customerId === site.customerId),
@@ -62,7 +69,7 @@ export function getSiteDetail(ctx: Ctx, id: ID): SiteDetail {
       return { employeeId: e.id, name: e.fullName, code: e.code, role: a.assignmentRole === "commander" ? "Chỉ huy" as const : "Bảo vệ" as const, since: a.startDate };
     }).sort((a, b) => (a.role === b.role ? a.code.localeCompare(b.code) : a.role === "Chỉ huy" ? -1 : 1)),
     reports: db.dailyReports.filter((r) => r.siteId === id).sort((a, b) => b.reportDate.localeCompare(a.reportDate)),
-    compliance7d: compliance7d(db, id, ctx.now), activity: auditFor(db, "site", id),
+    compliance7d: c7.pct, coverage7d: c7.coverage, activity: auditFor(db, "site", id),
     userNames: Object.fromEntries(db.users.map((u) => [u.id, u.displayName])), can: { configure: can(ctx.user, "patrol.configure") },
   };
 }

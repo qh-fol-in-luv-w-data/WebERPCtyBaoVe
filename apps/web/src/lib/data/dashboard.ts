@@ -1,4 +1,4 @@
-import { computeSlotStatus, summarizeStatuses, type StatusSummary } from "@/lib/domain/patrol";
+import { computeSlotStatus, summarizeStatuses, type Coverage, type StatusSummary } from "@/lib/domain/patrol";
 import { DASHBOARD_RANGE_DAYS, DASHBOARD_RANGE_LABEL, parseDashboardRange, type DashboardRange } from "@/lib/domain/dashboard-range";
 import { addDays, toVnDate } from "@/lib/domain/time";
 import type { ID, ISODate } from "@/lib/domain/types";
@@ -21,7 +21,7 @@ export interface DashboardRangeInfo { key: DashboardRange; label: string; from: 
 export interface SiteCompliance { siteId: ID; name: string; compliance: number | null }
 export interface ExpiringCert { employeeId: ID; code: string; name: string; expiry: ISODate | null; status: CertStatus }
 export interface DashboardData extends DashboardKpis {
-  range: DashboardRangeInfo; bySite: SiteCompliance[] | null; exceptions: BoardException[] | null; expiringList: ExpiringCert[] | null;
+  range: DashboardRangeInfo; bySite: SiteCompliance[] | null; coverage: Coverage | null; exceptions: BoardException[] | null; expiringList: ExpiringCert[] | null;
 }
 
 const merge = (boards: SiteBoard[]) => summarizeStatuses(boards.flatMap((b) => b.rows.flatMap((r) => r.cells)).filter((c): c is BoardCell => c !== null).map((c) => c.status));
@@ -56,26 +56,29 @@ export function dashboardRange(ctx: Ctx, raw: unknown): DashboardRangeInfo {
 }
 
 /**
- * Tuân thủ theo mục tiêu trong khoảng (các ngày trọn vẹn, kết thúc hôm qua). Như compliance7d ở danh sách mục tiêu:
- * chỉ tính trên các ô đã sinh, không sinh ô cho ngày cũ (ngày chưa có ô = chưa có dữ liệu, không tính là bỏ sót).
+ * Tuân thủ theo mục tiêu trong khoảng (các ngày trọn vẹn, kết thúc hôm qua). Ô được sinh cho MỌI ngày trong khoảng
+ * (Ruling F-4) nên kết quả không phụ thuộc trang nào đã được mở; ngày trước khi lịch được tạo không có ô (luật I4).
+ * `coverage` = số ngày có ô / số ngày của khoảng, để giao diện ghi rõ khi khoảng thiếu số liệu.
  */
-export function complianceBySite(ctx: Ctx, raw: unknown): { range: DashboardRangeInfo; bySite: SiteCompliance[] | null } {
+export function complianceBySite(ctx: Ctx, raw: unknown): { range: DashboardRangeInfo; bySite: SiteCompliance[] | null; coverage: Coverage | null } {
   requirePerm(ctx, "dashboard.read");
   const range = dashboardRange(ctx, raw);
-  if (!can(ctx.user, "patrol.read")) return { range, bySite: null };
+  if (!can(ctx.user, "patrol.read")) return { range, bySite: null, coverage: null };
   const { db } = ctx;
+  const total = DASHBOARD_RANGE_DAYS[range.key];
+  for (let i = 0; i < total; i++) ensureSlotsFor(addDays(range.from, i), db);
   const subs = submissionIndex(db);
   const sites = sitesInScope(db, ctx.scope);
-  // Ngày cuối (hôm qua) luôn có ô như lưới tuần tra; các ngày trước chỉ tính ô đã có
-  ensureSlotsFor(range.to);
+  const siteIds = new Set(sites.map((s) => s.id));
   const activePoints = new Set(db.patrolPoints.filter((p) => p.active).map((p) => p.id));
+  const inRange = db.slots.filter((sl) => siteIds.has(sl.siteId) && activePoints.has(sl.patrolPointId) && sl.slotDate >= range.from && sl.slotDate <= range.to);
   return {
     range,
     bySite: sites.map((s) => ({
       siteId: s.id, name: s.name,
-      compliance: summarizeStatuses(db.slots.filter((sl) => sl.siteId === s.id && activePoints.has(sl.patrolPointId) && sl.slotDate >= range.from && sl.slotDate <= range.to)
-        .map((sl) => computeSlotStatus(sl, subs.get(sl.id), ctx.now))).compliancePct,
+      compliance: summarizeStatuses(inRange.filter((sl) => sl.siteId === s.id).map((sl) => computeSlotStatus(sl, subs.get(sl.id), ctx.now))).compliancePct,
     })),
+    coverage: { days: new Set(inRange.map((sl) => sl.slotDate)).size, total },
   };
 }
 
@@ -98,5 +101,5 @@ export function expiringCerts(ctx: Ctx): ExpiringCert[] | null {
 /** Toàn bộ dữ liệu Tổng quan (trang dựng từng phần riêng để mỗi phần có trạng thái tải/lỗi riêng) */
 export function dashboardData(ctx: Ctx, range: DashboardRange = "hom-qua"): DashboardData {
   const c = complianceBySite(ctx, range);
-  return { ...dashboardKpis(ctx), range: c.range, bySite: c.bySite, exceptions: dashboardExceptions(ctx), expiringList: expiringCerts(ctx) };
+  return { ...dashboardKpis(ctx), range: c.range, bySite: c.bySite, coverage: c.coverage, exceptions: dashboardExceptions(ctx), expiringList: expiringCerts(ctx) };
 }

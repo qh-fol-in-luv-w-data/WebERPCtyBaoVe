@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { complianceBySite, dashboardExceptions, dashboardKpis, expiringCerts } from "@/lib/data/dashboard";
 import type { Ctx } from "@/lib/data/types";
 import type { DashboardRange } from "@/lib/domain/dashboard-range";
+import { coverageNote } from "@/lib/domain/patrol";
 import { formatDate, formatNumber, formatPercent } from "@/lib/domain/format";
 import { CERT_STATUS_META } from "../nhan-su/status-meta";
 import { ComplianceChart } from "./compliance-chart";
@@ -36,11 +37,13 @@ export async function KpiPanel({ ctx }: { ctx: Ctx }) {
 }
 
 export async function CompliancePanel({ ctx, range }: { ctx: Ctx; range: DashboardRange }) {
-  const { range: r, bySite } = complianceBySite(ctx, range);
-  if (!bySite) return null;
+  const { range: r, bySite, coverage } = complianceBySite(ctx, range);
+  if (!bySite || !coverage) return null;
   const title = `Tuân thủ tuần tra ${r.label} theo mục tiêu`;
+  const note = coverageNote(coverage);
+  const period = r.from === r.to ? formatDate(r.to) : `${formatDate(r.from)} – ${formatDate(r.to)}`;
   return (
-    <SectionCard title={title} description={r.from === r.to ? formatDate(r.to) : `${formatDate(r.from)} – ${formatDate(r.to)} · chỉ tính các ngày đã có lượt tuần tra`} action={<RangeSelect />}>
+    <SectionCard title={title} description={note ? `${period} · ${note}` : period} action={<RangeSelect />}>
       <ComplianceChart data={bySite} label={title} />
     </SectionCard>
   );

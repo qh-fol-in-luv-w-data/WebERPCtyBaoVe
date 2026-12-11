@@ -43,6 +43,8 @@ test("bộ chọn khoảng thời gian: đổi sang 7 ngày → URL ?khoang=7-ng
   await expect(page).toHaveURL(/khoang=7-ngay/);
   await expect(page.getByRole("heading", { name: "Tuân thủ tuần tra 7 ngày qua theo mục tiêu" })).toBeVisible();
   await expect(page.getByText("03/12/2026 – 09/12/2026", { exact: false })).toBeVisible();
+  // Vòng N1: khoảng thiếu ngày có số liệu thì ghi rõ (seed chỉ có số liệu từ hôm qua)
+  await expect(page.getByText("03/12/2026 – 09/12/2026 · Có số liệu 1/7 ngày")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Khoảng thời gian")).toHaveValue("7-ngay");
   await page.goto("/tong-quan?khoang=rac");

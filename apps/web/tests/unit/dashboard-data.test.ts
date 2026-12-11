@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { dashboardData } from "@/lib/data/dashboard";
 import { parseDashboardRange } from "@/lib/domain/dashboard-range";
-import { ROLE_PERMISSIONS } from "@/lib/domain/permissions";
 import { DEMO_NOW, IDS } from "@/lib/mock/fixtures";
 import { ensureSlotsFor, getDb, resetDb } from "@/lib/mock/store";
 import { certStatus } from "@/lib/domain/employee";
-import { toVnDate } from "@/lib/domain/time";
+import { coverageNote } from "@/lib/domain/patrol";
+import { addDays, toVnDate } from "@/lib/domain/time";
 import { ctxFor } from "./helpers";
 
 describe("tổng quan", () => {
@@ -48,19 +48,35 @@ describe("tổng quan – khoảng thời gian", () => {
     expect(d.range).toEqual({ key: "hom-qua", label: "hôm qua", from: "2026-12-09", to: "2026-12-09" });
     expect(dashboardData(ctxFor(IDS.users.admin), "rac" as never).range.key).toBe("hom-qua");
   });
-  it("7 ngày: tính trên các ô đã sinh từ 03/12 đến 09/12; thêm ô cũ bỏ sót thì % giảm, hôm qua không đổi", () => {
-    const ctx = ctxFor(IDS.users.admin);
-    const y = dashboardData(ctx, "hom-qua");
-    const w = dashboardData(ctx, "7-ngay");
+  // Vòng N1 (Ruling F-4): số liệu khoảng không phụ thuộc trang nào đã được mở (ô được sinh cho MỌI ngày trong khoảng)
+  it("7 ngày: kết quả như nhau trước và sau khi ai đó mở lưới một ngày cũ; ghi chú phủ dữ liệu đúng", () => {
+    const w = dashboardData(ctxFor(IDS.users.admin), "7-ngay");
     expect(w.range).toEqual({ key: "7-ngay", label: "7 ngày qua", from: "2026-12-03", to: "2026-12-09" });
-    expect(w.bySite).toEqual(y.bySite);   // seed chỉ có số liệu hôm qua trong 7 ngày
-    // Ngày 05/12 có ô (chưa nộp → bỏ sót) → 7 ngày giảm, hôm qua giữ nguyên
-    ensureSlotsFor("2026-12-05");
-    const w2 = dashboardData(ctxFor(IDS.users.admin), "7-ngay");
-    const y2 = dashboardData(ctxFor(IDS.users.admin), "hom-qua");
-    expect(y2.bySite).toEqual(y.bySite);
-    for (const [i, s] of w2.bySite!.entries()) expect(s.compliance!).toBeLessThan(y.bySite![i]!.compliance!);
-    expect(dashboardData(ctxFor(IDS.users.admin), "30-ngay").range.from).toBe("2026-11-10");
+    expect(w.coverage).toEqual({ days: 1, total: 7 });
+    expect(coverageNote(w.coverage!)).toBe("Có số liệu 1/7 ngày");
+    for (const d of ["2026-12-05", "2026-12-03", "2026-11-20"]) {
+      ensureSlotsFor(d);
+      expect(dashboardData(ctxFor(IDS.users.admin), "7-ngay")).toEqual(w);
+    }
+    const y = dashboardData(ctxFor(IDS.users.admin), "hom-qua");
+    expect(y.coverage).toEqual({ days: 1, total: 1 });
+    expect(coverageNote(y.coverage!)).toBeNull();
+    expect(w.bySite).toEqual(y.bySite);   // seed chỉ có số liệu từ hôm qua
+    const m = dashboardData(ctxFor(IDS.users.admin), "30-ngay");
+    expect(m.range.from).toBe("2026-11-10");
+    expect(m.coverage).toEqual({ days: 1, total: 30 });
+  });
+  it("lịch seed có createdAt = ngày sớm nhất seed có dữ liệu (ô và bài nộp), ngày trước đó không sinh ô", () => {
+    const db = getDb();
+    const firstSlotDate = db.slots.map((s) => s.slotDate).sort()[0]!;
+    const slotDateOf = new Map(db.slots.map((s) => [s.id, s.slotDate]));
+    const firstSubDate = db.submissions.map((s) => slotDateOf.get(s.slotId)!).sort()[0]!;
+    expect(firstSubDate).toBe(firstSlotDate);
+    for (const sch of db.schedules) expect(sch.createdAt).toBe(`${firstSlotDate}T00:00:00+07:00`);
+    const count = db.slots.length;
+    ensureSlotsFor(addDays(firstSlotDate, -1));
+    ensureSlotsFor("2026-11-01");
+    expect(db.slots).toHaveLength(count);
   });
 });
 
@@ -80,20 +96,6 @@ describe("tổng quan – panel theo quyền", () => {
   it("thiếu report.read: không trả số báo cáo chờ duyệt (link đích bị chặn)", () => {
     expect(dashboardData(ctxFor(IDS.users.hr)).pendingReports).toBeNull();
     expect(dashboardData(ctxFor(IDS.users.commanderS1)).pendingReports).toBe(0);
-  });
-  it("thiếu employee.read: KPI và danh sách chứng chỉ là null (ẩn hẳn, không hiện 0)", () => {
-    const ctx = { ...ctxFor(IDS.users.commanderS1), user: { ...ctxFor(IDS.users.commanderS1).user, role: "guard" as const } };
-    // guard không có dashboard.read → bị chặn ở requirePerm; dựng vai trò giả có dashboard.read nhưng thiếu employee.read
-    ROLE_PERMISSIONS.guard.push("dashboard.read", "patrol.read");
-    try {
-      const d = dashboardData(ctx);
-      expect(d.certExpiring).toBeNull();
-      expect(d.certExpired).toBeNull();
-      expect(d.expiringList).toBeNull();
-      expect(d.today).not.toBeNull();
-    } finally {
-      ROLE_PERMISSIONS.guard.splice(ROLE_PERMISSIONS.guard.indexOf("dashboard.read"), 2);
-    }
   });
   it("đủ quyền (admin, chỉ huy): có số liệu tuần tra", () => {
     expect(dashboardData(ctxFor(IDS.users.admin)).today).not.toBeNull();

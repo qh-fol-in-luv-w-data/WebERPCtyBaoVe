@@ -142,4 +142,15 @@ describe("mục tiêu", () => {
     const r = addPatrolSchedule(ctx, IDS.sites.s1, schedule(pt));
     expect(r).toEqual({ ok: false, error: "Mục tiêu chưa thuộc dự án nào đang hoạt động" });
   });
+  // Vòng N1 (Ruling F-4): tuân thủ 7 ngày không đổi theo việc đã mở lưới ngày nào
+  it("compliance7d: như nhau trước và sau khi sinh ô một ngày cũ; ghi chú phủ dữ liệu 2/7 ngày", () => {
+    const ctx = ctxFor(IDS.users.admin);
+    const rows = listSiteRows(ctx);
+    const detail = getSiteDetail(ctx, IDS.sites.s1);
+    expect(rows[0]!.coverage7d).toEqual({ days: 2, total: 7 });
+    expect(detail.coverage7d).toEqual({ days: 2, total: 7 });
+    for (const d of ["2026-12-05", "2026-12-04"]) ensureSlotsFor(d);
+    expect(listSiteRows(ctxFor(IDS.users.admin))).toEqual(rows);
+    expect(getSiteDetail(ctxFor(IDS.users.admin), IDS.sites.s1).compliance7d).toBe(detail.compliance7d);
+  });
 });
