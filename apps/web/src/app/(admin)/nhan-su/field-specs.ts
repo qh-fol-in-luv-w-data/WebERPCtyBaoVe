@@ -15,14 +15,14 @@ export const IDENTITY_FIELDS: FieldSpec[] = [
 export const ID_DOC_FIELDS: FieldSpec[] = [
   { name: "idNumber", label: "Số CCCD", type: "text", required: true, inputMode: "numeric", row: "cccd", hint: "12 chữ số. Bản demo chỉ nhận số giả bắt đầu bằng 999." },
   { name: "idIssueDate", label: "Ngày cấp", type: "date", required: true, row: "cccd" },
-  { name: "idIssuePlace", label: "Nơi cấp", type: "text", required: true, row: "cccd" },
+  { name: "idIssuePlace", label: "Nơi cấp", type: "text", required: true, row: "cccd", span: 6 },
   { name: "socialInsuranceNo", label: "Mã số BHXH", type: "text", inputMode: "numeric", hint: "10 chữ số, để trống nếu chưa có." },
 ];
 export const CONTACT_FIELDS: FieldSpec[] = [
   { name: "phone", label: "Số điện thoại", type: "tel", required: true, row: "lh", autoComplete: "tel" },
   { name: "email", label: "Email", type: "email", row: "lh", autoComplete: "email" },
-  { name: "permanentAddress", label: "Địa chỉ thường trú", type: "text", required: true },
-  { name: "currentAddress", label: "Nơi ở hiện tại", type: "text", required: true },
+  { name: "permanentAddress", label: "Địa chỉ thường trú", type: "text", required: true, span: 6 },
+  { name: "currentAddress", label: "Nơi ở hiện tại", type: "text", required: true, span: 6 },
 ];
 export const EMERGENCY_FIELDS: FieldSpec[] = [
   { name: "emergencyName", label: "Họ tên", type: "text", required: true, row: "kc" },
@@ -30,9 +30,9 @@ export const EMERGENCY_FIELDS: FieldSpec[] = [
   { name: "emergencyPhone", label: "Số điện thoại", type: "tel", required: true },
 ];
 export const HEALTH_FIELDS: FieldSpec[] = [
-  { name: "heightCm", label: "Chiều cao (cm)", type: "number", row: "sk" },
-  { name: "weightKg", label: "Cân nặng (kg)", type: "number", row: "sk" },
-  { name: "bloodType", label: "Nhóm máu", type: "select", row: "sk", options: ["O", "A", "B", "AB"].map((v) => ({ value: v, label: v })) },
+  { name: "heightCm", label: "Chiều cao (cm)", type: "number", row: "sk", span: 2 },
+  { name: "weightKg", label: "Cân nặng (kg)", type: "number", row: "sk", span: 2 },
+  { name: "bloodType", label: "Nhóm máu", type: "select", row: "sk", options: ["O", "A", "B", "AB"].map((v) => ({ value: v, label: v })), span: 2 },
   { name: "healthCheckDate", label: "Ngày khám sức khỏe gần nhất", type: "date" },
 ];
 export const EDUCATION_FIELDS: FieldSpec[] = [
@@ -41,7 +41,7 @@ export const EDUCATION_FIELDS: FieldSpec[] = [
 ];
 export const GUARD_CERT_FIELDS: FieldSpec[] = [
   { name: "certDocNo", label: "Số chứng chỉ", type: "text", row: "c1" },
-  { name: "certIssuer", label: "Cơ quan cấp", type: "text", row: "c1" },
+  { name: "certIssuer", label: "Cơ quan cấp", type: "text", row: "c1", span: 6 },
   { name: "certIssueDate", label: "Ngày cấp", type: "date", row: "c2" },
   { name: "certExpiryDate", label: "Ngày hết hạn", type: "date", row: "c2", hint: "Chứng chỉ có giá trị 5 năm kể từ ngày cấp." },
 ];
@@ -54,7 +54,7 @@ export const QUALIFICATION_FIELDS: FieldSpec[] = [
   { name: "qualType", label: "Loại", type: "select", required: true, options: [{ value: "security_guard_cert", label: "Chứng chỉ nghiệp vụ bảo vệ" }, { value: "degree", label: "Bằng cấp" }, { value: "certificate", label: "Chứng chỉ khác" }] },
   { name: "name", label: "Tên bằng cấp/chứng chỉ", type: "text", required: true },
   { name: "docNo", label: "Số hiệu", type: "text", row: "q1" },
-  { name: "issuer", label: "Nơi cấp", type: "text", required: true, row: "q1" },
+  { name: "issuer", label: "Nơi cấp", type: "text", required: true, row: "q1", span: 6 },
   { name: "issueDate", label: "Ngày cấp", type: "date", required: true, row: "q2" },
   { name: "expiryDate", label: "Ngày hết hạn", type: "date", row: "q2", hint: "Để trống nếu không có thời hạn." },
 ];
