@@ -12,7 +12,7 @@ export function EditableSection({ id, title, description, canEdit, editLabel, vi
   return (
     <SectionCard id={id} title={title} description={description}
       action={canEdit && form && !editing ? (
-        <Button variant="ghost" size="sm" className="h-7" onClick={() => setEditing(true)} aria-label={editLabel ?? `Sửa ${title.toLowerCase()}`}>
+        <Button variant="link" size="sm" className="h-7 px-0" onClick={() => setEditing(true)} aria-label={editLabel ?? `Sửa ${title.toLowerCase()}`}>
           <Pencil aria-hidden className="size-3.5" />Sửa
         </Button>
       ) : undefined}>

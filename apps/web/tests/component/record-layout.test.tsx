@@ -32,4 +32,10 @@ describe("RecordLayout", () => {
     expect(screen.getAllByText("Sửa địa chỉ").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Phòng Nhân sự · 10\/12\/2026 21:30/).length).toBeGreaterThan(0);
   });
+  it("đầu hồ sơ phẳng: h1, ô số liệu là link, không còn dải meta", () => {
+    render(<RecordHeader title="Nguyễn Văn An" stats={[{ id: "tham-nien", label: "Thâm niên", value: "3 năm" }, { id: "chung-chi", label: "Chứng chỉ NVBV", value: "Hết hạn 01/05/2029", href: "?tab=dao-tao" }]} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Nguyễn Văn An" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Chứng chỉ NVBV/ })).toHaveAttribute("href", "?tab=dao-tao");
+    expect(screen.getByRole("list", { name: "Số liệu nhanh" })).toBeInTheDocument();
+  });
 });

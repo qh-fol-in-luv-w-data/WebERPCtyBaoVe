@@ -9,12 +9,13 @@ import { SimpleTable } from "@/components/patterns/simple-table";
 import { getCtx } from "@/lib/data/context";
 import { guardPage } from "@/lib/data/page-guard";
 import { getSiteDetail } from "@/lib/data/sites";
-import { formatDate, formatPercent } from "@/lib/domain/format";
+import { formatDate } from "@/lib/domain/format";
 import { coverageNote } from "@/lib/domain/patrol";
 import { addDays, toVnDate } from "@/lib/domain/time";
 import { addPatrolPointAction } from "../actions";
-import { projectItems, hasActiveProject } from "./project-items";
+import { projectItems } from "./project-items";
 import { ScheduleForm } from "./schedule-form";
+import { siteStats } from "./site-stats";
 
 export const metadata = { title: "Chi tiết mục tiêu" };
 
@@ -32,15 +33,12 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   const tomorrow = addDays(toVnDate(ctx.now), 1);
   const header = (
     <RecordHeader title={d.site.name} subtitle={<><span className="font-mono">{d.site.code}</span> · {d.customer.name}</>}
-      meta={[
-        { label: "Dự án hiệu lực", value: hasActiveProject(d.project) ? d.project.name : "Chưa có dự án hiệu lực" }, { label: "Chi nhánh", value: d.branch.name }, { label: "Chỉ huy", value: d.commanderName ?? "—" },
-        { label: "Địa chỉ", value: d.site.address }, { label: "Điểm tuần tra", value: String(d.points.length) }, { label: "Tuân thủ 7 ngày", value: <>{formatPercent(d.compliance7d)}{coverageNote(d.coverage7d) && <span className="ml-1 text-xs font-normal text-muted-foreground">· {coverageNote(d.coverage7d)}</span>}</> },
-      ]}
+      stats={siteStats(d).map((t) => t.id === "tuan-thu-7-ngay" ? { ...t, hint: coverageNote(d.coverage7d) ?? undefined } : t)}
       actions={<Button asChild variant="outline"><Link href={`/tuan-tra?muc-tieu=${d.site.id}`}>Xem lưới tuần tra</Link></Button>} />
   );
   const tabs = [
     { value: "tong-quan", label: "Tổng quan", content: (<>
-      <SectionCard id="vi-tri" title="Vị trí"><DefinitionList items={[{ label: "Địa chỉ", value: d.site.address }, { label: "Tọa độ", value: `${d.site.lat}, ${d.site.lng}`, mono: true }]} /></SectionCard>
+      <SectionCard id="vi-tri" title="Vị trí"><DefinitionList items={[{ label: "Địa chỉ", value: d.site.address }, { label: "Tọa độ", value: `${d.site.lat}, ${d.site.lng}`, mono: true }, { label: "Chi nhánh", value: d.branch.name }, { label: "Chỉ huy", value: d.commanderName }]} /></SectionCard>
       <SectionCard id="lien-he-tai-cho" title="Liên hệ tại chỗ">
         <SimpleTable caption="Người liên hệ" columns={["Họ tên", "Chức vụ", "Điện thoại", "Email", "Nhận báo cáo ngày"]} empty="Chưa có người liên hệ."
           rows={d.contacts.map((c) => ({ key: c.id, cells: [c.fullName, c.jobTitle, c.phone, c.email, c.receiveDailyReport ? "Có" : "Không"] }))} />
@@ -49,14 +47,14 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     </>) },
     { value: "tuan-tra", label: "Tuần tra", content: (<>
       <SectionCard id="diem-tuan-tra" title="Điểm tuần tra" action={d.can.configure ? (
-        <FormDialog title="Thêm điểm tuần tra" trigger={<Button variant="ghost" size="sm" className="h-7"><Plus aria-hidden className="size-3.5" />Thêm điểm tuần tra</Button>}>
+        <FormDialog title="Thêm điểm tuần tra" trigger={<Button variant="link" size="sm" className="h-7 px-0"><Plus aria-hidden className="size-3.5" />Thêm điểm tuần tra</Button>}>
           <SchemaForm schemaKey="patrolPoint" fields={POINT_FIELDS} defaults={{ name: "", instruction: "" }} action={addPatrolPointAction.bind(null, d.site.id)} submitLabel="Lưu điểm tuần tra" successMessage="Đã thêm điểm tuần tra" />
         </FormDialog>) : undefined}>
         <SimpleTable caption="Điểm tuần tra" columns={["Mã", "Tên", "Hướng dẫn", "Trạng thái"]} empty="Chưa có điểm tuần tra."
           rows={d.points.map((p) => ({ key: p.id, cells: [<span key="c" className="font-mono">{p.code}</span>, p.name, p.instruction, p.active ? "Đang dùng" : "Ngưng"] }))} />
       </SectionCard>
       <SectionCard id="lich-tuan-tra" title="Lịch tuần tra" action={d.can.configure ? (
-        <FormDialog title="Thêm lịch tuần tra" trigger={<Button variant="ghost" size="sm" className="h-7"><Plus aria-hidden className="size-3.5" />Thêm lịch tuần tra</Button>}>
+        <FormDialog title="Thêm lịch tuần tra" size="sheet" trigger={<Button variant="link" size="sm" className="h-7 px-0"><Plus aria-hidden className="size-3.5" />Thêm lịch tuần tra</Button>}>
           <ScheduleForm siteId={d.site.id} tomorrow={tomorrow} points={d.points.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} checklists={d.checklists.map((c) => ({ value: c.id, label: c.name }))} />
         </FormDialog>) : undefined}>
         <SimpleTable caption="Lịch tuần tra" columns={["Điểm", "Ngày", "Cửa sổ giờ", "Chu kỳ", "Ân hạn", "Ảnh tối thiểu", "Checklist", "Hiệu lực"]} empty="Chưa có lịch tuần tra."

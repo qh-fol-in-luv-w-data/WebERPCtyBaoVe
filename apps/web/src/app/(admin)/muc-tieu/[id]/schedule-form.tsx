@@ -53,11 +53,11 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <Field label="Điểm tuần tra" htmlFor="patrolPointId" required error={err("patrolPointId")}>
+    <form onSubmit={submit} noValidate className="grid grid-cols-6 gap-4">
+      <div className="col-span-6 sm:col-span-3"><Field label="Điểm tuần tra" htmlFor="patrolPointId" required error={err("patrolPointId")}>
         <select id="patrolPointId" className={selectClass} {...aria("patrolPointId")} {...form.register("patrolPointId")}><option value="">Chọn…</option>{points.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
-      </Field>
-      <fieldset className="space-y-2" aria-describedby={err("daysOfWeek") ? "daysOfWeek-loi" : undefined}>
+      </Field></div>
+      <fieldset className="col-span-6 space-y-2" aria-describedby={err("daysOfWeek") ? "daysOfWeek-loi" : undefined}>
         <legend className="text-sm font-medium">Ngày trong tuần<span aria-hidden className="text-destructive"> *</span></legend>
         <div className="flex flex-wrap items-center gap-2">
           {DAYS.map((d) => (
@@ -69,21 +69,21 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
         </div>
         {err("daysOfWeek") && <p id="daysOfWeek-loi" role="alert" className="text-sm text-destructive">{err("daysOfWeek")}</p>}
       </fieldset>
-      <FieldRow>
+      <FieldRow className="col-span-6">
         <Field label="Giờ bắt đầu" htmlFor="windowStart" required error={err("windowStart")}><Input id="windowStart" type="time" {...aria("windowStart")} {...form.register("windowStart")} /></Field>
         <Field label="Giờ kết thúc" htmlFor="windowEnd" required error={err("windowEnd")} hint="Nhỏ hơn giờ bắt đầu nghĩa là qua đêm."><Input id="windowEnd" type="time" {...aria("windowEnd")} {...form.register("windowEnd")} /></Field>
       </FieldRow>
-      <FieldRow>
+      <FieldRow className="col-span-6">
         <Field label="Chu kỳ (phút)" htmlFor="intervalMinutes" required error={err("intervalMinutes")}><Input id="intervalMinutes" inputMode="numeric" {...aria("intervalMinutes")} {...form.register("intervalMinutes")} /></Field>
         <Field label="Ân hạn (phút)" htmlFor="graceMinutes" required error={err("graceMinutes")}><Input id="graceMinutes" inputMode="numeric" {...aria("graceMinutes")} {...form.register("graceMinutes")} /></Field>
         <Field label="Số ảnh tối thiểu" htmlFor="minPhotos" required error={err("minPhotos")}>
           <select id="minPhotos" className={selectClass} {...form.register("minPhotos")}><option value="1">1</option><option value="2">2</option></select>
         </Field>
       </FieldRow>
-      <Field label="Checklist" htmlFor="checklistTemplateId" required error={err("checklistTemplateId")}>
+      <div className="col-span-6 sm:col-span-3"><Field label="Checklist" htmlFor="checklistTemplateId" required error={err("checklistTemplateId")}>
         <select id="checklistTemplateId" className={selectClass} {...aria("checklistTemplateId")} {...form.register("checklistTemplateId")}><option value="">Chọn…</option>{checklists.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
-      </Field>
-      <FieldRow>
+      </Field></div>
+      <FieldRow className="col-span-6">
         <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}>
           <Controller control={form.control} name="effectiveFrom" render={({ field }) => (
             <DateInput id="effectiveFrom" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} onErrorChange={(m) => dates.report("effectiveFrom", m)} aria-required {...aria("effectiveFrom")} />
@@ -95,8 +95,8 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
           )} />
         </Field>
       </FieldRow>
-      <p data-testid="xem-truoc-o" aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm">{preview}</p>
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>Lưu lịch tuần tra</Button></div>
+      <p data-testid="xem-truoc-o" aria-live="polite" className="col-span-6 rounded-md bg-muted px-3 py-2 text-sm">{preview}</p>
+      <div className="col-span-6 flex justify-end gap-2"><Button type="button" variant="outline" onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>Lưu lịch tuần tra</Button></div>
     </form>
   );
 }
