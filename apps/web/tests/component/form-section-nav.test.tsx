@@ -64,4 +64,14 @@ describe("FormSectionNav", () => {
     const s = sectionStatuses(SECTIONS, { name: "", phone: "" }, { phone: { message: "Số điện thoại gồm 10 chữ số", type: "invalid_string" } });
     expect(remainingSummary(s)).toBe("Còn 2 trường bắt buộc · 1 lỗi");
   });
+  it("lưu qua kiểm tra rồi server lỗi không kèm lỗi trường: gõ giá trị sai sau đó không giành focus của ô", async () => {
+    render(<Harness />);
+    await userEvent.type(screen.getByLabelText("Họ tên"), "Lương Văn Kiên");
+    await userEvent.type(screen.getByLabelText("Điện thoại"), "0987654321");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    const name = screen.getByLabelText("Họ tên");
+    await userEvent.clear(name);
+    expect(await screen.findByRole("button", { name: "Nhận dạng, 1 lỗi" })).toBeInTheDocument();
+    expect(name).toHaveFocus();
+  });
 });

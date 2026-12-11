@@ -49,11 +49,11 @@ export function FormSectionNav({ sections, control }: { sections: FormSectionDef
   const handledSubmit = useRef(0);
   const firstError = sections.find((s) => statuses[s.id]!.state === "error")?.id;
 
-  // Sau mỗi lần bấm lưu còn lỗi (lỗi kiểm tra ở client hoặc lỗi server trả về sau đó): focus nút nhóm lỗi đầu tiên, một lần
+  // Sau mỗi lần bấm lưu còn lỗi : focus nút nhóm lỗi đầu tiên, một lần. Mỗi lần bấm lưu chỉ xét một lần để lỗi hiện khi gõ về sau không giành focus của ô đang nhập
   useEffect(() => {
-    if (submitCount > handledSubmit.current && firstError) {
+    if (submitCount > handledSubmit.current) {
       handledSubmit.current = submitCount;
-      buttons.current[firstError]?.focus();
+      if (firstError) buttons.current[firstError]?.focus();
     }
   }, [submitCount, firstError]);
 
