@@ -11,7 +11,7 @@ export default async function PatrolPage({ searchParams }: { searchParams: Promi
   const slots = guardPage(() => guardSlots(ctx));
   return (
     <>
-      <h1 className="text-xl font-semibold">Tuần tra</h1>
+      <h1 className="text-xl font-bold">Tuần tra</h1>
       <PatrolList slots={slots} now={ctx.now.getTime()} initialCapture={chup} />
     </>
   );

@@ -65,18 +65,18 @@ export function PatrolList({ slots, now, initialCapture }: { slots: GuardSlot[];
   return (
     <>
       {view.length === 0 ? (
-        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
+        <p className="surface-frame p-4 text-muted-foreground">Mục tiêu chưa có lịch tuần tra trong 12 giờ quanh thời điểm này.</p>
       ) : (
         <div className="space-y-5">
           {groupSlots(view).map((g) => (
             <section key={g.key} className="space-y-2">
               <h2 className="font-mono text-sm font-semibold text-muted-foreground">{g.label}</h2>
-              <ul className="space-y-2">
+              <ul className="surface-frame px-3">
                 {g.slots.map((s) => {
                   const c = chip(s, now);
                   return (
-                    <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
-                      <div className="min-w-0"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="sm" tone={c.tone} icon={c.icon} label={c.label} /></div>
+                    <li key={s.slotId} data-testid="o-tuan-tra" data-slot-id={s.slotId} data-state={s.state} className="flex min-h-12 items-center justify-between gap-3 border-b px-1 py-3 last:border-b-0">
+                      <div className="min-w-0 space-y-1"><p className="truncate font-medium">{s.pointName}</p><StatusChip size="lg" tone={c.tone} icon={c.icon} label={c.label} /></div>
                       {s.state === "open" && <Button className="h-12 min-w-24 text-base" onClick={() => openCapture(s.slotId)}>Chụp</Button>}
                     </li>
                   );
