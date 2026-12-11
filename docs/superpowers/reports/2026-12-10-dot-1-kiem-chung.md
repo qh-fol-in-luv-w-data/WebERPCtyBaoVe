@@ -114,10 +114,10 @@ Ghi chú nguồn: mỗi mục ghi rõ nguồn. "Quan sát" = thấy trong lần 
 - Sổ quản lý lao động xuất CSV, nhãn nút "Xuất Excel (CSV)", không phải .xlsx. Quan sát: đọc `so-quan-ly-lao-dong/page.tsx`. Tiền tố `'` cho ô bắt đầu bằng `= + - @` (Ruling 23): nguồn: sổ 1b/1c, chưa kiểm lại.
 - Xuất lý lịch/PDF dùng hộp thoại in của trình duyệt; PDF/DOCX phía server chờ câu B3. Nguồn: brief Task 7, chưa kiểm lại.
 - Ảnh tuần tra lưu dạng data URL trong bộ nhớ, chưa có kho tệp thật; khi có phải phục vụ qua route theo token cho trang KH. Nguồn: sổ 1b/1c, chưa kiểm lại.
-- Dashboard: spec dòng 145 yêu cầu bộ chọn khoảng thời gian và loading/lỗi riêng từng panel; brief chỉ làm "hôm qua theo mục tiêu" (Ruling 30, 1b). Nguồn: sổ 1b, chưa kiểm lại; chưa xử lý.
-- Hàng đợi offline giữ giờ chụp của thiết bị; độ lệch giờ thiết bị/server hiện ở sheet ô cho giám sát (Ruling 1c-2). Giờ thiết bị người dùng chỉnh được nên chỉ là tín hiệu, giờ server là bằng chứng. Nguồn: sổ 1c, chưa kiểm lại.
+- Dashboard: spec dòng 145 yêu cầu bộ chọn khoảng thời gian và loading/lỗi riêng từng panel; brief chỉ làm "hôm qua theo mục tiêu" (Ruling 30, 1b). Đã xử lý phần logic ở vòng sửa sau review cuối (I5, Ruling F-2); giao diện tối giản, đợt 2 tạo kiểu lại.
+- Hàng đợi offline giữ giờ chụp của thiết bị, và trạng thái ô (đúng giờ/trễ/bỏ sót) được tính theo giờ chụp trên thiết bị (`capturedAtDevice`), không theo giờ server nhận; giờ server chỉ được lưu kèm và độ lệch hiện ở sheet ô cho giám sát (Ruling 1c-2). Vì giờ thiết bị chỉnh được, sau review cuối (I1, Ruling F-1) server chặn thêm: không nhận bài nộp khi báo cáo ngày của ô đã duyệt/đã gửi KH (409 `REPORT_LOCKED`) và khi giờ server đã quá hạn ân hạn của ô + 12 giờ (409 `TOO_LATE`); số liệu báo cáo được chốt lúc duyệt.
 - Cờ ảnh "gần giống" dùng aHash ở client, tín hiệu yếu; chặn trùng tuyệt đối bằng SHA-256 ở server (Ruling 1c-3). Nguồn: sổ 1c, chưa kiểm lại.
-- KPI "Sự cố đang mở" liên kết tới `/su-co` chưa có route. Nguồn: sổ 1b (Task 11), chưa kiểm lại.
+- KPI "Sự cố đang mở" liên kết tới `/su-co`: route này là trang chờ đợt 2 (đi qua catch-all `[...dangXayDung]`), không phải 404. Trước đây người thiếu `patrol.read` thấy KPI và bị dẫn sang `/khong-co-quyen`; sau review cuối (I5) KPI và link chỉ hiện khi có quyền xem trang đích.
 - Mục tiêu: thiếu trạng thái mục tiêu ở header/danh sách và định biên ở tab Nhân sự (spec 6.4); chỉ có thêm điểm/lịch, chưa sửa/ngưng. Nguồn: sổ 1b (Task 10), chưa kiểm lại.
 
 ## 5. Ngoài phạm vi, để đợt sau
@@ -130,14 +130,14 @@ Mọi mục dưới đây (trừ mục "Quan sát") nguồn: sổ 1b/1c, chưa k
 
 Bảo mật và dữ liệu:
 - Cookie phiên chưa có cờ `secure` (demo); trước production cần che `/r/*` trong access log hạ tầng vì token nằm trên URL.
-- API nộp tuần tra: replay theo `clientId` không so nội dung/hash payload; hàng đợi không backoff/giới hạn thử lại 5xx; mục hàng đợi cũ không có `ownerId` sẽ mồ côi.
-- Phiếu lý lịch/audit: ghi nhận CCCD "hiện" khi thiếu `employee.read_sensitive` và payload còn chứa CCCD/địa chỉ khi nhóm ẩn (phiếu vẫn che); chờ quyết định B4/B5.
+- API nộp tuần tra: hàng đợi không backoff/giới hạn thử lại 5xx (M2, để sau); mục hàng đợi cũ không có `ownerId` sẽ mồ côi. (Replay theo `clientId` nay so ô + hash ảnh – S1.)
+- Phiếu lý lịch: payload còn chứa địa chỉ khi nhóm ẩn (phiếu vẫn che); chờ quyết định B4/B5. (Audit ghi CCCD "hiện" khi thiếu `employee.read_sensitive` đã sửa – S6.)
 - Sự cố gửi KH chưa lọc loại nội bộ (cần quyết định nghiệp vụ); `getDailyReport` trả danh sách link có tên người nhận.
 - `userNames` trả mọi user; route CSV sổ lao động dùng `user.scope` thay `getViewScope`; cột bậc nghề ánh xạ từ chứng chỉ NVBV chờ pháp chế.
 
 Sản phẩm/UX:
 - Quan sát: `--sidebar-ring` trong `globals.css` bằng `--brass` nên vòng focus trong sidebar là vàng đồng, trong khi quy tắc là vàng đồng chỉ dùng cho vạch mục chọn. Cần chủ sản phẩm quyết định cho phép hay đổi màu vòng focus.
-- Hộp thoại chụp: camera vẫn bật sau khi gửi; một số chỗ chọn An toàn/Không an toàn chỉ phân biệt bằng màu; đóng sheet được khi đang gửi. Nguồn: sổ 1c.
+- Hộp thoại chụp: camera vẫn bật sau khi gửi; một số chỗ chọn An toàn/Không an toàn chỉ phân biệt bằng màu. Nguồn: sổ 1c. (Đóng sheet khi đang gửi đã chặn – S7.)
 - Chặn `/m` chỉ ở layout; điều hướng client có thể không chạy lại layout. Nguồn: sổ 1c.
 - Biểu đồ tổng quan: trục tên mục tiêu rộng 150px, hẹp ở 390px. Nguồn: sổ 1b (Task 11); ảnh `tong-quan-390` đã xem vẫn đọc được.
 
@@ -148,8 +148,37 @@ Chưa kiểm / chờ người khác:
 - Chưa kiểm trang in của trang KH (`emulateMedia print`).
 - Chưa duyệt bằng mắt 94/100 ảnh (mục 2.2); thư mục `apps/web/tests/e2e/__screenshots__/`, tạo lại bằng `corepack pnpm e2e --project=desktop tests/e2e/visual-sweep.spec.ts`.
 - Chưa có E2E kiểm số điểm dừng Tab của bảng cuộn ở trình duyệt thật.
-- Chưa chạy review cuối toàn đợt; còn nhiều minor deferred trong sổ từng task, không liệt kê hết.
+- Đã chạy review cuối toàn đợt và vòng sửa (mục 8); còn nhiều minor deferred trong sổ từng task, không liệt kê hết.
 
 ## 7. Kết luận trạng thái
 
 Các cổng lint, typecheck, unit/component, build, E2E desktop+mobile và quét (URL, main/h1, axe, cuộn ngang, console) đã chạy và đạt như mục 2 trên commit `d2c6e2f`. Chưa đủ điều kiện nói "xong đợt 1" theo spec 8.5 vì: ảnh chưa được dev duyệt, chưa kiểm trang in KH, chưa đối chiếu assertion với kịch bản spec 8.2, và khoảng hở Ruling 30 chưa xử lý. Quyết định chấp nhận các khoảng hở thuộc người có thẩm quyền của dự án.
+
+## 8. Sửa sau review cuối
+
+Danh sách sửa: `.superpowers/sdd/2026-12-10-dot-1c-app-bao-ve-va-trang-kh/final-review-findings.md` (controller phân xử, Ruling F-1, F-2, F-3) và quyết định của chủ sản phẩm về M8 (S13). Nhánh `feat/ui-par-final1`, gốc `b7a32ba`. Bằng chứng RED/GREEN và kết quả cổng ở `final-fix-report.md` cùng thư mục.
+
+Bắt buộc sửa:
+- I1: báo cáo đã duyệt/đã gửi KH không đổi số liệu nữa: API nộp trả 409 `REPORT_LOCKED` khi báo cáo ngày của ô đã duyệt/gửi, 409 `TOO_LATE` khi giờ server quá `graceUntil` + 12 giờ; duyệt lưu bản chốt số liệu, trang quản trị và `/r` dùng bản chốt; chỉ cho duyệt khi ô cuối cùng của ngày đã hết ân hạn; danh sách bảo vệ theo phân công hiệu lực vào ngày báo cáo.
+- I2: hàng đợi offline chỉ bỏ ảnh khi API của app trả mã lỗi nghiệp vụ; 200 HTML, 413/404 không JSON, 408, 429 giữ `pending`.
+- I3: chặn lịch chồng khoảng ngày + khung giờ với lịch đang hiệu lực của cùng điểm và điểm đã ngưng; lưới dựng ô theo từng slot, hai ô cùng nhãn giờ đều hiện.
+- I4: chặn `effectiveFrom` trước hôm nay; lịch lưu `createdAt`, không sinh ô cho ngày/ô trước lúc tạo.
+- I5: Tổng quan có tham số `khoang` (hôm qua/7 ngày/30 ngày), mỗi phần có Suspense + vùng lỗi riêng có nút Thử lại; phần tuần tra/ngoại lệ/sự cố cần `patrol.read`, chứng chỉ cần `employee.read`, báo cáo chờ duyệt cần `report.read`.
+
+Nên sửa:
+- S1: replay `clientId` khác ô hoặc khác ảnh → 409 `CLIENT_ID_CONFLICT`.
+- S2: hợp đồng quá `effectiveTo` không còn tính hiệu lực.
+- S3: `generateSlots` không lặp khi chu kỳ ≤ 0.
+- S4: Enter trên checkbox/nút trong dòng bảng không mở xem nhanh.
+- S5: lưu phần hồ sơ chỉ nhận section có thật.
+- S6: audit xuất lý lịch ghi `id_number` bị ẩn khi người xuất thiếu `employee.read_sensitive`.
+- S7: hộp chụp không đóng khi đang gửi, hỏi trước khi bỏ ảnh chưa gửi, không vượt 2 ảnh.
+- S8: vùng cuộn bảng thiếu nhãn và caption dùng tên chung "Vùng cuộn bảng".
+- S9: lỗi server focus vào trường lỗi đầu tiên.
+- S10: sau thu hồi link và xóa giấy tờ, focus về tiêu đề nhóm.
+- S11: API đặt giờ thử nghiệm trả 400 với ngày không hợp lệ.
+- S12: sửa mục 4 và 6 của báo cáo này, thêm mục 8.
+- S13 (chủ sản phẩm quyết M8): mã số BHXH và số HĐLĐ ẩn với người thiếu `employee.read_sensitive` trên chi tiết hồ sơ, tab tuân thủ, sổ lao động và CSV, audit; số CCCD trên giấy tờ đính kèm cũng được che.
+
+Không sửa vòng này (Ruling F-3): M2 backoff hàng đợi, M3 phiên giả, M4 token trong access log, khoảng hở màn mục tiêu, `req.text()` không giới hạn, lọc sự cố gửi KH.
+
