@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import { Camera, CircleCheck, Flashlight, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -27,13 +28,23 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   const [serverError, setServerError] = useState<string>();
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<SendOutcome>();
+  const [askDiscard, setAskDiscard] = useState(false);
   // Một clientId cho mỗi nội dung gửi: gửi lại sau khi mất phản hồi phải trùng id để server trả 200 (idempotent)
   const clientIdRef = useRef<{ key: string; id: string } | null>(null);
 
   const shoot = () => {
     const video = videoRef.current;
     if (!video || photos.length >= 2) return;
-    setPhotos((p) => [...p, capturePhoto(video, `${slot.pointCode} · ${formatDateTime(new Date())}`)]);
+    const photo = capturePhoto(video, `${slot.pointCode} · ${formatDateTime(new Date())}`);
+    // Cập nhật theo giá trị mới nhất: bấm nhanh nhiều lần trước khi render lại cũng không vượt 2 ảnh
+    setPhotos((p) => (p.length >= 2 ? p : [...p, photo]));
+  };
+
+  // Đóng (Esc, bấm nền, nút X): không đóng khi đang gửi; còn ảnh chưa gửi thì hỏi trước
+  const requestClose = () => {
+    if (sending) return;
+    if (!outcome && photos.length > 0) { setAskDiscard(true); return; }
+    onClose();
   };
 
   const submit = async () => {
@@ -68,7 +79,8 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={(o) => { if (!o) requestClose(); }}>
       <DialogContent className="flex h-dvh max-w-none flex-col gap-4 overflow-y-auto rounded-none p-4 sm:max-w-md">
         <DialogHeader className="text-left">
           <DialogTitle>{slot.pointName} · {slot.pointCode}</DialogTitle>
@@ -154,5 +166,18 @@ export function CaptureSheet({ slot, onClose }: { slot: GuardSlot; onClose: () =
         )}
       </DialogContent>
     </Dialog>
+    <AlertDialog open={askDiscard} onOpenChange={setAskDiscard}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Bỏ lượt chụp chưa gửi?</AlertDialogTitle>
+          <AlertDialogDescription>Ảnh và kết quả vừa nhập chưa được gửi hay lưu trên máy. Đóng lúc này sẽ mất lượt chụp.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Ở lại</AlertDialogCancel>
+          <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={onClose}>Bỏ lượt chụp</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
