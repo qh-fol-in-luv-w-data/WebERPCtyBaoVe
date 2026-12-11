@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useForm, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { FormSectionNav, remainingSummary, sectionStatuses, type FormSectionDef } from "@/components/patterns/form-section-nav";
 
@@ -73,5 +74,26 @@ describe("FormSectionNav", () => {
     await userEvent.clear(name);
     expect(await screen.findByRole("button", { name: "Nhận dạng, 1 lỗi" })).toBeInTheDocument();
     expect(name).toHaveFocus();
+  });
+  it("lỗi trường do server trả về: nút nhóm lỗi nhận focus qua focusSignal", async () => {
+    function ServerHarness() {
+      const form = useForm<FieldValues>({ defaultValues: { name: "Lương Văn Kiên", phone: "0987654321", note: "" }, resolver: zodResolver(schema as never) as unknown as Resolver<FieldValues>, shouldFocusError: false });
+      const [signal, setSignal] = useState(0);
+      // như form thật: action chạy trong transition không được handleSubmit đợi, lỗi server đến sau khi submitCount đã tăng
+      const onSubmit = form.handleSubmit(() => {
+        setTimeout(() => { form.setError("phone", { message: "Số điện thoại đã tồn tại" }); setSignal((n) => n + 1); }, 20);
+      });
+      return (
+        <form noValidate onSubmit={onSubmit}>
+          <FormSectionNav control={form.control} sections={SECTIONS} focusSignal={signal} />
+          <section id="a"><h2 id="a-tieu-de" tabIndex={-1}>Nhận dạng</h2></section>
+          <section id="b"><h2 id="b-tieu-de" tabIndex={-1}>Liên hệ</h2><label htmlFor="phone">Điện thoại</label><input id="phone" {...form.register("phone")} /></section>
+          <button type="submit">Lưu</button>
+        </form>
+      );
+    }
+    render(<ServerHarness />);
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByRole("button", { name: "Liên hệ, 1 lỗi" })).toHaveFocus();
   });
 });

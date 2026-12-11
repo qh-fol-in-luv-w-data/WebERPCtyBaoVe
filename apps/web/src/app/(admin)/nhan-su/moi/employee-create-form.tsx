@@ -1,5 +1,5 @@
 "use client";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,6 +37,7 @@ export function EmployeeCreateForm({ branches }: { branches: { value: string; la
   const family = useFieldArray({ control: form.control, name: "family" });
   useUnsavedWarning(form.formState.isDirty && !pending);
 
+  const [serverErrorSignal, setServerErrorSignal] = useState(0);
   const dates = useDateErrorGate();
   const familyRequired = family.fields.flatMap((_, i) => [`family.${i}.relation`, `family.${i}.fullName`]);
   const req = (fs: FieldSpec[]) => fs.filter((f) => f.required).map((f) => f.name);
@@ -59,8 +60,10 @@ export function EmployeeCreateForm({ branches }: { branches: { value: string; la
     start(async () => {
       const res = await createEmployeeAction(form.getValues());
       if (!res.ok) {
-        if (res.fieldErrors) for (const [k, m] of Object.entries(res.fieldErrors)) form.setError(k, { message: m });
-        else toast.error(res.error);
+        if (res.fieldErrors) {
+          for (const [k, m] of Object.entries(res.fieldErrors)) form.setError(k, { message: m });
+          setServerErrorSignal((n) => n + 1);
+        } else toast.error(res.error);
         return;
       }
       toast.success(`Đã tạo hồ sơ ${res.data.code}`);
@@ -77,7 +80,7 @@ export function EmployeeCreateForm({ branches }: { branches: { value: string; la
   return (
     <DateErrorContext.Provider value={dates.report}>
       <form onSubmit={submit} noValidate className="mx-auto w-full max-w-[720px] space-y-6">
-        <FormSectionNav control={form.control} sections={sections} />
+        <FormSectionNav control={form.control} sections={sections} focusSignal={serverErrorSignal} />
         <FormSection id="nhan-dang" title="Nhận dạng"><RenderFields fields={IDENTITY_FIELDS} form={form} /></FormSection>
         <FormSection id="giay-to" title="Giấy tờ tùy thân"><RenderFields fields={ID_DOC_FIELDS} form={form} /></FormSection>
         <FormSection id="lien-he" title="Liên hệ và địa chỉ"><RenderFields fields={CONTACT_FIELDS} form={form} /></FormSection>

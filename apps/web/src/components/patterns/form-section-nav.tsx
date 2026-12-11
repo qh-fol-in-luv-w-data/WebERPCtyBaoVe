@@ -41,12 +41,14 @@ export function remainingSummary(statuses: Record<string, SectionStatus>): strin
   return `Còn ${missing} trường bắt buộc · ${errors} lỗi`;
 }
 
-export function FormSectionNav({ sections, control }: { sections: FormSectionDef[]; control: Control<FieldValues> }) {
+/** focusSignal: form tăng số này sau khi gắn lỗi server vào trường; nút nhóm lỗi đầu tiên nhận focus một lần khi lỗi đã hiện */
+export function FormSectionNav({ sections, control, focusSignal = 0 }: { sections: FormSectionDef[]; control: Control<FieldValues>; focusSignal?: number }) {
   const statuses = useSectionStatuses(sections, control);
   const { submitCount } = useFormState({ control });
   const [current, setCurrent] = useState(sections[0]?.id);
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
   const handledSubmit = useRef(0);
+  const handledSignal = useRef(0);
   const firstError = sections.find((s) => statuses[s.id]!.state === "error")?.id;
 
   // Sau mỗi lần bấm lưu còn lỗi : focus nút nhóm lỗi đầu tiên, một lần. Mỗi lần bấm lưu chỉ xét một lần để lỗi hiện khi gõ về sau không giành focus của ô đang nhập
@@ -56,6 +58,14 @@ export function FormSectionNav({ sections, control }: { sections: FormSectionDef
       if (firstError) buttons.current[firstError]?.focus();
     }
   }, [submitCount, firstError]);
+
+  // Lỗi trường do server trả về: form báo bằng focusSignal (không dựa vào submitCount)
+  useEffect(() => {
+    if (focusSignal > handledSignal.current && firstError) {
+      handledSignal.current = focusSignal;
+      buttons.current[firstError]?.focus();
+    }
+  }, [focusSignal, firstError]);
 
   // "Đang xem" theo vị trí cuộn
   useEffect(() => {
