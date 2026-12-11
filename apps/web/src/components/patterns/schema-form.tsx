@@ -1,13 +1,14 @@
 "use client";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, type FieldValues, type Resolver, type UseFormReturn } from "react-hook-form";
+import { Controller, useForm, type FieldValues, type Resolver, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DateInput } from "@/components/ui/date-input";
 import type { ActionResult } from "@/lib/data/errors";
 import { FORM_SCHEMAS, type FormSchemaKey } from "@/lib/domain/form-schemas";
 import { Field, FieldRow } from "./field";
@@ -19,7 +20,7 @@ export interface FieldSpec {
   required?: boolean; hint?: string; options?: { value: string; label: string }[]; row?: string; autoComplete?: string; inputMode?: "numeric" | "tel" | "email";
 }
 
-export const selectClass = "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive";
+export const selectClass = "h-10 w-full rounded-md border border-input bg-card px-3 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-[invalid=true]:border-destructive disabled:opacity-50";
 
 function errorAt(errors: FieldValues, name: string): string | undefined {
   const v = name.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as { message?: string } | undefined;
@@ -28,10 +29,22 @@ function errorAt(errors: FieldValues, name: string): string | undefined {
 
 export function FieldInput({ spec, form, id }: { spec: FieldSpec; form: UseFormReturn<FieldValues>; id?: string }) {
   const inputId = id ?? spec.name;
-  const error = errorAt(form.formState.errors, spec.name);
+  // Lỗi "Ngày không hợp lệ" của DateInput (khi rời ô) hiện cùng chỗ với lỗi zod: lỗi zod/server ưu tiên
+  const [dateError, setDateError] = useState<string | null>(null);
+  const error = errorAt(form.formState.errors, spec.name) ?? dateError ?? undefined;
   const describedBy = [spec.hint ? `${inputId}-goi-y` : null, error ? `${inputId}-loi` : null].filter(Boolean).join(" ") || undefined;
-  const common = { id: inputId, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy, "aria-required": spec.required || undefined, ...form.register(spec.name) };
+  const aria = { "aria-invalid": error ? true : undefined, "aria-describedby": describedBy, "aria-required": spec.required || undefined } as const;
   let control: React.ReactNode;
+  if (spec.type === "date") {
+    control = (
+      <Controller control={form.control} name={spec.name} render={({ field }) => (
+        <DateInput id={inputId} name={field.name} value={(field.value as string | undefined) ?? ""} onChange={field.onChange} onBlur={field.onBlur}
+          inputRef={field.ref} onErrorChange={setDateError} {...aria} />
+      )} />
+    );
+    return <Field label={spec.label} htmlFor={inputId} required={spec.required} hint={spec.hint} error={error}>{control}</Field>;
+  }
+  const common = { id: inputId, ...aria, ...form.register(spec.name) };
   if (spec.type === "select") {
     control = (
       <select {...common} className={selectClass}>

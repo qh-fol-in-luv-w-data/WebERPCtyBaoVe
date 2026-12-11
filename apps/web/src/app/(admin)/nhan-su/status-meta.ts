@@ -10,5 +10,5 @@ export const CERT_STATUS_META: Record<CertStatus, { label: string; tone: Tone; i
   none: { label: "Chưa có", tone: "upcoming", icon: CircleDashed },
 };
 export const EMPLOYEE_STATUS_TONE: Record<EmployeeStatus, { tone: Tone; icon: typeof UserCheck }> = {
-  active: { tone: "on-time", icon: UserCheck }, on_leave: { tone: "late", icon: UserMinus }, terminated: { tone: "upcoming", icon: UserX },
+  active: { tone: "on-time", icon: UserCheck }, on_leave: { tone: "late", icon: UserMinus }, terminated: { tone: "missed", icon: UserX },
 };

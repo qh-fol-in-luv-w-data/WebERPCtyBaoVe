@@ -7,7 +7,7 @@ test.beforeEach(async ({ request }) => resetData(request));
 test("quản lý duyệt báo cáo s-02 → tạo link gửi KH → thu hồi", async ({ page }) => {
   await loginAs(page, IDS.users.managerHn);
   await page.goto("/bao-cao-ngay");
-  await expect(page.getByLabel("Ngày")).toHaveValue("2026-12-09");
+  await expect(page.getByLabel("Ngày", { exact: true })).toHaveValue("09/12/2026");
   const row = page.getByRole("row", { name: /An Phú Riverside/ });
   await expect(row.getByText("Chờ duyệt")).toBeVisible();
   await row.getByRole("link", { name: "An Phú Riverside (demo)" }).click();

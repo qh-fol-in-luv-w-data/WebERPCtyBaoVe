@@ -1,11 +1,12 @@
 "use client";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Field, FieldRow } from "@/components/patterns/field";
 import { useFormHost } from "@/components/patterns/form-host";
 import { applyServerErrors, selectClass } from "@/components/patterns/schema-form";
@@ -76,8 +77,16 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
         <select id="checklistTemplateId" className={selectClass} {...aria("checklistTemplateId")} {...form.register("checklistTemplateId")}><option value="">Chọn…</option>{checklists.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
       </Field>
       <FieldRow>
-        <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}><Input id="effectiveFrom" type="date" {...form.register("effectiveFrom")} /></Field>
-        <Field label="Hiệu lực đến" htmlFor="effectiveTo" error={err("effectiveTo")}><Input id="effectiveTo" type="date" {...form.register("effectiveTo")} /></Field>
+        <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}>
+          <Controller control={form.control} name="effectiveFrom" render={({ field }) => (
+            <DateInput id="effectiveFrom" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} aria-required {...aria("effectiveFrom")} />
+          )} />
+        </Field>
+        <Field label="Hiệu lực đến" htmlFor="effectiveTo" error={err("effectiveTo")}>
+          <Controller control={form.control} name="effectiveTo" render={({ field }) => (
+            <DateInput id="effectiveTo" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} {...aria("effectiveTo")} />
+          )} />
+        </Field>
       </FieldRow>
       <p data-testid="xem-truoc-o" aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm">{preview}</p>
       <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>Lưu lịch tuần tra</Button></div>
