@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusMark } from "@/components/patterns/status-mark";
 import { SLOT_STATUS_META, toneClasses } from "@/components/patterns/status-config";
 import { formatDate, formatTime } from "@/lib/domain/format";
 import type { BoardCell } from "@/lib/data/patrol";
@@ -16,11 +17,26 @@ export interface GridBoard {
   rows: { point: { id: string; name: string; code: string }; cells: (BoardCell | null)[] }[];
 }
 
+/** Dấu nhận diện trong ô lưới (spec 2.1/5.3): upcoming là chấm 6px trên nền trong suốt, pending-sync có viền nét đứt.
+ *  Các trạng thái còn lại dùng nền đặc + icon như cũ. */
+function cellClass(status: SlotStatus, base: string) {
+  const m = SLOT_STATUS_META[status];
+  return cn(base, toneClasses(m.tone).solid, status === "pending_sync" && "border-2 border-dashed border-status-pending-sync-on");
+}
+function CellGlyph({ status, className }: { status: SlotStatus; className: string }) {
+  if (status === "upcoming") return <span aria-hidden className="size-1.5 rounded-full bg-current" />;
+  const Icon = SLOT_STATUS_META[status].icon;
+  return <Icon aria-hidden className={className} />;
+}
+
 export function PatrolLegend() {
   return (
     <ul aria-label="Chú giải trạng thái" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {LEGEND.map((s) => { const m = SLOT_STATUS_META[s]; return (
-        <li key={s} className="flex items-center gap-1.5"><span aria-hidden className={cn("grid size-4 place-items-center rounded", toneClasses(m.tone).solid)}><m.icon className="size-3" /></span>{m.label}</li>
+        <li key={s} className="flex items-center gap-1.5">
+          <span aria-hidden data-print-keep-color className={cellClass(s, "grid size-4 place-items-center rounded-[4px]")}><CellGlyph status={s} className="size-3" /></span>
+          <StatusMark tone={m.tone} />{m.label}
+        </li>
       ); })}
     </ul>
   );
@@ -35,22 +51,22 @@ export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; vari
         <caption className="sr-only">Lưới tuần tra {board.site.name} ngày {formatDate(board.date)}</caption>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 bg-card pr-3 text-left font-medium text-muted-foreground">Điểm tuần tra</th>
+            <th scope="col" className="sticky left-0 z-[1] bg-card pr-3 text-left font-medium text-muted-foreground">Điểm tuần tra</th>
             {board.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className="w-7 text-center font-mono font-normal text-muted-foreground">{c}</th>)}
           </tr>
         </thead>
         <tbody>
           {board.rows.map((r) => (
             <tr key={r.point.id} data-point-id={r.point.id}>
-              <th scope="row" className="sticky left-0 z-10 max-w-[12rem] truncate bg-card pr-3 text-left font-medium">
+              <th scope="row" className="sticky left-0 z-[1] max-w-[12rem] truncate bg-card pr-3 text-left font-medium">
                 {r.point.name}<span className="block font-mono text-[10px] font-normal text-muted-foreground">{r.point.code}</span>
               </th>
               {r.cells.map((c, i) => {
                 if (!c) return <td key={i} aria-hidden className={size} />;
                 const m = SLOT_STATUS_META[c.status];
                 const label = `${r.point.name} ${formatTime(c.opensAt)}–${formatTime(c.dueAt)}: ${m.label}`;
-                const cls = cn("grid place-items-center rounded transition-transform", size, toneClasses(m.tone).solid);
-                const icon = <m.icon aria-hidden className="size-3.5" />;
+                const cls = cellClass(c.status, cn("grid place-items-center rounded-[4px] transition-transform", size));
+                const icon = <CellGlyph status={c.status} className="size-3.5" />;
                 return (
                   <td key={c.slotId} className="p-0">
                     {variant === "admin" && hrefFor ? (

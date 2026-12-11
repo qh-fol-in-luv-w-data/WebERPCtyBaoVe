@@ -40,7 +40,7 @@ export function ProfilePreview({ sheets, targets, preparedBy, today }: { sheets:
   return (
     <div className="grid gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
       <aside aria-label="Tùy chọn xuất" className="no-print space-y-4 xl:sticky xl:top-20 xl:self-start">
-        <div className="space-y-4 rounded-xl border bg-card p-4">
+        <div className="surface-frame space-y-4 p-4">
           <Field label="Khách hàng nhận" htmlFor="kh" required error={errors.customerId}>
             <select id="kh" className={selectClass} value={customerId} aria-invalid={errors.customerId ? true : undefined} aria-describedby={errors.customerId ? "kh-loi" : undefined}
               onChange={(e) => { setCustomerId(e.target.value); setProjectId(""); }}>
@@ -74,9 +74,9 @@ export function ProfilePreview({ sheets, targets, preparedBy, today }: { sheets:
       </aside>
       <div className="space-y-6">
         {sheets.map((s) => (
-          <article key={s.employeeId} aria-label={`Phiếu lý lịch ${s.fullName}`} className="space-y-5 rounded-xl border bg-card p-6 print:break-after-page print:border-0 print:p-0">
+          <article key={s.employeeId} aria-label={`Phiếu lý lịch ${s.fullName}`} className="surface-frame space-y-5 p-6 print:break-after-page print:border-0 print:p-0">
             <header className="flex items-start justify-between gap-4 border-b pb-3">
-              <div><p className="text-xs uppercase text-muted-foreground">{COMPANY.name}</p><h2 className="text-lg font-semibold">Lý lịch trích ngang – {s.fullName}</h2></div>
+              <div><p className="text-xs uppercase text-muted-foreground">{COMPANY.name}</p><h2 className="text-group">Lý lịch trích ngang – {s.fullName}</h2></div>
               <span className="font-mono text-sm">{s.code}</span>
             </header>
             {visible("personal") && <Group label="Thông tin cá nhân">

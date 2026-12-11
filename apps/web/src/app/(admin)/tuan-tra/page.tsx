@@ -27,12 +27,12 @@ export default async function PatrolMonitorPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Giám sát tuần tra" description="Mỗi ô là một lượt tuần tra tại một điểm trong một khung giờ." />
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="surface-frame flex flex-wrap items-end gap-3 p-3">
         <UrlDate param="ngay" label="Ngày" value={date} />
         <UrlSelect param="du-an" label="Dự án" value={sp["du-an"] ?? ""} options={projectOptions(ctx)} allLabel="Tất cả dự án" />
         <UrlSelect param="muc-tieu" label="Mục tiêu" value={sp["muc-tieu"] ?? ""} options={sitesInScope(ctx.db, ctx.scope).map((s) => ({ value: s.id, label: s.name }))} allLabel="Tất cả mục tiêu" />
       </div>
-      <PatrolKpiRow summary={board.summary} />
+      <PatrolKpiRow summary={board.summary} exceptionsHref="#ngoai-le" />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           {board.boards.map((b) => (
@@ -42,7 +42,7 @@ export default async function PatrolMonitorPage({ searchParams }: { searchParams
           ))}
           <PatrolLegend />
         </div>
-        <SectionCard title="Ngoại lệ cần xử lý" className="xl:sticky xl:top-20 xl:self-start"><ExceptionList items={board.exceptions} hrefFor={hrefFor} /></SectionCard>
+        <SectionCard id="ngoai-le" title="Ngoại lệ cần xử lý" className="xl:sticky xl:top-20 xl:self-start"><ExceptionList items={board.exceptions} hrefFor={hrefFor} /></SectionCard>
       </div>
       {detail && <SlotSheet title={`${detail.point.name} · ${detail.point.code}`}><SlotDetailView d={detail} /></SlotSheet>}
     </>

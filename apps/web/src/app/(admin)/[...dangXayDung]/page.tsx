@@ -14,9 +14,9 @@ export default async function ComingSoon({ params }: { params: Promise<{ dangXay
   return (
     <>
       <PageHeader title={item.title} description={item.proposed ? "Module đề xuất – khách hàng chưa yêu cầu." : undefined} />
-      <div className="grid place-items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+      <div className="grid place-items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
         <Construction aria-hidden className="size-8 text-muted-foreground" />
-        <p className="font-medium">Màn này thuộc đợt {item.batch}</p>
+        <p className="text-group">Màn này thuộc đợt {item.batch}</p>
         <p className="max-w-md text-sm text-muted-foreground">Thiết kế đã có trong spec. Màn sẽ được dựng ở đợt {item.batch} theo kế hoạch.</p>
       </div>
     </>

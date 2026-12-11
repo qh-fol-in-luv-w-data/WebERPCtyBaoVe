@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { FileClock, Gauge, ShieldAlert, Siren, CircleX } from "lucide-react";
 import { ExceptionList } from "@/components/patrol/exception-list";
-import { KpiCard } from "@/components/patterns/kpi-card";
+import { KpiStrip, type KpiStripItem } from "@/components/patterns/kpi-card";
 import { SectionCard } from "@/components/patterns/section-card";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,20 +19,17 @@ export async function KpiPanel({ ctx }: { ctx: Ctx }) {
   const d = dashboardKpis(ctx);
   const diff = d.today?.compliancePct != null && d.yesterday?.compliancePct != null ? Math.round((d.today.compliancePct - d.yesterday.compliancePct) * 10) / 10 : null;
   // Mỗi KPI chỉ có khi người dùng có quyền xem trang đích (dữ liệu null = ẩn hẳn, không hiện 0)
-  const kpis = [
-    d.today && { id: "compliance", label: "Tuân thủ tuần tra hôm nay", value: formatPercent(d.today.compliancePct), icon: Gauge, href: "/tuan-tra",
-      delta: diff === null ? undefined : { value: `${diff > 0 ? "+" : ""}${formatNumber(diff)} điểm`, direction: diff > 0 ? "up" as const : diff < 0 ? "down" as const : "flat" as const, good: diff >= 0 } },
-    d.today && { id: "missed", label: "Ô bỏ sót hôm nay", value: formatNumber(d.today.missed), icon: CircleX, href: "/tuan-tra" },
-    d.openIncidents !== null && { id: "incidents", label: "Sự cố đang mở", value: formatNumber(d.openIncidents), icon: Siren, href: "/su-co" },
-    d.certExpiring !== null && d.certExpired !== null && { id: "certs", label: "Chứng chỉ NVBV sắp/đã hết hạn", value: formatNumber(d.certExpiring + d.certExpired), icon: ShieldAlert, href: "/nhan-su?f.certStatus=expiring,expired" },
-    d.pendingReports !== null && { id: "pending-reports", label: "Báo cáo ngày chờ duyệt", value: formatNumber(d.pendingReports), icon: FileClock, href: "/bao-cao-ngay" },
-  ].filter((k) => !!k);
-  if (kpis.length === 0) return null;
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      {kpis.map((k) => <div key={k.id} data-testid={`kpi-${k.id}`}><KpiCard label={k.label} value={k.value} icon={k.icon} href={k.href} delta={"delta" in k ? k.delta : undefined} /></div>)}
-    </div>
-  );
+  const candidates: (KpiStripItem | false | null)[] = [
+    d.today && { id: "compliance", label: "Tuân thủ tuần tra hôm nay", value: formatPercent(d.today.compliancePct), primary: true, href: "/tuan-tra",
+      context: diff === null ? undefined : `${diff > 0 ? "+" : ""}${formatNumber(diff)} điểm · ${diff >= 0 ? "tốt" : "xấu"} so với hôm qua` },
+    d.today && { id: "missed", label: "Ô bỏ sót hôm nay", value: formatNumber(d.today.missed), tone: "missed", alert: d.today.missed > 0, href: d.today.missed > 0 ? "/tuan-tra" : undefined },
+    d.openIncidents !== null && { id: "incidents", label: "Sự cố đang mở", value: formatNumber(d.openIncidents), href: "/su-co" },
+    d.certExpiring !== null && d.certExpired !== null && { id: "certs", label: "Chứng chỉ NVBV sắp/đã hết hạn", value: formatNumber(d.certExpiring + d.certExpired), href: "/nhan-su?f.certStatus=expiring,expired" },
+    d.pendingReports !== null && { id: "pending-reports", label: "Báo cáo ngày chờ duyệt", value: formatNumber(d.pendingReports), href: "/bao-cao-ngay" },
+  ];
+  const items = candidates.filter((k): k is KpiStripItem => !!k);
+  if (items.length === 0) return null;
+  return <KpiStrip label="Chỉ số hôm nay" items={items} />;
 }
 
 export async function CompliancePanel({ ctx, range }: { ctx: Ctx; range: DashboardRange }) {

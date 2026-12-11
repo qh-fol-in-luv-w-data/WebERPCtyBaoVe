@@ -19,7 +19,7 @@ const columns: ColumnDef<EmployeeRow, unknown>[] = [
   { accessorKey: "code", header: "Mã NV", meta: { label: "Mã NV" }, cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue())}</span> },
   {
     accessorKey: "fullName", header: "Họ tên", meta: { label: "Họ tên" }, enableHiding: false,
-    cell: ({ row }) => <Link href={`/nhan-su/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{row.original.fullName}</Link>,
+    cell: ({ row }) => <Link href={`/nhan-su/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent-foreground hover:underline">{row.original.fullName}</Link>,
   },
   { accessorKey: "jobTitle", header: "Chức danh", meta: { label: "Chức danh" } },
   { accessorKey: "branchId", header: "Chi nhánh", meta: { label: "Chi nhánh" }, cell: ({ row }) => row.original.branchName },
