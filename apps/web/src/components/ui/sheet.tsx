@@ -111,7 +111,7 @@ function SheetTitle({
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-group", className)}
+      className={cn("text-group text-foreground", className)}
       {...props}
     />
   )
