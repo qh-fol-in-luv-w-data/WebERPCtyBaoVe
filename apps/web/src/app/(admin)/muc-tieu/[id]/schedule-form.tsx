@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
 import { Field, FieldRow } from "@/components/patterns/field";
 import { useFormHost } from "@/components/patterns/form-host";
-import { applyServerErrors, selectClass } from "@/components/patterns/schema-form";
+import { applyServerErrors, blockOnDateErrors, selectClass, useDateErrorGate } from "@/components/patterns/schema-form";
 import { formatDate } from "@/lib/domain/format";
 import { generateSlots } from "@/lib/domain/patrol";
 import { patrolScheduleSchema } from "@/lib/domain/patrol-schema";
@@ -27,7 +27,9 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
     defaultValues: { patrolPointId: "", daysOfWeek: [], windowStart: "", windowEnd: "", intervalMinutes: "60", graceMinutes: "10", minPhotos: "1", checklistTemplateId: "", effectiveFrom: tomorrow, effectiveTo: "" },
   });
   const v = useWatch({ control: form.control });
-  const err = (k: string) => form.formState.errors[k]?.message as string | undefined;
+  const dates = useDateErrorGate();
+  // Lỗi của ô ngày (sai ngày) hiện qua Field, ưu tiên hơn lỗi zod: một chỗ lỗi duy nhất
+  const err = (k: string) => dates.errors[k] ?? (form.formState.errors[k]?.message as string | undefined);
   const aria = (k: string) => ({ "aria-invalid": err(k) ? true : undefined, "aria-describedby": err(k) ? `${k}-loi` : undefined });
 
   const preview = (() => {
@@ -45,8 +47,13 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
     toast.success("Đã thêm lịch tuần tra"); close(); router.refresh();
   }));
 
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (blockOnDateErrors(form, dates.errors, SCHEDULE_FIELD_ORDER)) { e.preventDefault(); return; }
+    void onSubmit(e);
+  };
+
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <Field label="Điểm tuần tra" htmlFor="patrolPointId" required error={err("patrolPointId")}>
         <select id="patrolPointId" className={selectClass} {...aria("patrolPointId")} {...form.register("patrolPointId")}><option value="">Chọn…</option>{points.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
       </Field>
@@ -79,12 +86,12 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
       <FieldRow>
         <Field label="Hiệu lực từ" htmlFor="effectiveFrom" required error={err("effectiveFrom")}>
           <Controller control={form.control} name="effectiveFrom" render={({ field }) => (
-            <DateInput id="effectiveFrom" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} aria-required {...aria("effectiveFrom")} />
+            <DateInput id="effectiveFrom" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} onErrorChange={(m) => dates.report("effectiveFrom", m)} aria-required {...aria("effectiveFrom")} />
           )} />
         </Field>
         <Field label="Hiệu lực đến" htmlFor="effectiveTo" error={err("effectiveTo")}>
           <Controller control={form.control} name="effectiveTo" render={({ field }) => (
-            <DateInput id="effectiveTo" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} {...aria("effectiveTo")} />
+            <DateInput id="effectiveTo" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} onErrorChange={(m) => dates.report("effectiveTo", m)} {...aria("effectiveTo")} />
           )} />
         </Field>
       </FieldRow>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { CalendarDays } from "lucide-react"
+import { CalendarDays, CircleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/domain/format"
 import { isRealDate, toVnDate } from "@/lib/domain/time"
@@ -61,15 +61,16 @@ export function DateInput({ id, value, onChange, onBlur, name, min, max, disable
   const [open, setOpen] = React.useState(false)
   const lastEmitted = React.useRef(value)
 
-  // Giá trị đổi từ ngoài (reset form) → hiển thị lại dạng dd/mm/yyyy
-  React.useEffect(() => {
-    if (value === lastEmitted.current) return
-    lastEmitted.current = value
-    setText(value ? formatDate(value) : "")
-    setError(null)
-  }, [value])
-
   const report = (msg: string | null) => { setError(msg); onErrorChange?.(msg) }
+
+  // Giá trị đổi từ ngoài (reset form, gán bằng code) → hiển thị lại dạng dd/mm/yyyy và xóa lỗi, báo cả nơi gọi
+  const syncFromOutside = React.useEffectEvent((next: string) => {
+    if (next === lastEmitted.current) return
+    lastEmitted.current = next
+    setText(next ? formatDate(next) : "")
+    report(null)
+  })
+  React.useEffect(() => { syncFromOutside(value) }, [value])
   const emit = (iso: string) => { if (iso !== lastEmitted.current) { lastEmitted.current = iso; onChange(iso) } }
   const rangeError = (iso: string) =>
     min && iso < min ? `Chọn ngày từ ${formatDate(min)} trở đi` : max && iso > max ? `Chọn ngày đến hết ${formatDate(max)}` : null
@@ -81,12 +82,18 @@ export function DateInput({ id, value, onChange, onBlur, name, min, max, disable
     emit(iso ?? "") // như <input type="date">: chưa đủ hoặc sai thì giá trị là ""
     if (error && iso !== null && !(iso && rangeError(iso))) report(null)
   }
+  const check = (iso: string | null) => (iso === null ? DATE_INVALID_MESSAGE : iso ? rangeError(iso) : null)
   const onLeave = () => {
     const iso = parseViDate(text)
-    if (iso === null) report(DATE_INVALID_MESSAGE)
-    else if (iso) { setText(formatDate(iso)); report(rangeError(iso)) }
-    else report(null)
+    if (iso) setText(formatDate(iso))
+    report(check(iso))
     onBlur?.()
+  }
+  // Enter trong ô (gửi form ngầm) khi ngày sai: báo lỗi ngay và không cho gửi
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return
+    const msg = check(parseViDate(text))
+    if (msg) { e.preventDefault(); report(msg) }
   }
   const pick = (iso: string) => {
     lastEmitted.current = iso
@@ -106,12 +113,14 @@ export function DateInput({ id, value, onChange, onBlur, name, min, max, disable
     <div className={cn("grid gap-1.5", className)}>
       <div className="relative">
         <input
-          id={id} name={name} ref={inputRef} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" maxLength={10}
-          value={text} onChange={onType} onBlur={onLeave} disabled={disabled}
+          id={id} ref={inputRef} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" maxLength={10}
+          value={text} onChange={onType} onBlur={onLeave} onKeyDown={onKeyDown} disabled={disabled}
           aria-invalid={aria["aria-invalid"] || Boolean(error) || undefined} aria-describedby={describedBy} aria-required={aria["aria-required"]}
           data-slot="input"
           className="tabular h-10 w-full min-w-0 rounded-md border border-input bg-card pr-10 pl-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 aria-invalid:border-destructive md:text-sm"
         />
+        {/* name nằm ở ô ẩn mang giá trị ISO, như <input type="date"> cũ khi gửi form gốc */}
+        {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button type="button" aria-label="Chọn ngày" disabled={disabled}
@@ -125,7 +134,7 @@ export function DateInput({ id, value, onChange, onBlur, name, min, max, disable
           </PopoverContent>
         </Popover>
       </div>
-      {showOwnError && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
+      {showOwnError && <p id={errorId} role="alert" className="flex items-center gap-1.5 text-sm text-destructive"><CircleAlert aria-hidden className="size-4 shrink-0" />{error}</p>}
     </div>
   )
 }

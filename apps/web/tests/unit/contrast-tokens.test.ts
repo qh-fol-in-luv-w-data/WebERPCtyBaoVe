@@ -57,4 +57,25 @@ describe("token đã bỏ", () => {
     }
   });
   it("--radius là 0.375rem", () => expect(parseCssVariables(css, ":root").radius).toBe("0.375rem"));
+  it("--sidebar-ring bằng --ring", () => {
+    for (const mode of [":root", ".dark"] as const) {
+      const v = vars(mode);
+      expect(v["sidebar-ring"]).toBe(v.ring);
+    }
+  });
+});
+
+/** Ruling 15-11: bề mặt nhấn tự đặt màu chữ theo bộ cảnh báo 2.1; chữ trên nền đạt 4.5 ở cả sáng và tối */
+describe("bề mặt nhấn", () => {
+  for (const [name, bg, fg] of [["surface-warning", "warning-bg", "warning-fg"], ["surface-danger", "danger-bg", "danger-fg"]] as const) {
+    it(`${name} dùng nền --${bg} và chữ --${fg}`, () => {
+      const body = new RegExp(`@utility ${name}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+      expect(body).toMatch(new RegExp(`(^|;|\\s)background-color:\\s*var\\(--${bg}\\)`));
+      expect(body).toMatch(new RegExp(`(^|;|\\s)color:\\s*var\\(--${fg}\\)`));
+      for (const mode of [":root", ".dark"] as const) {
+        const v = vars(mode);
+        expect(contrastRatio(v[fg]!, v[bg]!), `${mode} ${name}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 });

@@ -77,4 +77,72 @@ describe("DateInput", () => {
     await leave();
     expect(screen.getByRole("alert")).toHaveTextContent("Chọn ngày đến hết 31/12/2026");
   });
+
+  // Vòng sửa 1 (review Task 1)
+  it("I1: giá trị đổi từ ngoài xóa lỗi và báo onErrorChange(null); có onErrorChange thì không tự hiện lỗi", async () => {
+    const onErrorChange = vi.fn();
+    function Outside() {
+      const [v, setV] = useState("");
+      return (
+        <>
+          <label htmlFor="ngay">Ngày cấp</label>
+          <DateInput id="ngay" value={v} onChange={setV} onErrorChange={onErrorChange} />
+          <button type="button" onClick={() => setV("2026-12-09")}>Đặt ngày</button>
+        </>
+      );
+    }
+    render(<Outside />);
+    await userEvent.type(input(), "31022026");
+    await userEvent.click(screen.getByRole("button", { name: "Đặt ngày" }));
+    expect(onErrorChange).toHaveBeenCalledWith("Ngày không hợp lệ");
+    expect(onErrorChange).toHaveBeenLastCalledWith(null);
+    expect(input()).toHaveValue("09/12/2026");
+    expect(input()).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+  it("lỗi tự hiện có icon ẩn với trình đọc màn hình", async () => {
+    render(<Harness />);
+    await userEvent.type(input(), "31/02/2026");
+    await leave();
+    expect(screen.getByRole("alert").querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+  it("Enter khi ngày sai: báo lỗi và không gửi form; ngày đúng thì gửi", async () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    function InForm() {
+      const [v, setV] = useState("");
+      return <form onSubmit={onSubmit}><label htmlFor="ngay">Ngày cấp</label><DateInput id="ngay" value={v} onChange={setV} /><button type="submit">Gửi</button></form>;
+    }
+    render(<InForm />);
+    await userEvent.type(input(), "31022026{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Ngày không hợp lệ");
+    await userEvent.clear(input());
+    await userEvent.type(input(), "28022026{Enter}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+  it("name nằm ở ô ẩn mang giá trị ISO, ô hiển thị không có name", () => {
+    const { container } = render(<DateInput id="ngay" name="ngayCap" value="2026-03-05" onChange={() => {}} />);
+    expect(container.querySelector('input[type="hidden"][name="ngayCap"]')).toHaveValue("2026-03-05");
+    expect(container.querySelector("#ngay")).not.toHaveAttribute("name");
+  });
+  it("bấm Tháng sau/Tháng trước: focus ở lại nút vừa bấm", async () => {
+    render(<Harness initial="2026-03-05" />);
+    await userEvent.click(screen.getByRole("button", { name: "Chọn ngày" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tháng sau" }));
+    expect(screen.getByRole("grid", { name: "Tháng 4 năm 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tháng sau" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Tháng trước" }));
+    expect(screen.getByRole("grid", { name: "Tháng 3 năm 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tháng trước" })).toHaveFocus();
+  });
+  it("ngày bị khóa không nhận focus: kéo về ngày chọn được gần nhất", async () => {
+    render(<Harness initial="2026-12-05" min="2026-12-11" max="2026-12-31" />);
+    await userEvent.click(screen.getByRole("button", { name: "Chọn ngày" }));
+    const first = screen.getByRole("button", { name: "Thứ Sáu, 11 tháng 12 năm 2026" });
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{PageDown}");
+    expect(screen.getByRole("button", { name: "Thứ Năm, 31 tháng 12 năm 2026" })).toHaveFocus();
+  });
 });

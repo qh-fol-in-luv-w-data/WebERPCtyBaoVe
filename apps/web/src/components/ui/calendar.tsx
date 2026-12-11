@@ -21,14 +21,19 @@ const addMonthsIso = (iso: string, n: number) => {
 const weekdayMon = (iso: string) => (new Date(toDays(iso) * 86_400_000).getUTCDay() + 6) % 7
 
 export function Calendar({ value, focusDate, min, max, onSelect }: { value: string; focusDate: string; min?: string; max?: string; onSelect: (iso: string) => void }) {
-  const [focused, setFocused] = React.useState(focusDate)
+  const disabled = (iso: string) => Boolean((min && iso < min) || (max && iso > max))
+  /** Ngày bị khóa không bao giờ nhận focus: kéo về ngày còn chọn được gần nhất */
+  const clamp = (iso: string) => (min && iso < min ? min : max && iso > max ? max : iso)
+  const [focused, setFocused] = React.useState(() => clamp(focusDate))
   const gridRef = React.useRef<HTMLTableElement>(null)
+  // Lúc mở và khi đi bằng phím: focus theo ngày. Bấm "Tháng trước/sau": focus ở lại nút vừa bấm.
+  const focusGrid = React.useRef(true)
   const monthStart = `${focused.slice(0, 7)}-01`
   const gridStart = addDaysIso(monthStart, -weekdayMon(monthStart))
   const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDaysIso(gridStart, w * 7 + d)))
-  const disabled = (iso: string) => Boolean((min && iso < min) || (max && iso > max))
 
   React.useEffect(() => {
+    if (!focusGrid.current) return
     gridRef.current?.querySelector<HTMLButtonElement>(`button[data-date="${focused}"]`)?.focus()
   }, [focused])
 
@@ -40,16 +45,16 @@ export function Calendar({ value, focusDate, min, max, onSelect }: { value: stri
       PageUp: () => addMonthsIso(focused, -1), PageDown: () => addMonthsIso(focused, 1),
     }
     const next = keys[e.key]
-    if (next) { e.preventDefault(); setFocused(next()) }
+    if (next) { e.preventDefault(); focusGrid.current = true; setFocused(clamp(next())) }
   }
 
   const [y, m] = [+focused.slice(0, 4), +focused.slice(5, 7)]
   return (
     <div className="w-[17rem] space-y-2">
       <div className="flex items-center justify-between">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Tháng trước" onClick={() => setFocused(addMonthsIso(focused, -1))}><ChevronLeft aria-hidden /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Tháng trước" onClick={() => { focusGrid.current = false; setFocused(clamp(addMonthsIso(focused, -1))) }}><ChevronLeft aria-hidden /></Button>
         <p aria-live="polite" className="text-sm font-semibold">Tháng {m} năm {y}</p>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Tháng sau" onClick={() => setFocused(addMonthsIso(focused, 1))}><ChevronRight aria-hidden /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Tháng sau" onClick={() => { focusGrid.current = false; setFocused(clamp(addMonthsIso(focused, 1))) }}><ChevronRight aria-hidden /></Button>
       </div>
       <table ref={gridRef} role="grid" aria-label={`Tháng ${m} năm ${y}`} className="w-full border-collapse text-center text-[13px]" onKeyDown={move}>
         <thead><tr>{WEEKDAYS.map((d, i) => <th key={d} scope="col" abbr={WEEKDAY_NAMES[i]} className="h-8 font-medium text-muted-foreground">{d}</th>)}</tr></thead>

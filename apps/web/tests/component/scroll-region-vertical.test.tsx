@@ -21,4 +21,12 @@ describe("ScrollRegion cuộn dọc", () => {
     render(<ScrollRegion label="Danh sách thử"><p>a</p></ScrollRegion>);
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
+  it.each([
+    ["ngang", { scrollWidth: 301, clientWidth: 300, scrollHeight: 400, clientHeight: 400 }],
+    ["dọc", { scrollWidth: 300, clientWidth: 300, scrollHeight: 401, clientHeight: 400 }],
+  ])("lệch 1px theo chiều %s (làm tròn subpixel): không tính là tràn", (_, box) => {
+    setBox(box);
+    render(<ScrollRegion label="Danh sách thử"><p>a</p></ScrollRegion>);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
 });

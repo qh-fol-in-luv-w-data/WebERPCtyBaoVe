@@ -20,7 +20,8 @@ export function ScrollRegion({ label, className, children }: { label?: string; c
   React.useEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => setOverflowing(el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)
+    // Dung sai 1px: làm tròn subpixel không được tính là tràn
+    const measure = () => setOverflowing(el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1)
     if (!label) {
       const cap = el.querySelector("caption")
       if (cap) {

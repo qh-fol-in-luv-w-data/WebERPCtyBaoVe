@@ -233,8 +233,8 @@
 
 @utility surface-flat { background-color: transparent; }
 @utility surface-frame { background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; }
-@utility surface-warning { background-color: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 8px; }
-@utility surface-danger { background-color: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; }
+@utility surface-warning { background-color: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-border); border-radius: 8px; }
+@utility surface-danger { background-color: var(--danger-bg); color: var(--danger-fg); border: 1px solid var(--danger-border); border-radius: 8px; }
 @utility text-title { font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
 @utility text-group { font-size: 17px; line-height: 1.35; font-weight: 650; letter-spacing: -0.01em; }
 
