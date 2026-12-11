@@ -29,6 +29,13 @@ describe("ScrollRegion trong Table", () => {
     render(sample());
     expect(screen.getByRole("region", { name: "Sổ thử" })).toHaveAttribute("tabindex", "0");
   });
+  // Review cuối S8 (1c T7): không nhãn, không caption vẫn phải focus được khi tràn – dùng tên chung
+  it("bảng tràn không nhãn, không caption: region tên chung \"Vùng cuộn bảng\", vẫn một điểm dừng Tab", () => {
+    setWidths(900, 300);
+    const { container } = render(<Table><TableBody><TableRow><TableCell>a</TableCell></TableRow></TableBody></Table>);
+    expect(screen.getByRole("region", { name: "Vùng cuộn bảng" })).toHaveAttribute("tabindex", "0");
+    expect(container.querySelectorAll("[tabindex]")).toHaveLength(1);
+  });
   it("bảng vừa khung: không điểm dừng Tab, không role region", () => {
     setWidths(300, 300);
     const { container } = render(sample("Danh sách thử"));
