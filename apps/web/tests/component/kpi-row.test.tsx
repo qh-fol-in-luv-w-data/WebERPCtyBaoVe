@@ -55,4 +55,11 @@ describe("PatrolLegend (in ấn)", () => {
     expect(items).toHaveLength(6);
     for (const li of items) expect(li.querySelector("span[aria-hidden]")).toHaveAttribute("data-print-keep-color");
   });
+  it("mục Không an toàn của chú giải là nhãn đặc (spec 2.1), các mục khác là dấu hình + chữ", () => {
+    render(<PatrolLegend />);
+    const items = within(screen.getByRole("list", { name: "Chú giải trạng thái" })).getAllByRole("listitem");
+    const unsafe = items.find((li) => li.textContent?.includes("Không an toàn"))!;
+    expect(unsafe.querySelector('[data-slot="status-chip"]')).toHaveAttribute("data-variant", "solid");
+    for (const li of items.filter((x) => x !== unsafe)) expect(li.querySelector('[data-variant="solid"]')).toBeNull();
+  });
 });

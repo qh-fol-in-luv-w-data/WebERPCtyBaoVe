@@ -29,6 +29,10 @@ describe("chặn màu và ô ngày cũ (spec 8)", () => {
       expect(h >= 60 && h <= 100, `${sel} --sidebar-primary ${v}`).toBe(false);
     }
   });
+  it("--status-*-fg là màu chữ của chip: chỉ status-config/status-chip dùng (icon dùng -mark, chữ cảnh báo dùng warning-fg)", () => {
+    const allowed = new Set([path.join("components", "patterns", "status-config.ts"), path.join("components", "patterns", "status-chip.tsx"), path.join("app", "globals.css")]);
+    expect(hits(/\b(text|fill|stroke|border|bg)-status-[a-z-]+-fg\b/, (rel) => allowed.has(rel))).toEqual([]);
+  });
   it('không còn <input type="date"> ngoài DateInput', () => {
     expect(hits(/type=\{?\s*["']date["']/, (rel) => rel === path.join("components", "ui", "date-input.tsx"))).toEqual([]);
   });

@@ -23,7 +23,7 @@ export function SlotDetailView({ d }: { d: SlotDetail }) {
       <Block title="Checklist">
         <ul className="space-y-1 text-sm">{d.checklist.map((c, i) => (
           <li key={i} className="flex items-start gap-2">
-            {c.result === "safe" ? <CircleCheck aria-hidden className="mt-0.5 size-4 text-status-on-time-fg" /> : c.result === "unsafe" ? <CircleX aria-hidden className="mt-0.5 size-4 text-status-missed-fg" /> : <span aria-hidden className="mt-0.5 size-4" />}
+            {c.result === "safe" ? <CircleCheck aria-hidden className="mt-0.5 size-4 text-status-on-time-mark" /> : c.result === "unsafe" ? <CircleX aria-hidden className="mt-0.5 size-4 text-status-missed-mark" /> : <span aria-hidden className="mt-0.5 size-4" />}
             <span>{c.content}<span className="sr-only">: {c.result === "safe" ? "an toàn" : c.result === "unsafe" ? "không an toàn" : "chưa kiểm"}</span></span>
           </li>
         ))}</ul>
@@ -41,8 +41,8 @@ export function SlotDetailView({ d }: { d: SlotDetail }) {
       </Block>
       <Block title="Kiểm tra chống gian lận">
         <ul className="space-y-1 text-sm">
-          <li>{s?.nearDuplicate ? <span className="inline-flex items-center gap-1 text-status-late-fg"><Flag aria-hidden className="size-4" />Ảnh gần giống ảnh đã nộp trước đó</span> : "Không phát hiện ảnh gần giống."}</li>
-          <li>{s && s.driftMinutes !== null && Math.abs(s.driftMinutes) > 5 ? <span className="inline-flex items-center gap-1 text-status-late-fg"><Flag aria-hidden className="size-4" />Giờ server nhận chênh {s.driftMinutes} phút so với giờ thiết bị</span> : "Giờ thiết bị và giờ server khớp."}</li>
+          <li>{s?.nearDuplicate ? <span className="inline-flex items-center gap-1 text-warning-fg"><Flag aria-hidden className="size-4" />Ảnh gần giống ảnh đã nộp trước đó</span> : "Không phát hiện ảnh gần giống."}</li>
+          <li>{s && s.driftMinutes !== null && Math.abs(s.driftMinutes) > 5 ? <span className="inline-flex items-center gap-1 text-warning-fg"><Flag aria-hidden className="size-4" />Giờ server nhận chênh {s.driftMinutes} phút so với giờ thiết bị</span> : "Giờ thiết bị và giờ server khớp."}</li>
         </ul>
       </Block>
       <Block title="Sự cố liên quan">

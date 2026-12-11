@@ -10,7 +10,14 @@
 @import "@fontsource/be-vietnam-pro/latin-700.css";
 @import "@fontsource/jetbrains-mono/latin-400.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Chế độ tối chỉ áp trên màn hình: bản in luôn dùng token sáng trên giấy trắng, kể cả khi đang ở chế độ tối */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 :root {
   --radius: 0.375rem;
@@ -70,7 +77,7 @@
   --status-missed-fg: oklch(0.444 0.161 26.9); /* #991B1B */
   --status-unsafe: oklch(0.455 0.171 13.7); /* #9F1239 */
   --status-unsafe-on: oklch(1 0 0); /* #FFFFFF */
-  --status-unsafe-mark: oklch(1 0 0); /* #FFFFFF */
+  --status-unsafe-mark: oklch(0.455 0.171 13.7); /* #9F1239 – dấu đứng riêng (chú giải, ô KPI); trong nhãn đặc dấu dùng --status-unsafe-fg */
   --status-unsafe-bg: oklch(0.455 0.171 13.7); /* #9F1239 */
   --status-unsafe-fg: oklch(1 0 0); /* #FFFFFF */
   --status-pending-sync: oklch(0.491 0.241 292.6); /* #6D28D9 */
@@ -85,65 +92,68 @@
   --status-upcoming-fg: oklch(0.495 0.024 264.3); /* #5B6270 */
 }
 
-.dark {
-  --background: oklch(0.177 0.009 264.3); /* #0F1115 */
-  --foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --card: oklch(0.217 0.013 264.3); /* #171A20 */
-  --card-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --popover: oklch(0.217 0.013 264.3); /* #171A20 */
-  --popover-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --primary: oklch(0.542 0.148 262.1); /* #3D6BC4 */
-  --primary-foreground: oklch(1 0 0); /* #FFFFFF */
-  --secondary: oklch(0.247 0.016 264.2); /* #1D2129 */
-  --secondary-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --muted: oklch(0.247 0.016 264.2); /* #1D2129 */
-  --muted-foreground: oklch(0.707 0.019 261.3); /* #9AA1AD */
-  --accent: oklch(0.276 0.049 265.3); /* #1C2740 */
-  --accent-foreground: oklch(0.795 0.087 261.4); /* #9DBDF5 */
-  --destructive: oklch(0.68 0.18 25);
-  --destructive-foreground: oklch(0.17 0.03 25);
-  --border: oklch(0.304 0.018 262.2); /* #2A2F38 */
-  --input: oklch(0.512 0.021 262.6);
-  --ring: oklch(0.726 0.117 262.1); /* #7EA6F0 */
-  --chart-1: oklch(0.516 0.144 260.8);
-  --chart-2: oklch(0.631 0.111 181.6); /* #0E9F8E */
-  --chart-3: oklch(0.769 0.165 70.1); /* #F59E0B */
-  --chart-4: oklch(0.577 0.215 27.3); /* #DC2626 */
-  --chart-5: oklch(0.652 0.019 264.4); /* #8A909C */
-  --sidebar: oklch(0.177 0.009 264.3); /* #0F1115 */
-  --sidebar-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --sidebar-primary: oklch(0.542 0.148 262.1); /* #3D6BC4 */
-  --sidebar-primary-foreground: oklch(1 0 0); /* #FFFFFF */
-  --sidebar-accent: oklch(0.247 0.016 264.2); /* #1D2129 */
-  --sidebar-accent-foreground: oklch(0.795 0.087 261.4); /* #9DBDF5 */
-  --sidebar-border: oklch(0.304 0.018 262.2); /* #2A2F38 */
-  --sidebar-ring: oklch(0.726 0.117 262.1); /* #7EA6F0 */
-  --sidebar-muted: oklch(0.707 0.019 261.3); /* #9AA1AD */
-  --warning-bg: oklch(0.252 0.041 89.3); /* #2A2108 */
-  --warning-border: oklch(0.457 0.086 88.5); /* #6B5410 */
-  --warning-fg: oklch(0.879 0.153 91.6); /* #FCD34D */
-  --danger-bg: oklch(0.218 0.04 20.8); /* #2A1212 */
-  --danger-border: oklch(0.396 0.133 25.7); /* #7F1D1D */
-  --danger-fg: oklch(0.808 0.103 19.6); /* #FCA5A5 */
-  --status-on-time-mark: oklch(0.8 0.182 151.7); /* #4ADE80 */
-  --status-on-time-bg: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-on-time-fg: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --status-late-mark: oklch(0.837 0.164 84.4); /* #FBBF24 */
-  --status-late-bg: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-late-fg: oklch(0.937 0.006 264.5); /* #E8EAEE */
-  --status-missed-mark: oklch(0.711 0.166 22.2); /* #F87171 */
-  --status-missed-bg: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-missed-fg: oklch(0.808 0.103 19.6); /* #FCA5A5 */
-  --status-unsafe: oklch(0.455 0.171 13.7); /* #9F1239 */
-  --status-unsafe-bg: oklch(0.514 0.198 16.9); /* #BE123C */
-  --status-pending-sync-mark: oklch(0.709 0.159 293.5); /* #A78BFA */
-  --status-pending-sync-bg: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-pending-sync-fg: oklch(0.707 0.019 261.3); /* #9AA1AD */
-  --status-upcoming: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-upcoming-on: oklch(0.512 0.021 262.6);
-  --status-upcoming-mark: oklch(0.551 0.023 264.4); /* #6B7280 */
-  --status-upcoming-bg: oklch(0.217 0.013 264.3); /* #171A20 */
-  --status-upcoming-fg: oklch(0.707 0.019 261.3); /* #9AA1AD */
+@media screen {
+  .dark {
+    --background: oklch(0.177 0.009 264.3); /* #0F1115 */
+    --foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --card: oklch(0.217 0.013 264.3); /* #171A20 */
+    --card-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --popover: oklch(0.217 0.013 264.3); /* #171A20 */
+    --popover-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --primary: oklch(0.542 0.148 262.1); /* #3D6BC4 */
+    --primary-foreground: oklch(1 0 0); /* #FFFFFF */
+    --secondary: oklch(0.247 0.016 264.2); /* #1D2129 */
+    --secondary-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --muted: oklch(0.247 0.016 264.2); /* #1D2129 */
+    --muted-foreground: oklch(0.707 0.019 261.3); /* #9AA1AD */
+    --accent: oklch(0.276 0.049 265.3); /* #1C2740 */
+    --accent-foreground: oklch(0.795 0.087 261.4); /* #9DBDF5 */
+    --destructive: oklch(0.68 0.18 25);
+    --destructive-foreground: oklch(0.17 0.03 25);
+    --border: oklch(0.304 0.018 262.2); /* #2A2F38 */
+    --input: oklch(0.512 0.021 262.6);
+    --ring: oklch(0.726 0.117 262.1); /* #7EA6F0 */
+    --chart-1: oklch(0.516 0.144 260.8);
+    --chart-2: oklch(0.631 0.111 181.6); /* #0E9F8E */
+    --chart-3: oklch(0.769 0.165 70.1); /* #F59E0B */
+    --chart-4: oklch(0.577 0.215 27.3); /* #DC2626 */
+    --chart-5: oklch(0.652 0.019 264.4); /* #8A909C */
+    --sidebar: oklch(0.177 0.009 264.3); /* #0F1115 */
+    --sidebar-foreground: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --sidebar-primary: oklch(0.542 0.148 262.1); /* #3D6BC4 */
+    --sidebar-primary-foreground: oklch(1 0 0); /* #FFFFFF */
+    --sidebar-accent: oklch(0.247 0.016 264.2); /* #1D2129 */
+    --sidebar-accent-foreground: oklch(0.795 0.087 261.4); /* #9DBDF5 */
+    --sidebar-border: oklch(0.304 0.018 262.2); /* #2A2F38 */
+    --sidebar-ring: oklch(0.726 0.117 262.1); /* #7EA6F0 */
+    --sidebar-muted: oklch(0.707 0.019 261.3); /* #9AA1AD */
+    --warning-bg: oklch(0.252 0.041 89.3); /* #2A2108 */
+    --warning-border: oklch(0.457 0.086 88.5); /* #6B5410 */
+    --warning-fg: oklch(0.879 0.153 91.6); /* #FCD34D */
+    --danger-bg: oklch(0.218 0.04 20.8); /* #2A1212 */
+    --danger-border: oklch(0.396 0.133 25.7); /* #7F1D1D */
+    --danger-fg: oklch(0.808 0.103 19.6); /* #FCA5A5 */
+    --status-on-time-mark: oklch(0.8 0.182 151.7); /* #4ADE80 */
+    --status-on-time-bg: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-on-time-fg: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --status-late-mark: oklch(0.837 0.164 84.4); /* #FBBF24 */
+    --status-late-bg: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-late-fg: oklch(0.937 0.006 264.5); /* #E8EAEE */
+    --status-missed-mark: oklch(0.711 0.166 22.2); /* #F87171 */
+    --status-missed-bg: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-missed-fg: oklch(0.808 0.103 19.6); /* #FCA5A5 */
+    --status-unsafe: oklch(0.455 0.171 13.7); /* #9F1239 */
+    --status-unsafe-mark: oklch(0.6 0.198 16.9); /* hue #BE123C, L 0.514 → 0.6 để đạt 3:1 trên --card và --danger-bg */
+    --status-unsafe-bg: oklch(0.514 0.198 16.9); /* #BE123C */
+    --status-pending-sync-mark: oklch(0.709 0.159 293.5); /* #A78BFA */
+    --status-pending-sync-bg: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-pending-sync-fg: oklch(0.707 0.019 261.3); /* #9AA1AD */
+    --status-upcoming: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-upcoming-on: oklch(0.512 0.021 262.6);
+    --status-upcoming-mark: oklch(0.551 0.023 264.4); /* #6B7280 */
+    --status-upcoming-bg: oklch(0.217 0.013 264.3); /* #171A20 */
+    --status-upcoming-fg: oklch(0.707 0.019 261.3); /* #9AA1AD */
+  }
 }
 
 @theme inline {
@@ -242,6 +252,7 @@
 @media print {
   @page { size: A4; margin: 12mm; }
   html, body { background: #fff !important; color: #000 !important; }
+  html { color-scheme: light !important; } /* next-themes đặt color-scheme: dark inline khi đang ở chế độ tối */
   .no-print, [data-slot="sidebar"], header.sticky, [data-sonner-toaster] { display: none !important; }
   main#noi-dung { padding: 0 !important; max-width: none !important; }
   body *:not([data-slot="status-chip"]):not([data-slot-id]):not([data-slot-id] *):not([data-print-keep-color]):not([data-print-keep-color] *) {
