@@ -35,7 +35,7 @@ test("tạo hồ sơ thiếu CCCD → báo lỗi đúng trường → sửa → 
   const idInput = page.locator("#idNumber");
   await expect(idInput).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#idNumber-loi")).toHaveText("Số CCCD gồm 12 chữ số");
-  await expect(page.getByRole("alert").filter({ hasText: "Có 1 trường cần sửa" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Các nhóm thông tin" }).getByRole("button", { name: "Giấy tờ tùy thân, 1 lỗi" })).toBeFocused();
 
   await idInput.fill("999555666777");
   await page.getByRole("button", { name: "Thêm người" }).click();

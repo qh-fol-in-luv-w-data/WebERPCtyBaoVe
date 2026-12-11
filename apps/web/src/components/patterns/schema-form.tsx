@@ -11,13 +11,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { DateInput } from "@/components/ui/date-input";
 import type { ActionResult } from "@/lib/data/errors";
 import { FORM_SCHEMAS, type FormSchemaKey } from "@/lib/domain/form-schemas";
-import { Field, FieldRow } from "./field";
+import { Field } from "./field";
 import { useFormHost } from "./form-host";
 import { useUnsavedWarning } from "./use-unsaved-warning";
 
 export interface FieldSpec {
   name: string; label: string; type: "text" | "date" | "select" | "tel" | "email" | "number" | "textarea";
-  required?: boolean; hint?: string; options?: { value: string; label: string }[]; row?: string; autoComplete?: string; inputMode?: "numeric" | "tel" | "email";
+  required?: boolean; hint?: string; options?: { value: string; label: string }[]; row?: string; autoComplete?: string; inputMode?: "numeric" | "tel" | "email"; span?: 2 | 3 | 6;
+}
+
+export const SPAN_CLASS: Record<2 | 3 | 6, string> = { 2: "col-span-6 sm:col-span-2", 3: "col-span-6 sm:col-span-3", 6: "col-span-6" };
+export function fieldSpan(spec: FieldSpec): 2 | 3 | 6 {
+  return spec.span ?? (spec.type === "textarea" ? 6 : 3);
 }
 
 export const selectClass = "h-10 w-full rounded-md border border-input bg-card px-3 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-[invalid=true]:border-destructive disabled:opacity-50";
@@ -50,7 +55,7 @@ function errorAt(errors: FieldValues, name: string): string | undefined {
   return v?.message;
 }
 
-export function FieldInput({ spec, form, id }: { spec: FieldSpec; form: UseFormReturn<FieldValues>; id?: string }) {
+export function FieldInput({ spec, form, id, className }: { spec: FieldSpec; form: UseFormReturn<FieldValues>; id?: string; className?: string }) {
   const inputId = id ?? spec.name;
   // Lỗi của DateInput (khi rời ô) hiện ở cùng chỗ lỗi của Field và được ưu tiên: ô bắt buộc gõ sai vẫn ghi
   // "Ngày không hợp lệ" thay vì lỗi zod "chưa nhập" (giá trị form lúc đó là "")
@@ -58,7 +63,7 @@ export function FieldInput({ spec, form, id }: { spec: FieldSpec; form: UseFormR
   const reportDate = useContext(DateErrorContext);
   const error = dateError ?? errorAt(form.formState.errors, spec.name);
   useEffect(() => () => reportDate?.(spec.name, null), [reportDate, spec.name]);
-  const describedBy = [spec.hint ? `${inputId}-goi-y` : null, error ? `${inputId}-loi` : null].filter(Boolean).join(" ") || undefined;
+  const describedBy = [spec.hint && !error ? `${inputId}-goi-y` : null, error ? `${inputId}-loi` : null].filter(Boolean).join(" ") || undefined;
   const aria = { "aria-invalid": error ? true : undefined, "aria-describedby": describedBy, "aria-required": spec.required || undefined } as const;
   let control: React.ReactNode;
   if (spec.type === "date") {
@@ -68,7 +73,7 @@ export function FieldInput({ spec, form, id }: { spec: FieldSpec; form: UseFormR
           inputRef={field.ref} onErrorChange={(m) => { setDateError(m); reportDate?.(spec.name, m); }} {...aria} />
       )} />
     );
-    return <Field label={spec.label} htmlFor={inputId} required={spec.required} hint={spec.hint} error={error}>{control}</Field>;
+    return <Field label={spec.label} htmlFor={inputId} required={spec.required} hint={spec.hint} error={error} className={className}>{control}</Field>;
   }
   const common = { id: inputId, ...aria, ...form.register(spec.name) };
   if (spec.type === "select") {
@@ -83,22 +88,14 @@ export function FieldInput({ spec, form, id }: { spec: FieldSpec; form: UseFormR
   } else {
     control = <Input {...common} type={spec.type === "number" ? "text" : spec.type} inputMode={spec.type === "number" ? "numeric" : spec.inputMode} autoComplete={spec.autoComplete ?? "off"} />;
   }
-  return <Field label={spec.label} htmlFor={inputId} required={spec.required} hint={spec.hint} error={error}>{control}</Field>;
+  return <Field label={spec.label} htmlFor={inputId} required={spec.required} hint={spec.hint} error={error} className={className}>{control}</Field>;
 }
 
 export function RenderFields({ fields, form, idPrefix = "" }: { fields: FieldSpec[]; form: UseFormReturn<FieldValues>; idPrefix?: string }) {
-  const groups: FieldSpec[][] = [];
-  for (const f of fields) {
-    const last = groups.at(-1);
-    if (f.row && last && last[0]!.row === f.row) last.push(f);
-    else groups.push([f]);
-  }
   return (
-    <>
-      {groups.map((g) => g.length === 1
-        ? <FieldInput key={g[0]!.name} spec={g[0]!} form={form} id={`${idPrefix}${g[0]!.name}`} />
-        : <FieldRow key={g.map((x) => x.name).join("|")}>{g.map((f) => <FieldInput key={f.name} spec={f} form={form} id={`${idPrefix}${f.name}`} />)}</FieldRow>)}
-    </>
+    <div className="grid grid-cols-6 gap-x-4 gap-y-4">
+      {fields.map((f) => <FieldInput key={f.name} spec={f} form={form} id={`${idPrefix}${f.name}`} className={SPAN_CLASS[fieldSpan(f)]} />)}
+    </div>
   );
 }
 
@@ -139,7 +136,7 @@ export function SchemaForm({ schemaKey, fields, defaults, action, submitLabel, s
     void onSubmit(e);
   };
   return (
-    <form onSubmit={submit} noValidate className="max-w-2xl space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <DateErrorContext.Provider value={dates.report}><RenderFields fields={fields} form={form} /></DateErrorContext.Provider>
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" disabled={pending} onClick={() => { form.reset(defaults); close(); }}>Hủy</Button>

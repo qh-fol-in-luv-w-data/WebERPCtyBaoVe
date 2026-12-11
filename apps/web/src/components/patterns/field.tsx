@@ -1,24 +1,29 @@
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function FormSection({ title, description, children, id }: { title: string; description?: string; children: React.ReactNode; id?: string }) {
   return (
-    <fieldset id={id} className="scroll-mt-20 space-y-4 rounded-xl border bg-card p-4 md:p-5">
-      <legend className="float-left mb-1 w-full text-base font-semibold">{title}</legend>
-      {description && <p className="clear-both -mt-2 text-sm text-muted-foreground">{description}</p>}
-      <div className="clear-both max-w-2xl space-y-4">{children}</div>
+    <fieldset id={id} className="scroll-mt-28 space-y-4 border-t pt-6 first-of-type:border-t-0 first-of-type:pt-0">
+      <legend className="float-left w-full">
+        <h2 id={id ? `${id}-tieu-de` : undefined} tabIndex={-1} className="text-group outline-none">{title}</h2>
+      </legend>
+      {description && <p className="clear-both -mt-2 text-[13px] text-muted-foreground">{description}</p>}
+      <div className="clear-both space-y-4">{children}</div>
     </fieldset>
   );
 }
 
-export function Field({ label, htmlFor, required, hint, error, children }: { label: string; htmlFor: string; required?: boolean; hint?: string; error?: string; children: React.ReactNode }) {
+export function Field({ label, htmlFor, required, hint, error, children, className }: { label: string; htmlFor: string; required?: boolean; hint?: string; error?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className="grid gap-1.5">
+    <div className={cn("grid content-start gap-1.5", className)}>
       <label htmlFor={htmlFor} className="text-sm font-medium">
-        {label}{required && (<><span aria-hidden className="text-destructive"> *</span><span className="sr-only">bắt buộc</span></>)}
+        {label}
+        {required ? <span className="sr-only">bắt buộc</span> : <span className="font-normal text-muted-foreground"> (không bắt buộc)</span>}
       </label>
-      {hint && <p id={`${htmlFor}-goi-y`} className="text-xs text-muted-foreground">{hint}</p>}
       {children}
-      {error && <p id={`${htmlFor}-loi`} role="alert" className="text-sm text-destructive">{error}</p>}
+      {error
+        ? <p id={`${htmlFor}-loi`} role="alert" className="flex items-start gap-1 text-[13px] text-destructive"><CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{error}</p>
+        : hint && <p id={`${htmlFor}-goi-y`} className="text-[13px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
