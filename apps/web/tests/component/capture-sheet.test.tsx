@@ -50,7 +50,7 @@ describe("CaptureSheet", () => {
     send.mockReturnValue(new Promise((r) => { resolve = r; }));
     render(<CaptureSheet slot={slot} onClose={onClose} />);
     await userEvent.click(screen.getByRole("button", { name: "Chụp ảnh" }));
-    await userEvent.click(screen.getByRole("button", { name: "An toàn" }));
+    await userEvent.click(screen.getByRole("radio", { name: "An toàn" }));
     await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
     expect(screen.getByRole("button", { name: "Đang gửi…" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
