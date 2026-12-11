@@ -15,7 +15,11 @@ test("sidebar theo vai trò: chỉ huy không có nhóm Hệ thống", async ({ 
 test("mục đề xuất có nhãn Đề xuất", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
   await page.goto("/tong-quan");
-  await expect(page.getByRole("link", { name: /Lương.*Đề xuất/ })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(nav.getByRole("link", { name: "Lương" })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Sắp triển khai (4)" }).click();
+  await expect(nav.getByRole("button", { name: "Sắp triển khai (4)" })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Lương" })).toBeVisible();
 });
 
 test("đổi phạm vi được giữ sau khi tải lại", async ({ page }) => {
@@ -48,7 +52,8 @@ test("trang module chưa làm hiển thị đợt dự kiến", async ({ page })
 test("chuyển giao diện tối", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
   await page.goto("/tong-quan");
-  await page.getByRole("button", { name: "Đổi giao diện sáng/tối" }).click();
+  await page.getByTestId("user-menu").click();
+  await page.getByRole("menuitem", { name: "Đổi giao diện sáng/tối" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
 
@@ -58,13 +63,13 @@ test("không cuộn ngang ở 390px", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
   for (const path of ["/tong-quan", "/phan-ca"]) {
     await page.goto(path);
-    await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const m = await overflow();
     expect(m.scrollWidth, `admin ${path}`).toBeLessThanOrEqual(m.innerWidth);
   }
   await loginAs(page, IDS.users.commanderS1);
   await page.goto("/tong-quan");
-  await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const m = await overflow();
   expect(m.scrollWidth, "chỉ huy /tong-quan").toBeLessThanOrEqual(m.innerWidth);
 });

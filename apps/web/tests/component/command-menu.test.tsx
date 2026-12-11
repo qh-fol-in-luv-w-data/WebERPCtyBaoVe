@@ -12,7 +12,7 @@ describe("CommandMenu", () => {
       { id: "e1", label: "Nguyễn Văn Đức", hint: "NV001", href: "/nhan-su/e1", group: "Nhân viên" },
       { id: "e2", label: "Trần Thị Mai", hint: "NV002", href: "/nhan-su/e2", group: "Nhân viên" },
     ]} />);
-    await userEvent.click(screen.getByRole("button", { name: /Tìm nhanh/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Tìm hoặc chuyển trang/ }));
     await userEvent.type(screen.getByPlaceholderText("Tìm nhân viên, mục tiêu hoặc lệnh"), "nguyen duc");
     expect(screen.getByRole("option", { name: /Nguyễn Văn Đức/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Trần Thị Mai/ })).not.toBeInTheDocument();
