@@ -10,6 +10,7 @@ import { getCtx } from "@/lib/data/context";
 import { guardPage } from "@/lib/data/page-guard";
 import { getSiteDetail } from "@/lib/data/sites";
 import { formatDate, formatPercent } from "@/lib/domain/format";
+import { coverageNote } from "@/lib/domain/patrol";
 import { addDays, toVnDate } from "@/lib/domain/time";
 import { addPatrolPointAction } from "../actions";
 import { projectItems, hasActiveProject } from "./project-items";
@@ -33,7 +34,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     <RecordHeader title={d.site.name} subtitle={<><span className="font-mono">{d.site.code}</span> · {d.customer.name}</>}
       meta={[
         { label: "Dự án hiệu lực", value: hasActiveProject(d.project) ? d.project.name : "Chưa có dự án hiệu lực" }, { label: "Chi nhánh", value: d.branch.name }, { label: "Chỉ huy", value: d.commanderName ?? "—" },
-        { label: "Địa chỉ", value: d.site.address }, { label: "Điểm tuần tra", value: String(d.points.length) }, { label: "Tuân thủ 7 ngày", value: formatPercent(d.compliance7d) },
+        { label: "Địa chỉ", value: d.site.address }, { label: "Điểm tuần tra", value: String(d.points.length) }, { label: "Tuân thủ 7 ngày", value: <>{formatPercent(d.compliance7d)}{coverageNote(d.coverage7d) && <span className="ml-1 text-xs font-normal text-muted-foreground">· {coverageNote(d.coverage7d)}</span>}</> },
       ]}
       actions={<Button asChild variant="outline"><Link href={`/tuan-tra?muc-tieu=${d.site.id}`}>Xem lưới tuần tra</Link></Button>} />
   );

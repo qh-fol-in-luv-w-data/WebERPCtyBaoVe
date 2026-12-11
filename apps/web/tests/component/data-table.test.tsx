@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,5 +111,21 @@ describe("DataTable", () => {
     expect(await screen.findByText("25 kết quả")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Chi nhánh" })).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("dt:t:prefs")!)).toEqual({ hidden: { branch: false }, density: "comfortable" });
+  });
+  // Review cuối S4 (1a T10): Enter trên checkbox/nút trong dòng không mở xem nhanh; Enter trên chính dòng thì mở
+  it("Enter trên checkbox trong dòng không mở xem nhanh, Enter trên dòng thì mở", async () => {
+    const onUrlUpdate = vi.fn();
+    render(
+      <DataTable<Row> tableId="t" data={rows} columns={columns} getRowId={(r) => r.id} getSearchText={(r) => r.name} searchPlaceholder="Tìm theo tên"
+        bulkActions={() => <button type="button">Xuất</button>} renderPreview={(r) => <p>Xem nhanh {r.name}</p>} />,
+      { wrapper: withNuqsTestingAdapter({ searchParams: "", onUrlUpdate, hasMemory: true }) },
+    );
+    // Phím Enter nổi bọt từ checkbox lên dòng (Radix Checkbox không tự xử lý Enter)
+    fireEvent.keyDown(within(bodyRows()[0]!).getByRole("checkbox"), { key: "Enter" });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText(/Xem nhanh/)).not.toBeInTheDocument();
+    expect(onUrlUpdate.mock.calls.some(([u]) => String(u.queryString).includes("xem="))).toBe(false);
+    fireEvent.keyDown(bodyRows()[1]!, { key: "Enter" });
+    expect(await screen.findByText(/Xem nhanh Người 2/)).toBeInTheDocument();
   });
 });

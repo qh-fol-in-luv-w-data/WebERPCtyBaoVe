@@ -88,7 +88,9 @@ export function recordProfileExport(ctx: Ctx, raw: unknown): ActionResult<{ id: 
   if (!target) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { customerId: "Khách hàng ngoài phạm vi của bạn" } };
   if (v.projectId && !target.projects.some((p) => p.id === v.projectId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { projectId: "Dự án không thuộc khách hàng đã chọn" } };
   for (const id of v.employeeIds) assertEmployeeInScope(ctx, id);
-  const hiddenGroups = [...v.hiddenGroups, ...(v.showIdNumber ? [] : ["id_number"])];
+  // Người thiếu employee.read_sensitive chỉ có CCCD đã che trong phiếu: ghi đúng sự thật là id_number bị ẩn
+  const showIdNumber = v.showIdNumber && can(ctx.user, "employee.read_sensitive");
+  const hiddenGroups = [...v.hiddenGroups, ...(showIdNumber ? [] : ["id_number"])];
   const record = { id: nextId("px"), exportedBy: ctx.user.id, customerId: v.customerId, projectId: v.projectId, employeeIds: v.employeeIds, hiddenGroups, exportedAt: toIsoVn(ctx.now) };
   ctx.db.exports.push(record);
   for (const id of v.employeeIds) {

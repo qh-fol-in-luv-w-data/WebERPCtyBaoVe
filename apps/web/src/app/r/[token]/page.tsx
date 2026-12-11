@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { DailyReportView } from "@/components/reports/daily-report-view";
-import { buildDailyReportData, resolveAccessToken } from "@/lib/data/reports";
+import { dailyReportDataFor, resolveAccessToken } from "@/lib/data/reports";
 import { getDb, getNow } from "@/lib/mock/store";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,6 @@ export default async function ClientReportPage({ params }: { params: Promise<{ t
   const now = getNow();
   const access = resolveAccessToken(db, token, now);
   if (!access) notFound();
-  const data = buildDailyReportData(db, access.report, now);
+  const data = dailyReportDataFor(db, access.report, now);
   return <DailyReportView data={data} variant="client" linkExpiresAt={access.link.expiresAt} />;
 }

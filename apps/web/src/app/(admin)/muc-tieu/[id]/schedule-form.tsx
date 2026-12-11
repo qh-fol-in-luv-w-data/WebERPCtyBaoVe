@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldRow } from "@/components/patterns/field";
 import { useFormHost } from "@/components/patterns/form-host";
-import { selectClass } from "@/components/patterns/schema-form";
+import { applyServerErrors, selectClass } from "@/components/patterns/schema-form";
 import { formatDate } from "@/lib/domain/format";
 import { generateSlots } from "@/lib/domain/patrol";
 import { patrolScheduleSchema } from "@/lib/domain/patrol-schema";
 import { addPatrolScheduleAction } from "../actions";
 
+const SCHEDULE_FIELD_ORDER = ["patrolPointId", "daysOfWeek", "windowStart", "windowEnd", "intervalMinutes", "graceMinutes", "minPhotos", "checklistTemplateId", "effectiveFrom", "effectiveTo"];
 const DAYS = [{ v: "1", l: "T2" }, { v: "2", l: "T3" }, { v: "3", l: "T4" }, { v: "4", l: "T5" }, { v: "5", l: "T6" }, { v: "6", l: "T7" }, { v: "0", l: "CN" }];
 
 export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId: string; points: { value: string; label: string }[]; checklists: { value: string; label: string }[]; tomorrow: string }) {
@@ -39,7 +40,7 @@ export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId:
 
   const onSubmit = form.handleSubmit(() => start(async () => {
     const res = await addPatrolScheduleAction(siteId, form.getValues());
-    if (!res.ok) { if (res.fieldErrors) for (const [k, m] of Object.entries(res.fieldErrors)) form.setError(k, { message: m }); else toast.error(res.error); return; }
+    if (!res.ok) { if (res.fieldErrors) applyServerErrors(form, res.fieldErrors, SCHEDULE_FIELD_ORDER); else toast.error(res.error); return; }
     toast.success("Đã thêm lịch tuần tra"); close(); router.refresh();
   }));
 

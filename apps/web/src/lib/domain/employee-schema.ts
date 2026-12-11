@@ -134,6 +134,12 @@ export const FIELD_LABEL: Record<string, string> = {
   branchId: "Chi nhánh", jobTitle: "Chức danh", hireDate: "Ngày vào làm",
 };
 
+/** Giá trị nhạy cảm (mã số BHXH, số HĐLĐ) với người thiếu employee.read_sensitive: che toàn bộ ở server, hiện chỗ trống trung tính */
+export const SENSITIVE_MASK = "•••••• (đã ẩn)";
+export function maskSensitive<T extends string | null>(v: T): T | typeof SENSITIVE_MASK {
+  return v ? SENSITIVE_MASK : v;
+}
+
 export function maskIdNumber(v: string): string {
   return v.length < 7 ? v : `${v.slice(0, 3)}${"•".repeat(v.length - 6)}${v.slice(-3)}`;
 }

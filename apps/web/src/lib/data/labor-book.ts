@@ -1,5 +1,5 @@
 import { EDUCATION_LABEL } from "@/lib/domain/employee";
-import { maskIdNumber } from "@/lib/domain/employee-schema";
+import { maskIdNumber, maskSensitive } from "@/lib/domain/employee-schema";
 import { formatDate } from "@/lib/domain/format";
 import { can, inScope } from "@/lib/domain/permissions";
 import type { ID } from "@/lib/domain/types";
@@ -57,9 +57,10 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
           `${EDUCATION_LABEL[e.educationLevel]}${e.professionalLevel ? `, ${e.professionalLevel}` : ""}`,
           cert ? `Chứng chỉ NVBV ${cert.docNo ?? ""}${cert.expiryDate ? ` (hết hạn ${formatDate(cert.expiryDate)})` : ""}`.trim() : NO_DATA,
           e.jobTitle,
-          contract ? `${LABOR_TYPE[contract.laborType]} số ${contract.contractNo}` : NO_DATA,
+          // Số HĐLĐ và mã số BHXH chỉ hiện với người có employee.read_sensitive (áp dụng cả CSV vì dùng chung dòng này)
+          contract ? `${LABOR_TYPE[contract.laborType]} số ${sensitive ? contract.contractNo : maskSensitive(contract.contractNo)}` : NO_DATA,
           formatDate(e.hireDate),
-          e.socialInsuranceNo ? `Có – mã số ${e.socialInsuranceNo}` : "Chưa tham gia",
+          e.socialInsuranceNo ? `Có – mã số ${sensitive ? e.socialInsuranceNo : maskSensitive(e.socialInsuranceNo)}` : "Chưa tham gia",
           NO_DATA, NO_DATA, NO_DATA, NO_DATA,
           courses.length ? courses.map((c) => `${c.courseName} (${formatDate(c.completedAt!)})`).join("; ") : NO_DATA,
           disciplines.length ? disciplines.map((d) => `${d.title} (${formatDate(d.eventDate)}${d.decisionNo ? `, QĐ ${d.decisionNo}` : ""})`).join("; ") : "Không",

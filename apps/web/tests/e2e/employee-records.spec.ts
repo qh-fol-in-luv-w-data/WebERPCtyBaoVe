@@ -57,6 +57,8 @@ test("tuân thủ: hạn chứng chỉ còn 20 ngày + xóa giấy khám → chi
   await page.getByRole("tab", { name: "Hồ sơ & tuân thủ" }).click();
   await page.locator("#giay-to-dinh-kem").getByRole("button", { name: "Xóa Giấy khám sức khỏe" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Xóa giấy tờ" }).click();
+  // Review cuối S10 (M10): dòng giấy tờ bị gỡ → focus về tiêu đề nhóm "Giấy tờ đính kèm"
+  await expect(page.getByRole("heading", { name: "Giấy tờ đính kèm" })).toBeFocused();
   const check = page.locator("#tuan-thu");
   await expect(check.getByText("Giấy khám sức khỏe: chưa đạt")).toBeAttached();
   await expect(check.getByText("Chưa nộp")).toBeVisible();

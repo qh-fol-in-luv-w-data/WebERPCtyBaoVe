@@ -31,6 +31,8 @@ test("quản lý duyệt báo cáo s-02 → tạo link gửi KH → thu hồi", 
   await links.getByRole("button", { name: "Thu hồi" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Thu hồi link" }).click();
   await expect(links.getByText("Đã thu hồi")).toBeVisible();
+  // Review cuối S10 (M10): nút Thu hồi biến mất → focus về tiêu đề nhóm, không rơi về body
+  await expect(page.getByRole("heading", { name: "Link đã gửi khách hàng" })).toBeFocused();
 });
 
 test("chỉ huy xem được báo cáo mục tiêu mình nhưng không có nút duyệt", async ({ page }) => {

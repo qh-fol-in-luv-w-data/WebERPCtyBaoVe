@@ -94,6 +94,33 @@ describe("flushQueue", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  // Review cuối I2: phản hồi không phải của app (captive portal, proxy) không được xóa ảnh
+  it.each([
+    ["200 text/html (captive portal)", () => new Response("<html><body>Đăng nhập Wi-Fi</body></html>", { status: 200, headers: { "Content-Type": "text/html" } })],
+    ["413 không phải JSON (proxy)", () => new Response("Request Entity Too Large", { status: 413, headers: { "Content-Type": "text/html" } })],
+    ["429 quá tải", () => json(429, { error: "Too Many Requests" })],
+    ["408 hết thời gian", () => new Response("timeout", { status: 408 })],
+    ["404 không phải JSON", () => new Response("Not Found", { status: 404 })],
+    ["409 JSON không có mã của app", () => json(409, { message: "conflict" })],
+  ])("%s: giữ pending kèm ảnh, lần sau gửi lại", async (_label, make) => {
+    await putItem(mkItem("a-00000001", "2026-12-10T21:32:00+07:00"));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => make()));
+    await flushQueue("u1");
+    const item = (await listItems())[0]!;
+    expect(item).toMatchObject({ state: "pending" });
+    expect(item.payload?.clientId).toBe("a-00000001");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(201, { status: "on_time" })));
+    await flushQueue("u1");
+    expect((await listItems())[0]).toMatchObject({ state: "sent", status: "on_time" });
+  });
+
+  it.each([[409, "REPORT_LOCKED"], [409, "CLIENT_ID_CONFLICT"], [409, "TOO_LATE"]])("%i %s (mã của app): lỗi cuối, rejected", async (status, code) => {
+    await putItem(mkItem("a-00000001", "2026-12-10T21:32:00+07:00"));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(status, { code, error: "Thông báo server" })));
+    await flushQueue("u1");
+    expect((await listItems())[0]).toMatchObject({ state: "rejected", error: "Thông báo server" });
+  });
+
   it("OWNER_MISMATCH (409): giữ pending, dừng flush, gửi kèm X-Queue-Owner, báo tải lại trang", async () => {
     await putItem(mkItem("a-00000001", "2026-12-10T21:32:00+07:00"));
     await putItem(mkItem("b-00000002", "2026-12-10T21:33:00+07:00"));
@@ -146,6 +173,12 @@ describe("sendSubmission", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(409, { code: "OWNER_MISMATCH", error: "x" })));
     expect(await sendSubmission(p, { pointLabel: "A", ownerId: "u1" })).toMatchObject({ kind: "rejected", code: "OWNER_MISMATCH", error: "Phiên đăng nhập đã đổi — tải lại trang." });
     expect((await listItems())[0]).toMatchObject({ state: "pending", ownerId: "u1" });
+  });
+  it("200 text/html (captive portal) khi gửi trực tiếp: queued, không mất ảnh", async () => {
+    setOnline(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } })));
+    expect(await sendSubmission(p, { pointLabel: "A", ownerId: "u1" })).toEqual({ kind: "queued" });
+    expect((await listItems())[0]).toMatchObject({ state: "pending", clientId: p.clientId });
   });
   it("4xx nghiệp vụ: trả rejected, không đưa vào hàng đợi", async () => {
     setOnline(true);

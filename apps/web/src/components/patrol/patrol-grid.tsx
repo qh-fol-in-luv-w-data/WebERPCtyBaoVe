@@ -36,7 +36,7 @@ export function PatrolGrid({ board, variant, hrefFor }: { board: GridBoard; vari
         <thead>
           <tr>
             <th scope="col" className="sticky left-0 z-10 bg-card pr-3 text-left font-medium text-muted-foreground">Điểm tuần tra</th>
-            {board.columns.map((c) => <th key={c} scope="col" className="w-7 text-center font-mono font-normal text-muted-foreground">{c}</th>)}
+            {board.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className="w-7 text-center font-mono font-normal text-muted-foreground">{c}</th>)}
           </tr>
         </thead>
         <tbody>

@@ -4,6 +4,7 @@ import type {
   Employee, EmployeeContact, EmployeeDocument, ISODate, Incident, LaborContract, PatrolPoint, PatrolSchedule, PatrolSlot,
   PatrolSubmission, ProfileExport, Project, ProjectSite, Qualification, Site, SiteAssignment,
 } from "@/lib/domain/types";
+import type { DailyReportData } from "@/lib/data/reports";
 import { createSeedData } from "./seed";
 
 export interface Db {
@@ -14,6 +15,8 @@ export interface Db {
   users: AppUser[]; patrolPoints: PatrolPoint[]; checklists: ChecklistTemplate[]; schedules: PatrolSchedule[];
   slots: PatrolSlot[]; slotDates: Set<string>; submissions: PatrolSubmission[]; incidents: Incident[];
   dailyReports: DailyReport[]; accessLinks: AccessLink[]; audit: AuditEntry[]; exports: ProfileExport[];
+  /** Số liệu báo cáo chốt lúc duyệt, theo id báo cáo (báo cáo seed đã duyệt không có bản chốt: tính từ dữ liệu, vốn đã bị khóa nộp) */
+  reportSnapshots: Record<string, DailyReportData>;
 }
 
 const g = globalThis as unknown as { __weberpDb?: Db };
@@ -49,8 +52,8 @@ export function nextId(prefix: string): string {
   return `${prefix}-${db.seq}`;
 }
 
-export function ensureSlotsFor(date: ISODate): void {
-  const db = getDb();
+/** Sinh ô cho mọi lịch vào ngày `date` (một lần mỗi ngày; luật I4 trong generateSlots: không sinh trước effectiveFrom/createdAt) */
+export function ensureSlotsFor(date: ISODate, db: Db = getDb()): void {
   if (db.slotDates.has(date)) return;
   for (const sch of db.schedules) db.slots.push(...generateSlots(sch, date));
   db.slotDates.add(date);

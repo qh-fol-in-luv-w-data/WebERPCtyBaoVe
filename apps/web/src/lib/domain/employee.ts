@@ -1,3 +1,4 @@
+import { SENSITIVE_MASK } from "./employee-schema";
 import { formatDate } from "./format";
 import { diffDays } from "./time";
 import type { EducationLevel, Employee, EmployeeDocument, EmployeeStatus, ISODate, LaborContract, Qualification } from "./types";
@@ -53,8 +54,10 @@ export interface ComplianceItem {
 /** Điều kiện nhân viên bảo vệ theo NĐ 96/2016 (sửa đổi 56/2023, 58/2026) – xem docs/ui-ux/ia-research.md [VN-7] */
 export function guardCompliance(input: {
   employee: Employee; qualifications: Qualification[]; documents: EmployeeDocument[]; contracts: LaborContract[]; today: ISODate;
+  /** Người xem thiếu employee.read_sensitive: không đưa số HĐLĐ vào kết quả */
+  hideContractNo?: boolean;
 }): ComplianceItem[] {
-  const { employee: e, qualifications, documents, contracts, today } = input;
+  const { employee: e, qualifications, documents, contracts, today, hideContractNo = false } = input;
   const age = ageOn(e.dob, today);
   const eduOk = EDUCATION_RANK.indexOf(e.educationLevel) >= EDUCATION_RANK.indexOf("lower_secondary");
   // Điều kiện tính theo giấy tờ đã nộp (tài liệu đính kèm), không theo ô "ngày khám" ở tab Cá nhân
@@ -64,7 +67,8 @@ export function guardCompliance(input: {
     .filter((q) => q.qualType === "security_guard_cert")
     .sort((a, b) => (b.expiryDate ?? "").localeCompare(a.expiryDate ?? ""))[0];
   const cs = certStatus(guardCert?.expiryDate, today);
-  const activeContract = contracts.find((c) => c.status === "active");
+  // Hợp đồng ghi "active" nhưng đã quá ngày kết thúc thì không còn hiệu lực
+  const activeContract = contracts.find((c) => c.status === "active" && (c.effectiveTo === null || c.effectiveTo >= today));
 
   const certDetail =
     cs === "none" ? "Chưa có chứng chỉ" :
@@ -78,6 +82,6 @@ export function guardCompliance(input: {
     { key: "health_check", label: "Giấy khám sức khỏe", ok: Boolean(healthDoc), detail: !healthDoc ? "Chưa nộp" : healthDoc.issueDate ? `Khám ngày ${formatDate(healthDoc.issueDate)}` : "Đã nộp" },
     { key: "background", label: "Lý lịch tư pháp / bản khai lý lịch", ok: hasBackground, detail: hasBackground ? "Đã nộp" : "Chưa nộp" },
     { key: "guard_cert", label: "Chứng chỉ nghiệp vụ bảo vệ còn hạn", ok: cs === "valid" || cs === "expiring", detail: certDetail },
-    { key: "labor_contract", label: "Đã ký hợp đồng lao động", ok: Boolean(activeContract), detail: activeContract ? activeContract.contractNo : "Chưa có hợp đồng hiệu lực" },
+    { key: "labor_contract", label: "Đã ký hợp đồng lao động", ok: Boolean(activeContract), detail: activeContract ? (hideContractNo ? SENSITIVE_MASK : activeContract.contractNo) : "Chưa có hợp đồng hiệu lực" },
   ];
 }

@@ -30,11 +30,24 @@ export function buildSiteBoard(db: Db, siteId: ID, date: ISODate, now: Date, sub
   const site = db.sites.find((s) => s.id === siteId);
   if (!site) throw new NotFoundError("Không tìm thấy mục tiêu.");
   const slots = db.slots.filter((s) => s.siteId === siteId && s.slotDate === date).sort((a, b) => a.opensAt.localeCompare(b.opensAt));
-  const columns = [...new Set(slots.map((s) => formatTime(s.opensAt)))];
-  const rows: BoardRow[] = db.patrolPoints.filter((p) => p.siteId === siteId && p.active).map((point) => ({
+  // Dựng ô theo từng slot, không theo nhãn giờ: nếu một điểm có hai ô cùng nhãn HH:mm (lịch trùng còn sót) thì
+  // nhãn đó có nhiều cột, mỗi ô một cột – không bao giờ ẩn ô khỏi lưới/KPI/báo cáo
+  const points = db.patrolPoints.filter((p) => p.siteId === siteId && p.active);
+  const labels = [...new Set(slots.map((s) => formatTime(s.opensAt)))];
+  const byPointLabel = new Map<string, PatrolSlot[]>();
+  for (const s of slots) {
+    const key = `${s.patrolPointId}|${formatTime(s.opensAt)}`;
+    byPointLabel.set(key, [...(byPointLabel.get(key) ?? []), s]);
+  }
+  const columnKeys = labels.flatMap((label) => {
+    const width = Math.max(1, ...points.map((p) => byPointLabel.get(`${p.id}|${label}`)?.length ?? 0));
+    return Array.from({ length: width }, (_, i) => ({ label, i }));
+  });
+  const columns = columnKeys.map((c) => c.label);
+  const rows: BoardRow[] = points.map((point) => ({
     point,
-    cells: columns.map((col) => {
-      const slot = slots.find((s) => s.patrolPointId === point.id && formatTime(s.opensAt) === col);
+    cells: columnKeys.map(({ label, i }) => {
+      const slot = byPointLabel.get(`${point.id}|${label}`)?.[i];
       return slot ? { slotId: slot.id, status: computeSlotStatus(slot, subs.get(slot.id), now), opensAt: slot.opensAt, dueAt: slot.dueAt } : null;
     }),
   }));

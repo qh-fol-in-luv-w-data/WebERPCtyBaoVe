@@ -1,6 +1,6 @@
 import { certStatus, formatTenure, guardCompliance, type CertStatus } from "@/lib/domain/employee";
 import {
-  FIELD_LABEL, SECTION_LABEL, SECTION_SCHEMAS, conductSchema, createEmployeeSchema, maskIdNumber, qualificationSchema, type SectionKey,
+  FIELD_LABEL, SECTION_LABEL, SECTION_SCHEMAS, conductSchema, createEmployeeSchema, maskIdNumber, maskSensitive, qualificationSchema, type SectionKey,
 } from "@/lib/domain/employee-schema";
 import { can, inScope, ROLE_LABEL } from "@/lib/domain/permissions";
 import { toVnDate } from "@/lib/domain/time";
@@ -33,7 +33,10 @@ export interface EmployeeDetail {
 }
 
 const pad4 = (n: number) => String(n).padStart(4, "0");
-const show = (k: string, v: unknown) => (v === null || v === undefined || v === "" ? "(trống)" : `"${k === "idNumber" ? maskIdNumber(String(v)) : String(v)}"`);
+/** Giá trị nhạy cảm không bao giờ ghi nguyên văn vào audit: CCCD che giữa, mã số BHXH che toàn bộ */
+const maskAuditValue = (k: string, v: string) => (k === "idNumber" ? maskIdNumber(v) : k === "socialInsuranceNo" ? maskSensitive(v) : v);
+const show = (k: string, v: unknown) => (v === null || v === undefined || v === "" ? "(trống)" : `"${maskAuditValue(k, String(v))}"`);
+const maskDocument = (d: EmployeeDocument): EmployeeDocument => (d.docType === "id_card" && d.docNo ? { ...d, docNo: maskIdNumber(d.docNo) } : d);
 
 export function isGuardEmployee(db: Db, e: Employee): boolean {
   return db.assignments.some((a) => a.employeeId === e.id) || /bảo vệ|chỉ huy/i.test(e.jobTitle);
@@ -45,9 +48,9 @@ function latestGuardCert(db: Db, employeeId: ID): Qualification | null {
     .sort((a, b) => (b.expiryDate ?? "").localeCompare(a.expiryDate ?? ""))[0] ?? null;
 }
 
-function complianceOf(db: Db, e: Employee, today: ISODate) {
+function complianceOf(db: Db, e: Employee, today: ISODate, hideContractNo = true) {
   return guardCompliance({
-    employee: e, today,
+    employee: e, today, hideContractNo,
     qualifications: db.qualifications.filter((q) => q.employeeId === e.id),
     documents: db.documents.filter((d) => d.employeeId === e.id),
     contracts: db.laborContracts.filter((c) => c.employeeId === e.id),
@@ -114,7 +117,8 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
   const account = e.userId ? db.users.find((u) => u.id === e.userId) : undefined;
   const names = userNames(db);
   return {
-    employee: sensitive ? e : { ...e, idNumber: maskIdNumber(e.idNumber) }, branch: db.branches.find((b) => b.id === e.branchId)!, site, project,
+    // Người thiếu employee.read_sensitive: CCCD che giữa, mã số BHXH và số HĐLĐ che toàn bộ – giá trị thật không rời server
+    employee: sensitive ? e : { ...e, idNumber: maskIdNumber(e.idNumber), socialInsuranceNo: maskSensitive(e.socialInsuranceNo) }, branch: db.branches.find((b) => b.id === e.branchId)!, site, project,
     commanderName: commanderAssignment ? db.employees.find((x) => x.id === commanderAssignment.employeeId)?.fullName ?? null : null,
     history,
     emergency: db.employeeContacts.find((c) => c.employeeId === id && c.kind === "emergency") ?? null,
@@ -123,8 +127,8 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
     courses: db.courseResults.filter((c) => c.employeeId === id),
     rewards: conduct.filter((c) => c.kind === "reward"), disciplines: conduct.filter((c) => c.kind === "discipline"),
     contracts: sensitive ? db.laborContracts.filter((c) => c.employeeId === id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)) : null,
-    compliance: complianceOf(db, e, today), isGuard: isGuardEmployee(db, e),
-    documents: db.documents.filter((d) => d.employeeId === id),
+    compliance: complianceOf(db, e, today, !sensitive), isGuard: isGuardEmployee(db, e),
+    documents: db.documents.filter((d) => d.employeeId === id).map((d) => (sensitive ? d : maskDocument(d))),
     exports: db.exports.filter((x) => x.employeeIds.includes(id)).sort((a, b) => b.exportedAt.localeCompare(a.exportedAt)).map((x) => ({
       id: x.id, exportedAt: x.exportedAt, exportedByName: names[x.exportedBy] ?? x.exportedBy,
       customerName: db.customers.find((c) => c.id === x.customerId)?.name ?? "", projectName: x.projectId ? db.projects.find((p) => p.id === x.projectId)?.name ?? null : null,
@@ -176,8 +180,13 @@ export function createEmployee(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; c
   return { ok: true, data: { id, code } };
 }
 
+export const INVALID_SECTION_MESSAGE = "Phần hồ sơ không hợp lệ.";
+/** section đến từ client (server action): chỉ nhận khóa có thật trong SECTION_SCHEMAS (không nhận __proto__, constructor...) */
+export const isSectionKey = (section: unknown): section is SectionKey => typeof section === "string" && Object.hasOwn(SECTION_SCHEMAS, section);
+
 export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw: unknown): ActionResult {
   requirePerm(ctx, "employee.write");
+  if (!isSectionKey(section)) return { ok: false, error: INVALID_SECTION_MESSAGE };
   if (section === "idDocs") requirePerm(ctx, "employee.read_sensitive");
   const e = assertEmployeeInScope(ctx, id);
   const { db } = ctx;
@@ -207,7 +216,7 @@ export function updateEmployeeSection(ctx: Ctx, id: ID, section: SectionKey, raw
   }
   if (!d.changed.length) return { ok: true, data: undefined };
   const fieldText = d.changed.map((k) => `${FIELD_LABEL[k] ?? k} ${show(k, d.before[k])} → ${show(k, d.after[k])}`).join("; ");
-  const mask = (o: Record<string, unknown>) => ("idNumber" in o ? { ...o, idNumber: maskIdNumber(String(o.idNumber)) } : o);
+  const mask = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? maskAuditValue(k, v) : v]));
   recordAudit(db, { userId: ctx.user.id, action: "employee.update", entityType: "employee", entityId: id, summary: `Sửa ${SECTION_LABEL[section]}: ${fieldText}`, before: mask(d.before), after: mask(d.after) });
   return { ok: true, data: undefined };
 }
@@ -267,6 +276,6 @@ export function removeDocument(ctx: Ctx, employeeId: ID, documentId: ID): Action
   const idx = ctx.db.documents.findIndex((d) => d.id === documentId && d.employeeId === employeeId);
   if (idx < 0) throw new NotFoundError("Không tìm thấy giấy tờ.");
   const [doc] = ctx.db.documents.splice(idx, 1);
-  recordAudit(ctx.db, { userId: ctx.user.id, action: "document.delete", entityType: "employee", entityId: employeeId, summary: `Xóa giấy tờ: ${DOC_LABEL[doc!.docType]}`, before: doc, after: null });
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "document.delete", entityType: "employee", entityId: employeeId, summary: `Xóa giấy tờ: ${DOC_LABEL[doc!.docType]}`, before: maskDocument(doc!), after: null });
   return { ok: true, data: undefined };
 }

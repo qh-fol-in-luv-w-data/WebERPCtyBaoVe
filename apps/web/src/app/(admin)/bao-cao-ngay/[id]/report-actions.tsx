@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Field } from "@/components/patterns/field";
 import { selectClass } from "@/components/patterns/schema-form";
+import { focusSectionHeading } from "@/components/patterns/section-card";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { formatDateTime } from "@/lib/domain/format";
 import type { LinkRow } from "@/lib/data/reports";
@@ -97,7 +98,7 @@ export function LinkList({ reportId, links, canManage }: { reportId: string; lin
             {canManage && l.state === "active" && (
               <ConfirmDialog trigger={<Button variant="ghost" size="sm">Thu hồi</Button>} title="Thu hồi link?" destructive confirmLabel="Thu hồi link"
                 description="Khách hàng mở link sẽ thấy “Link không còn hiệu lực”. Không hoàn tác được; cần gửi link mới nếu muốn khách xem lại."
-                onConfirm={() => start(async () => { const res = await revokeReportLinkAction(reportId, l.id); if (res.ok) { toast.success("Đã thu hồi link"); router.refresh(); } else toast.error(res.error); })} />
+                onConfirm={() => start(async () => { const res = await revokeReportLinkAction(reportId, l.id); if (res.ok) { toast.success("Đã thu hồi link"); focusSectionHeading("link-gui-kh"); router.refresh(); } else toast.error(res.error); })} />
             )}
           </span>
         </li>

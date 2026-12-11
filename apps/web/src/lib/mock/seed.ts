@@ -1,4 +1,4 @@
-import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
+import { addDays, toIsoVn, toVnDate, vnDateTime } from "@/lib/domain/time";
 import { generateSlots } from "@/lib/domain/patrol";
 import type {
   AppUser, ChecklistTemplate, Employee, EmployeeDocument, PatrolPoint, PatrolSchedule, PatrolSubmission, Qualification, SiteAssignment,
@@ -17,6 +17,10 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
   const today = toVnDate(now);
   const yesterday = addDays(today, -1);
   const S = IDS.sites;
+  // Seed chỉ có ô/bài nộp cho hôm qua và hôm nay → lịch seed coi như tạo từ đầu ngày sớm nhất có dữ liệu,
+  // để ngày trước đó không sinh ô "bỏ sót" giả khi xem lưới hoặc tính khoảng 7/30 ngày (Ruling F-4)
+  const SEED_SLOT_DATES = [yesterday, today];
+  const seedFrom = toIsoVn(vnDateTime(SEED_SLOT_DATES[0]!, "00:00"));
 
   const db: Db = {
     now, seq: 1000,
@@ -55,7 +59,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     ],
     employees: [], employeeContacts: [], qualifications: [], documents: [], assignments: [], conduct: [], laborContracts: [], courseResults: [],
     users: [], patrolPoints: [], checklists: [], schedules: [], slots: [], slotDates: new Set(), submissions: [], incidents: [],
-    dailyReports: [], accessLinks: [], audit: [], exports: [],
+    dailyReports: [], accessLinks: [], audit: [], exports: [], reportSnapshots: {},
   };
 
   const projectOf = (siteId: string) => db.projectSites.find((ps) => ps.siteId === siteId)!.projectId;
@@ -194,7 +198,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     pointNames.forEach((name, pi) => {
       const pt: PatrolPoint = { id: `pt-${si + 1}-${pi + 1}`, siteId: site.id, code: `${site.code}-P${pi + 1}`, name, instruction: `Kiểm tra ${name.toLowerCase()}, chụp toàn cảnh khu vực.`, active: true };
       db.patrolPoints.push(pt);
-      const base = { projectId: projectOf(site.id), siteId: site.id, patrolPointId: pt.id, checklistTemplateId: checklist.id, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], graceMinutes: 10, minPhotos: 1, effectiveFrom: "2026-01-01", effectiveTo: null };
+      const base = { projectId: projectOf(site.id), siteId: site.id, patrolPointId: pt.id, checklistTemplateId: checklist.id, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], graceMinutes: 10, minPhotos: 1, effectiveFrom: "2026-01-01", effectiveTo: null, createdAt: seedFrom };
       const schedules: PatrolSchedule[] = [
         { ...base, id: `sch-${pt.id}-dem`, windowStart: "22:00", windowEnd: "06:00", intervalMinutes: 60 },
         { ...base, id: `sch-${pt.id}-ngay`, windowStart: "06:00", windowEnd: "22:00", intervalMinutes: 120 },
@@ -203,7 +207,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     });
   });
 
-  for (const date of [yesterday, today]) {
+  for (const date of SEED_SLOT_DATES) {
     for (const sch of db.schedules) db.slots.push(...generateSlots(sch, date));
     db.slotDates.add(date);
   }

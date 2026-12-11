@@ -50,6 +50,14 @@ describe("guardCompliance", () => {
     expect(byKey.guard_cert!.ok).toBe(false);
     expect(byKey.guard_cert!.detail).toContain("Hết hạn");
   });
+  // Review cuối S2 (1a T3): hợp đồng ghi "active" nhưng đã quá effectiveTo không còn hiệu lực
+  it("hợp đồng đã quá ngày kết thúc không tính là hợp đồng hiệu lực; còn hạn hoặc không thời hạn thì tính", () => {
+    const run = (contracts: LaborContract[]) => guardCompliance({ employee: baseEmployee, qualifications: [], documents: [], contracts, today }).find((i) => i.key === "labor_contract")!;
+    expect(run([{ ...contract, effectiveTo: "2026-12-09" }])).toMatchObject({ ok: false, detail: "Chưa có hợp đồng hiệu lực" });
+    expect(run([{ ...contract, effectiveTo: "2026-12-10" }]).ok).toBe(true);
+    expect(run([{ ...contract, effectiveTo: null }]).ok).toBe(true);
+    expect(run([{ ...contract, effectiveTo: "2026-12-09" }, { ...contract, id: "c2", contractNo: "HĐLĐ-002", effectiveFrom: "2026-12-10", effectiveTo: null }])).toMatchObject({ ok: true, detail: "HĐLĐ-002" });
+  });
   it("trình độ tiểu học không đạt (yêu cầu THCS)", () => {
     const items = guardCompliance({ employee: { ...baseEmployee, educationLevel: "primary" }, qualifications: [], documents: [], contracts: [], today });
     expect(items.find((i) => i.key === "education")!.ok).toBe(false);
