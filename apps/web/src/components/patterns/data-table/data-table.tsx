@@ -198,7 +198,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
               <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}
                 className={cn(rowH, renderPreview && "cursor-pointer")}
                 onClick={renderPreview ? () => void setUrl({ xem: row.id }) : undefined}
-                onKeyDown={renderPreview ? (e) => { if (e.key === "Enter") void setUrl({ xem: row.id }); } : undefined}
+                // Chỉ Enter trên chính dòng mới mở xem nhanh; Enter trên checkbox/nút bên trong giữ hành vi riêng
+                onKeyDown={renderPreview ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) void setUrl({ xem: row.id }); } : undefined}
                 tabIndex={renderPreview ? 0 : undefined}>
                 {row.getVisibleCells().map((cell) => <TableCell key={cell.id} className="py-1.5">{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
               </TableRow>
