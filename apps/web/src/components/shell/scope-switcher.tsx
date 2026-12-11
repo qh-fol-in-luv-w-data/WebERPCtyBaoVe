@@ -12,7 +12,7 @@ export function ScopeSwitcher({ options, value }: { options: ScopeOption[]; valu
   const groups = ["Công ty", "Chi nhánh", "Mục tiêu"] as const;
   return (
     <Select value={value} disabled={pending} onValueChange={(key) => start(async () => { await setViewScope(key); router.refresh(); })}>
-      <SelectTrigger aria-label="Phạm vi dữ liệu" className="h-10 min-w-0 flex-1 @4xl:h-8 @4xl:w-[15rem] @4xl:flex-none"><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Phạm vi dữ liệu" className="h-9 w-full justify-between bg-card"><SelectValue /></SelectTrigger>
       <SelectContent>
         {groups.map((g) => {
           const items = options.filter((o) => o.group === g);

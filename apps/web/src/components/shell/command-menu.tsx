@@ -30,9 +30,9 @@ export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; e
   const go = (href: string) => { setOpen(false); router.push(href); };
   return (
     <>
-      <Button variant="outline" size="sm" aria-label="Tìm nhanh" className="size-10 shrink-0 gap-2 px-0 text-muted-foreground @4xl:h-8 @4xl:w-auto @4xl:px-3" onClick={() => setOpen(true)}>
-        <Search aria-hidden className="size-4" /><span className="hidden @4xl:inline">Tìm nhanh</span>
-        <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[11px] @4xl:inline">Ctrl K</kbd>
+      <Button variant="outline" className="h-8 w-[15rem] justify-start gap-2 text-muted-foreground max-sm:w-8 max-sm:justify-center max-sm:px-0" onClick={() => setOpen(true)}>
+        <Search aria-hidden className="size-4" /><span className="max-sm:sr-only">Tìm hoặc chuyển trang</span>
+        <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[11px] max-sm:hidden">Ctrl K</kbd>
       </Button>
       <CommandDialog filter={viFilter} open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu hoặc chạy lệnh">
         <CommandInput placeholder="Tìm nhân viên, mục tiêu hoặc lệnh" />

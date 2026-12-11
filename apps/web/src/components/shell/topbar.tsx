@@ -1,25 +1,31 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { Separator } from "@/components/ui/separator";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CommandMenu, type CommandAction, type CommandEntity } from "./command-menu";
 import { findNav, type NavGroupData } from "./nav-config";
-import { ScopeSwitcher, type ScopeOption } from "./scope-switcher";
-import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 
-export function Topbar(props: { nav: NavGroupData[]; scopeOptions: ScopeOption[]; scopeValue: string; entities: CommandEntity[]; actions: CommandAction[]; userName: string; roleLabel: string }) {
+export function Topbar(props: { nav: NavGroupData[]; entities: CommandEntity[]; actions: CommandAction[]; userName: string; roleLabel: string }) {
   const pathname = usePathname();
   const current = findNav(pathname);
+  const parent = current ? props.nav.find((g) => g.label && g.items.some((i) => i.href === current.href))?.label : null;
   return (
-    <header className="@container sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="@container sticky top-0 z-20 flex h-[52px] items-center gap-2 border-b bg-background px-3">
       <SidebarTrigger aria-label="Thu gọn/mở thanh bên" className="size-10 shrink-0 @4xl:size-7" />
-      <Separator orientation="vertical" className="h-5 shrink-0" />
-      <span className="hidden truncate text-sm font-medium sm:inline">{current?.title ?? ""}</span>
-      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-        <ScopeSwitcher options={props.scopeOptions} value={props.scopeValue} />
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
+          {parent && (
+            <>
+              <BreadcrumbItem className="hidden text-muted-foreground sm:inline-flex">{parent}</BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden sm:block" />
+            </>
+          )}
+          <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="hidden truncate sm:inline">{current?.title ?? ""}</BreadcrumbPage></BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
         <CommandMenu nav={props.nav} entities={props.entities} actions={props.actions} />
-        <ThemeToggle />
         <UserMenu name={props.userName} roleLabel={props.roleLabel} />
       </div>
     </header>

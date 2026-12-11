@@ -26,9 +26,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
   return (
     <SidebarProvider>
-      <AppSidebar groups={nav} />
+      <AppSidebar groups={nav} scopeOptions={scopeOptions(db, user)} scopeValue={scopeKey(scope)} />
       <SidebarInset>
-        <Topbar nav={nav} scopeOptions={scopeOptions(db, user)} scopeValue={scopeKey(scope)} entities={entities} actions={actions} userName={user.displayName} roleLabel={ROLE_LABEL[user.role]} />
+        <Topbar nav={nav} entities={entities} actions={actions} userName={user.displayName} roleLabel={ROLE_LABEL[user.role]} />
         <main id="noi-dung" className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 md:p-6">{children}</main>
       </SidebarInset>
     </SidebarProvider>

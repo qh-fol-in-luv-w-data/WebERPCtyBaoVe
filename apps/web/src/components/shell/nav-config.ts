@@ -61,3 +61,9 @@ export function toNavData(groups: NavGroup[]): NavGroupData[] {
 export function iconFor(href: string): LucideIcon {
   return NAV.flatMap((g) => g.items).find((i) => i.href === href)!.icon;
 }
+
+/** Tách mục `proposed` ra nhóm gập "Sắp triển khai" (spec 3.1). NAV giữ nguyên; nhóm chỉ còn mục đề xuất thì bỏ. */
+export function splitProposed(groups: NavGroupData[]): { main: NavGroupData[]; proposed: NavItemData[] } {
+  const main = groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.proposed) })).filter((g) => g.items.length > 0);
+  return { main, proposed: groups.flatMap((g) => g.items.filter((i) => i.proposed)) };
+}
