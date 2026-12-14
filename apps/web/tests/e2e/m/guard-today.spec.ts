@@ -28,12 +28,12 @@ test("bảo vệ đăng nhập app → Hôm nay có 4 ô cần chụp, ô kế t
   await expect(page.locator('[data-testid="o-tuan-tra"][data-state="upcoming"]').first()).toContainText("Chưa tới giờ");
 });
 
-test("tab Lịch ca và Học tập báo đợt triển khai; Tài khoản có đăng xuất", async ({ page }) => {
+test("tab Lịch ca báo đợt triển khai, Học tập mở danh sách khóa; Tài khoản có đăng xuất", async ({ page }) => {
   await loginAs(page, IDS.users.guardS1);
   await page.goto("/m/lich-ca");
   await expect(page.getByText("Lịch ca thuộc đợt 3")).toBeVisible();
   await page.goto("/m/hoc-tap");
-  await expect(page.getByText("Học tập thuộc đợt 2")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Học tập" })).toBeVisible();
   await page.goto("/m/tai-khoan");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/m\/dang-nhap$/);
