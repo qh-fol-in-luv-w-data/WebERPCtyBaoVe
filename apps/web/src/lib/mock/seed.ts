@@ -7,6 +7,7 @@ import { DEMO_SEED, DEMO_TOKENS, IDS } from "./fixtures";
 import { DAN_TOC, DEM_NAM, DEM_NU, HO, KHEN_THUONG, KY_LUAT, NHOM_MAU, TEN_NAM, TEN_NU, TINH } from "./names";
 import { placeholderPhoto, sha256Hex } from "./photo";
 import { createRng } from "./prng";
+import { seedDot2, type LegacyCourseResult } from "./seed-dot2";
 import type { Db } from "./store";
 
 const pad = (n: number, w = 4) => String(n).padStart(w, "0");
@@ -57,10 +58,15 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
       { projectId: IDS.projects.p2, siteId: S.s4, fromDate: "2026-01-01", toDate: null },
       { projectId: IDS.projects.p3, siteId: S.s5, fromDate: "2026-01-01", toDate: null },
     ],
-    employees: [], employeeContacts: [], qualifications: [], documents: [], assignments: [], conduct: [], laborContracts: [], courseResults: [],
+    employees: [], employeeContacts: [], qualifications: [], documents: [], assignments: [], conduct: [], laborContracts: [],
     users: [], patrolPoints: [], checklists: [], schedules: [], slots: [], slotDates: new Set(), submissions: [], incidents: [],
     dailyReports: [], accessLinks: [], audit: [], exports: [], reportSnapshots: {},
+    actionItems: [], weeklyTemplates: [], weeklyReports: [], trainingPaths: [], trainingCourses: [], lessons: [], quizzes: [],
+    enrollments: [], lessonProgress: [], quizAttempts: [], surveyTemplates: [], surveySchedules: [], surveyInvitations: [], surveyResponses: [],
+    outbox: [],
   };
+  // Kết quả khóa học của Đợt 1: vẫn sinh ở đây (giữ nguyên thứ tự gọi RNG), seedDot2 chuyển thành CourseEnrollment (Q14)
+  const legacyResults: LegacyCourseResult[] = [];
 
   const projectOf = (siteId: string) => db.projectSites.find((ps) => ps.siteId === siteId)!.projectId;
   const branchOf = (siteId: string) => db.sites.find((s) => s.id === siteId)!.branchId;
@@ -135,10 +141,10 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
       }
     }
 
-    for (const [code, name] of [["VH01", "Văn hóa công ty"], ["KL01", "Kỷ luật và nội quy"], ["NV01", "Nghiệp vụ tuần tra"]] as const) {
+    for (const code of ["VH01", "KL01", "NV01"] as const) {
       const done = rng.chance(0.75);
       const score = done ? rng.int(55, 100) : null;
-      db.courseResults.push({ id: `cr-${n}-${code}`, employeeId: id, courseCode: code, courseName: name, completedAt: done ? randDate(2025, 2026) : null, bestScore: score, passed: score !== null && score >= 70 });
+      legacyResults.push({ id: `cr-${n}-${code}`, employeeId: id, courseCode: code, completedAt: done ? randDate(2025, 2026) : null, bestScore: score, passed: score !== null && score >= 70 });
     }
   });
 
@@ -257,5 +263,6 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
   });
   db.accessLinks.push(link(DEMO_TOKENS.s1Yesterday, S.s1, 7, false), link(DEMO_TOKENS.s3Revoked, S.s3, 7, true), link(DEMO_TOKENS.s2Expired, S.s2, -1, false));
 
+  seedDot2(db, { now, legacyResults });
   return db;
 }

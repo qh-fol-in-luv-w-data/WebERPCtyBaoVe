@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Camera } from "lucide-react";
 import { Countdown } from "@/components/mobile/countdown";
+import { TodoList } from "@/components/mobile/todo-list";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { getCtx } from "@/lib/data/context";
 import { guardToday } from "@/lib/data/guard";
 import { guardPage } from "@/lib/data/page-guard";
+import { guardTodos } from "@/lib/data/todos";
 import { formatTime } from "@/lib/domain/format";
 import { slotChip } from "./slot-chip";
 
@@ -15,6 +17,7 @@ const chupHref = (slotId: string) => `/m/tuan-tra?chup=${encodeURIComponent(slot
 export default async function TodayPage() {
   const ctx = await getCtx("patrol.submit");
   const t = guardPage(() => guardToday(ctx));
+  const todos = guardTodos(ctx);
   const serverNow = ctx.now.getTime();
   const first = t.open[0];
   // Đồng hồ phần đầu: tới hạn của ô đang mở sớm nhất, không có thì tới giờ mở ô kế tiếp
@@ -65,7 +68,8 @@ export default async function TodayPage() {
       </section>
       <section aria-labelledby="viec-can-lam" className="space-y-2">
         <h2 id="viec-can-lam" className="text-base font-semibold">Việc cần làm</h2>
-        <p className="surface-frame p-4 text-muted-foreground">Vào/ra ca có ở đợt 3; bài học bắt buộc và báo cáo tuần của chỉ huy có ở đợt 2.</p>
+        <TodoList todos={todos} />
+        <p className="text-sm text-muted-foreground">Vào/ra ca có ở đợt 3.</p>
       </section>
     </>
   );

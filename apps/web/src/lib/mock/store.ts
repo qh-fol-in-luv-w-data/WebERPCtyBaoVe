@@ -1,8 +1,9 @@
 import { generateSlots } from "@/lib/domain/patrol";
 import type {
-  AccessLink, AppUser, AuditEntry, Branch, ChecklistTemplate, ConductRecord, CourseResult, Customer, CustomerContact, DailyReport,
-  Employee, EmployeeContact, EmployeeDocument, ISODate, Incident, LaborContract, PatrolPoint, PatrolSchedule, PatrolSlot,
-  PatrolSubmission, ProfileExport, Project, ProjectSite, Qualification, Site, SiteAssignment,
+  AccessLink, ActionItem, AppUser, AuditEntry, Branch, ChecklistTemplate, ConductRecord, CourseEnrollment, Customer, CustomerContact, DailyReport,
+  Employee, EmployeeContact, EmployeeDocument, ISODate, Incident, LaborContract, Lesson, LessonProgress, OutboxMessage, PatrolPoint, PatrolSchedule, PatrolSlot,
+  PatrolSubmission, ProfileExport, Project, ProjectSite, Qualification, Quiz, QuizAttempt, Site, SiteAssignment,
+  SurveyInvitation, SurveyResponse, SurveySchedule, SurveyTemplate, TrainingCourse, TrainingPath, WeeklyReport, WeeklyReportTemplate,
 } from "@/lib/domain/types";
 import type { DailyReportData } from "@/lib/data/reports";
 import { createSeedData } from "./seed";
@@ -11,12 +12,18 @@ export interface Db {
   now: Date | null; seq: number;
   branches: Branch[]; customers: Customer[]; contacts: CustomerContact[]; projects: Project[]; sites: Site[]; projectSites: ProjectSite[];
   employees: Employee[]; employeeContacts: EmployeeContact[]; qualifications: Qualification[]; documents: EmployeeDocument[];
-  assignments: SiteAssignment[]; conduct: ConductRecord[]; laborContracts: LaborContract[]; courseResults: CourseResult[];
+  assignments: SiteAssignment[]; conduct: ConductRecord[]; laborContracts: LaborContract[];
   users: AppUser[]; patrolPoints: PatrolPoint[]; checklists: ChecklistTemplate[]; schedules: PatrolSchedule[];
   slots: PatrolSlot[]; slotDates: Set<string>; submissions: PatrolSubmission[]; incidents: Incident[];
   dailyReports: DailyReport[]; accessLinks: AccessLink[]; audit: AuditEntry[]; exports: ProfileExport[];
   /** Số liệu báo cáo chốt lúc duyệt, theo id báo cáo (báo cáo seed đã duyệt không có bản chốt: tính từ dữ liệu, vốn đã bị khóa nộp) */
   reportSnapshots: Record<string, DailyReportData>;
+  // Đợt 2
+  actionItems: ActionItem[]; weeklyTemplates: WeeklyReportTemplate[]; weeklyReports: WeeklyReport[];
+  trainingPaths: TrainingPath[]; trainingCourses: TrainingCourse[]; lessons: Lesson[]; quizzes: Quiz[];
+  enrollments: CourseEnrollment[]; lessonProgress: LessonProgress[]; quizAttempts: QuizAttempt[];
+  surveyTemplates: SurveyTemplate[]; surveySchedules: SurveySchedule[]; surveyInvitations: SurveyInvitation[]; surveyResponses: SurveyResponse[];
+  outbox: OutboxMessage[];
 }
 
 const g = globalThis as unknown as { __weberpDb?: Db };

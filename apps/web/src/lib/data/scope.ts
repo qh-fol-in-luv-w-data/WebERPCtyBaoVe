@@ -37,3 +37,13 @@ export function scopeOptions(db: Db, user: AppUser): { key: string; label: strin
   for (const s of sitesInScope(db, user.scope)) out.push({ key: scopeKey({ type: "site", siteId: s.id }), label: s.name, group: "Mục tiêu" });
   return out;
 }
+
+/** Dự án: chi nhánh quản lý + các mục tiêu đã hoặc đang thuộc dự án (dự án đã kết thúc vẫn xem được) */
+export function projectTarget(db: Db, projectId: ID): ScopeTarget {
+  return { branchId: db.projects.find((p) => p.id === projectId)?.branchId ?? "", siteIds: db.projectSites.filter((x) => x.projectId === projectId).map((x) => x.siteId) };
+}
+
+/** Khách hàng: chi nhánh phụ trách + mọi mục tiêu của KH */
+export function customerTarget(db: Db, customerId: ID): ScopeTarget {
+  return { branchId: db.customers.find((c) => c.id === customerId)?.branchId ?? "", siteIds: db.sites.filter((s) => s.customerId === customerId).map((s) => s.id) };
+}

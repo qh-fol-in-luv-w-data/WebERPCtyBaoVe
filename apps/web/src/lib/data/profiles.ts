@@ -8,6 +8,7 @@ import { nextId } from "@/lib/mock/store";
 import { recordAudit } from "./audit";
 import type { ActionResult } from "./errors";
 import { assertEmployeeInScope, requirePerm } from "./guards";
+import { courseResultsOf } from "./training-results";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
@@ -50,7 +51,7 @@ export function buildProfileSheets(ctx: Ctx, ids: ID[]): ProfileSheet[] {
       educationLabel: EDUCATION_LABEL[e.educationLevel], professionalLevel: e.professionalLevel,
       qualifications: db.qualifications.filter((q) => q.employeeId === id).sort((a, b) => b.issueDate.localeCompare(a.issueDate))
         .map((q) => ({ name: q.name, docNo: q.docNo, issuer: q.issuer, issueDate: q.issueDate, expiryDate: q.expiryDate })),
-      training: db.courseResults.filter((c) => c.employeeId === id && c.completedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+      training: courseResultsOf(db, id).filter((c) => c.completedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
         .map((c) => ({ courseName: c.courseName, completedAt: c.completedAt!, score: c.bestScore, passed: c.passed })),
       hireDate: e.hireDate, tenure: formatTenure(e.hireDate, e.terminationDate ?? today),
       sites: db.assignments.filter((a) => a.employeeId === id).sort((a, b) => b.startDate.localeCompare(a.startDate)).map((a) => {

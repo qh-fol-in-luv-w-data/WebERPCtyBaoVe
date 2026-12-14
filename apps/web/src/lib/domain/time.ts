@@ -53,3 +53,13 @@ export function isRealDate(value: string): boolean {
   const t = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === value;
 }
+
+/** Thứ Hai của tuần chứa `date` (tuần = thứ Hai → Chủ nhật) */
+export function weekStartOf(date: ISODate): ISODate {
+  return addDays(date, -((vnDayOfWeek(date) + 6) % 7));
+}
+
+/** "yyyy-MM" */
+export function monthKey(date: ISODate): string {
+  return date.slice(0, 7);
+}
