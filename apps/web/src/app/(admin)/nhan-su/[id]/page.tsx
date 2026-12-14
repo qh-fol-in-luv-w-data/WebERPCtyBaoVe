@@ -26,8 +26,8 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
   const sites = [...new Map(d.history.map((h) => [h.siteId, { value: h.siteId, label: h.siteName }])).values()];
   const shifts = can(ctx.user, "attendance.read") ? recentShiftsOf(ctx, d.employee.id) : null;
   const shiftSection = <ShiftSection employeeId={d.employee.id} data={shifts} period={toVnDate(ctx.now).slice(0, 7)} />;
-  const payRateSection = d.can.sensitive ? <PayRateSection data={can(ctx.user, "payroll.read") ? ratesForEmployee(ctx, d.employee.id) : null} /> : null;
-  const laborSection = d.can.sensitive ? <LaborContractSection data={laborContractsOf(ctx, d.employee.id)} /> : null;
+  const payRateSection = d.can.sensitive && can(ctx.user, "payroll.read") ? <PayRateSection data={ratesForEmployee(ctx, d.employee.id)} /> : null;
+  const laborSection = d.can.laborContracts ? <LaborContractSection rows={laborContractsOf(ctx, d.employee.id)} /> : null;
   const tabs = [
     { value: "cong-tac", label: "Công tác", content: <WorkTab d={d} branches={branches} shiftSection={shiftSection} /> },
     { value: "ca-nhan", label: "Cá nhân", content: <PersonalTab d={d} /> },

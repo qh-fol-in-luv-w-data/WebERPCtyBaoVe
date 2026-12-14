@@ -9,7 +9,7 @@ import { sha256Hex } from "@/lib/mock/photo";
 import { nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
-import { requirePerm } from "./guards";
+import { assertEmployeeInScope, requirePerm } from "./guards";
 import { customerTarget, employeeTarget } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -351,17 +351,16 @@ export function contractsOfCustomer(ctx: Ctx, customerId: ID): ContractRow[] | n
   return listContracts(ctx, { tab: "dich-vu" }).filter((r) => ctx.db.serviceContracts.find((c) => c.id === r.id)?.customerId === customerId);
 }
 
-/** Phần Hợp đồng lao động trong hồ sơ nhân viên. Cần quyền xem thông tin nhạy cảm hoặc HĐ lao động */
-export function laborContractsOf(ctx: Ctx, employeeId: ID): { rows: LaborContractRow[]; linkable: boolean } {
-  if (!can(ctx.user, "employee.read_sensitive") && !can(ctx.user, "contract.labor.read")) throw new ForbiddenError();
+/** Phần Hợp đồng lao động trong hồ sơ nhân viên. Cần cả quyền xem thông tin nhạy cảm lẫn quyền xem HĐ lao động (spec mục 4, H8) */
+export function laborContractsOf(ctx: Ctx, employeeId: ID): LaborContractRow[] {
+  requirePerm(ctx, "employee.read_sensitive");
+  requirePerm(ctx, "contract.labor.read");
+  assertEmployeeInScope(ctx, employeeId);
   const today = toVnDate(ctx.now);
-  return {
-    linkable: can(ctx.user, "contract.labor.read"),
-    rows: ctx.db.laborContracts.filter((c) => c.employeeId === employeeId).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)).map((c) => ({
-      id: c.id, contractNo: c.contractNo, laborType: c.laborType, signedDate: c.signedDate, effectiveFrom: c.effectiveFrom, effectiveTo: c.effectiveTo,
-      phase: laborPhase(c, today), documentCount: docsOf(ctx.db, { type: "labor", id: c.id }).length,
-    })),
-  };
+  return ctx.db.laborContracts.filter((c) => c.employeeId === employeeId).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)).map((c) => ({
+    id: c.id, contractNo: c.contractNo, laborType: c.laborType, signedDate: c.signedDate, effectiveFrom: c.effectiveFrom, effectiveTo: c.effectiveTo,
+    phase: laborPhase(c, today), documentCount: docsOf(ctx.db, { type: "labor", id: c.id }).length,
+  }));
 }
 
 /** Lựa chọn HĐ cho trang soạn từ mẫu: chỉ HĐ trong phạm vi và quyền */
