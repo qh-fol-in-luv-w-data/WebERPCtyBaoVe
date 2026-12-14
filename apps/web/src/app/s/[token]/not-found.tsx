@@ -1,8 +1,8 @@
 import { getCompany } from "@/lib/data/settings";
-import { getDb } from "@/lib/mock/store";
+import { ensureDbReady } from "@/lib/server/pg-store";
 
-export default function LinkInvalid() {
-  const company = getCompany(getDb());
+export default async function LinkInvalid() {
+  const company = getCompany(await ensureDbReady());
   return (
     <header className="space-y-1">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{company.name}</p>

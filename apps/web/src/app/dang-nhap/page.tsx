@@ -12,6 +12,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   thieu: "Nhập đầy đủ tên đăng nhập và mật khẩu.",
   sai: "Tên đăng nhập hoặc mật khẩu không đúng.",
   khoa: "Tài khoản đã bị khóa. Liên hệ quản trị.",
+  gioihan: "Thử đăng nhập sai quá nhiều lần. Đợi 15 phút rồi thử lại.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {

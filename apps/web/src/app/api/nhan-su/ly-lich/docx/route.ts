@@ -6,7 +6,8 @@ import { getCompany } from "@/lib/data/settings";
 import { profileSheetsToDocx } from "@/lib/domain/ooxml";
 import { can } from "@/lib/domain/permissions";
 import { toVnDate } from "@/lib/domain/time";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
+import { ensureDbReady, persistDb } from "@/lib/server/pg-store";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,12 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ ok: false, error: "Dữ liệu không hợp lệ." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
-  const ctx = { db: getDb(), user, scope: user.scope, now: getNow() };
+  const db = await ensureDbReady();
+  const ctx = { db, user, scope: user.scope, now: getNow() };
   try {
     const res = recordProfileExport(ctx, body);
     if (!res.ok) return NextResponse.json(res, { status: 400, headers: { "Cache-Control": "no-store" } });
+    await persistDb(db);
     const ids = Array.isArray(body.employeeIds) ? body.employeeIds.map(String) : [];
     const hiddenGroups = Array.isArray(body.hiddenGroups) ? body.hiddenGroups.map(String) : [];
     const showIdNumber = body.showIdNumber === true && can(ctx.user, "employee.read_sensitive");

@@ -1,5 +1,6 @@
 import { can, inScope } from "@/lib/domain/permissions";
 import { staffingSchema, shiftAssignmentSchema } from "@/lib/domain/dot3-schemas";
+import { geoAffinity } from "@/lib/domain/geo";
 import { canPublish, employeeScheduleErrors, NORMAL_WEEK_HOURS, rankReplacements, replacementOverdue, rosterIssues, type PlannedShift, type ReplacementCandidate, type RosterIssue } from "@/lib/domain/shift";
 import { addDays, isRealDate, toIsoVn, toVnDate, vnDateTime, weekStartOf } from "@/lib/domain/time";
 import type { ID, ISODate, Roster, RosterStatus, ShiftAssignment, ShiftTemplate } from "@/lib/domain/types";
@@ -259,7 +260,7 @@ export function copyPreviousWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
   return { ok: true, data: { copied, skipped } };
 }
 
-/** Xếp ca tự động toàn tuần (R8): điền các ô còn thiếu theo định biên, ưu tiên nhân viên thuộc mục tiêu, tôn trọng giờ nghỉ và cân bằng giờ tuần */
+/** Xếp ca tự động toàn tuần (R8): điền các ô còn thiếu theo định biên, chặn lệch tỉnh/TP, ưu tiên cùng quận/huyện + cùng mục tiêu, tôn trọng giờ nghỉ, cân bằng giờ tuần và thử đổi chéo 1 bước cho ca sát nút */
 export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): ActionResult<{ assigned: number; unfilled: number }> {
   requirePerm(ctx, "shift.manage");
   assertWeekStart(weekStart);
@@ -278,7 +279,9 @@ export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
   if (gaps.length === 0) return { ok: false, error: "Tuần này đã đủ quân số theo định biên." };
 
   const members = new Set(db.assignments.filter((a) => a.siteId === siteId && a.startDate <= days[6]! && (a.endDate === null || a.endDate >= weekStart)).map((a) => a.employeeId));
-  const candidates = db.employees.filter((e) => e.branchId === site.branchId && e.status === "active");
+  const branchEmployees = db.employees.filter((e) => e.branchId === site.branchId && e.status === "active");
+  const geoByEmp = new Map(branchEmployees.map((e) => [e.id, geoAffinity(e.currentAddress || e.permanentAddress, site.address)]));
+  const candidates = branchEmployees.filter((e) => geoByEmp.get(e.id)!.compatible);
   const weekMinutesOf = (empId: ID) =>
     db.shiftAssignments
       .filter((a) => a.employeeId === empId && a.status === "planned" && a.shiftDate >= weekStart && a.shiftDate <= days[6]!)
@@ -287,6 +290,9 @@ export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
   let assigned = 0;
   let unfilled = 0;
   let seq = 0;
+  const autoCreatedIds = new Set<ID>();
+  const remainingGaps: Array<{ date: ISODate; templateId: ID }> = [];
+
   for (const g of gaps) {
     const times = plannedTimes(db, g.templateId, g.date);
     const shiftMin = (times.end.getTime() - times.start.getTime()) / 60_000 - times.breakMinutes;
@@ -296,7 +302,9 @@ export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
         const minB = weekMinutesOf(b.id);
         const underA = Number(minA + shiftMin <= NORMAL_WEEK_HOURS * 60);
         const underB = Number(minB + shiftMin <= NORMAL_WEEK_HOURS * 60);
-        return underB - underA || Number(members.has(b.id)) - Number(members.has(a.id)) || minA - minB || a.code.localeCompare(b.code);
+        const geoA = geoByEmp.get(a.id)!.score;
+        const geoB = geoByEmp.get(b.id)!.score;
+        return underB - underA || Number(members.has(b.id)) - Number(members.has(a.id)) || geoB - geoA || minA - minB || a.code.localeCompare(b.code);
       });
       let picked: (typeof candidates)[number] | null = null;
       for (const emp of ranked) {
@@ -310,10 +318,53 @@ export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
       }
       if (!picked) {
         unfilled++;
+        remainingGaps.push({ date: g.date, templateId: g.templateId });
         continue;
       }
-      db.shiftAssignments.push(newAssignment(db, roster.data, { employeeId: picked.id, shiftTemplateId: g.templateId, shiftDate: g.date, note: "Xếp tự động", source: "auto" }));
+      const created = newAssignment(db, roster.data, { employeeId: picked.id, shiftTemplateId: g.templateId, shiftDate: g.date, note: "Xếp tự động", source: "auto" });
+      db.shiftAssignments.push(created);
+      autoCreatedIds.add(created.id);
       assigned++;
+    }
+  }
+
+  // Hoán đổi 1 bước (1-swap repair): thử chuyển một ca tự động của người rảnh ở slot khác để lấp ô còn thiếu
+  for (const gap of remainingGaps) {
+    const gapTimes = plannedTimes(db, gap.templateId, gap.date);
+    const autoPool = db.shiftAssignments.filter((a) => autoCreatedIds.has(a.id) && a.status === "planned" && (a.shiftDate !== gap.date || a.shiftTemplateId !== gap.templateId));
+    for (const existing of autoPool) {
+      const origEmpId = existing.employeeId;
+      if (db.shiftAssignments.some((a) => a.rosterId === roster.data.id && a.employeeId === origEmpId && a.shiftDate === gap.date && a.shiftTemplateId === gap.templateId && a.status === "planned")) {
+        continue;
+      }
+      const moveTrial: PlannedShift = { id: `swap-new-${++seq}`, employeeId: origEmpId, siteId, shiftDate: gap.date, templateId: gap.templateId, start: gapTimes.start, end: gapTimes.end, breakMinutes: gapTimes.breakMinutes };
+      if (blockingIssuesForTrial(db, moveTrial, [existing.id]).length > 0) continue;
+
+      const existTimes = plannedTimes(db, existing.shiftTemplateId, existing.shiftDate);
+      const sortedAlts = [...candidates].filter((c) => c.id !== origEmpId).sort((a, b) => {
+        const geoDiff = geoByEmp.get(b.id)!.score - geoByEmp.get(a.id)!.score;
+        return Number(members.has(b.id)) - Number(members.has(a.id)) || geoDiff || weekMinutesOf(a.id) - weekMinutesOf(b.id) || a.code.localeCompare(b.code);
+      });
+      let altPicked: (typeof candidates)[number] | null = null;
+      for (const alt of sortedAlts) {
+        if (db.shiftAssignments.some((a) => a.rosterId === roster.data.id && a.employeeId === alt.id && a.shiftDate === existing.shiftDate && a.shiftTemplateId === existing.shiftTemplateId && a.status === "planned")) {
+          continue;
+        }
+        const altTrial: PlannedShift = { id: `swap-alt-${++seq}`, employeeId: alt.id, siteId, shiftDate: existing.shiftDate, templateId: existing.shiftTemplateId, start: existTimes.start, end: existTimes.end, breakMinutes: existTimes.breakMinutes };
+        if (blockingIssuesForTrial(db, altTrial, [existing.id]).length === 0) {
+          altPicked = alt;
+          break;
+        }
+      }
+      if (!altPicked) continue;
+
+      existing.employeeId = altPicked.id;
+      const repaired = newAssignment(db, roster.data, { employeeId: origEmpId, shiftTemplateId: gap.templateId, shiftDate: gap.date, note: "Xếp tự động", source: "auto" });
+      db.shiftAssignments.push(repaired);
+      autoCreatedIds.add(repaired.id);
+      assigned++;
+      unfilled--;
+      break;
     }
   }
 
@@ -384,21 +435,23 @@ export function markAbsent(ctx: Ctx, assignmentId: ID, note: string): ActionResu
   return { ok: true, data: a };
 }
 
-/** Người có thể thay ca vắng (luật P7): cùng chi nhánh, còn làm việc, không vướng lỗi chặn; người cùng mục tiêu đứng trước */
+/** Người có thể thay ca vắng (luật P7): cùng chi nhánh, đúng địa bàn, còn làm việc, không vướng lỗi chặn; người cùng mục tiêu đứng trước */
 export function replacementCandidates(ctx: Ctx, assignmentId: ID): ReplacementCandidate[] {
   requirePerm(ctx, "shift.manage");
   const a = publishedAssignment(ctx, assignmentId);
   const { db } = ctx;
   const week = weekStartOf(a.shiftDate);
-  const branchId = db.sites.find((s) => s.id === a.siteId)!.branchId;
+  const site = db.sites.find((s) => s.id === a.siteId)!;
+  const branchId = site.branchId;
   const members = new Set(db.assignments.filter((x) => x.siteId === a.siteId && x.endDate === null).map((x) => x.employeeId));
-  const candidates = db.employees.filter((e) => e.branchId === branchId && e.status === "active" && e.id !== a.employeeId);
+  const candidates = db.employees.filter((e) => e.branchId === branchId && e.status === "active" && e.id !== a.employeeId && geoAffinity(e.currentAddress || e.permanentAddress, site.address).compatible);
   return rankReplacements(candidates.map((e) => {
     const trial = { ...toPlanned(a), id: "thu-thay", employeeId: e.id };
     const blocking = [...new Set(blockingIssuesForTrial(db, trial, [a.id]).map((i) => i.code))];
     const weekMinutes = db.shiftAssignments.filter((x) => x.employeeId === e.id && x.status === "planned" && x.shiftDate >= week && x.shiftDate <= addDays(week, 6))
       .reduce((n, x) => n + (Date.parse(x.plannedEnd) - Date.parse(x.plannedStart)) / 60_000 - x.breakMinutes, 0);
-    return { employeeId: e.id, fullName: e.fullName, member: members.has(e.id), weekMinutes, blocking };
+    const geo = geoAffinity(e.currentAddress || e.permanentAddress, site.address);
+    return { employeeId: e.id, fullName: e.fullName, member: members.has(e.id), weekMinutes, blocking, geoScore: geo.score, geoLabel: geo.label };
   }));
 }
 

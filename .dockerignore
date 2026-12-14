@@ -1,0 +1,14 @@
+node_modules
+apps/web/node_modules
+.next
+apps/web/.next
+.git
+.env
+.env.*
+!.env.example
+tests/e2e/__screenshots__
+apps/web/tests/e2e/__screenshots__
+apps/web/test-results
+apps/web/playwright-report
+.DS_Store
+*.log

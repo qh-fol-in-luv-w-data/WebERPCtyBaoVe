@@ -235,17 +235,28 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
   * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground font-sans antialiased; font-size: 14px; line-height: 1.5; font-feature-settings: "tnum" 0; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-size: 14px; line-height: 1.5; font-feature-settings: "tnum" 0; overflow-wrap: break-word; }
+  h1, h2, h3 { text-wrap: balance; }
   .tabular { font-variant-numeric: tabular-nums; }
   .hatch { background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklch, currentColor 22%, transparent) 4px 6px); }
+}
+
+@media (pointer: coarse) {
+  .touch-target, main input:not([type="checkbox"], [type="radio"]), main select {
+    min-height: 44px;
+  }
 }
 
 @utility surface-flat { background-color: transparent; }
 @utility surface-frame { background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; }
 @utility surface-warning { background-color: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-border); border-radius: 8px; }
 @utility surface-danger { background-color: var(--danger-bg); color: var(--danger-fg); border: 1px solid var(--danger-border); border-radius: 8px; }
-@utility text-title { font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
+@utility text-title { font-size: clamp(20px, 4.5vw, 26px); line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
 @utility text-group { font-size: 17px; line-height: 1.35; font-weight: 650; letter-spacing: -0.01em; }
 
 /* In dùng chung (spec 6.2 và 7.1): A4, lề 12mm, nền trắng, chỉ giữ màu ô lưới, chip và phần tử đánh dấu */

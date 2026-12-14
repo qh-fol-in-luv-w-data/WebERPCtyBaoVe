@@ -13,6 +13,7 @@ const MOBILE_LOGIN_ERRORS: Record<string, string> = {
   sai: "Tên đăng nhập hoặc mật khẩu không đúng.",
   khoa: "Tài khoản đã bị khóa. Liên hệ quản trị.",
   quyen: "Chỉ tài khoản bảo vệ hoặc chỉ huy mục tiêu mới dùng được app tuần tra.",
+  gioihan: "Thử đăng nhập sai quá nhiều lần. Đợi 15 phút rồi thử lại.",
 };
 
 export default async function MobileLoginPage({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {

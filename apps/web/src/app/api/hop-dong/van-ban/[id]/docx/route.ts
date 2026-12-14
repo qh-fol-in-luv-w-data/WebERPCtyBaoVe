@@ -3,7 +3,8 @@ import { getDocument } from "@/lib/data/contracts";
 import { ForbiddenError, NotFoundError } from "@/lib/data/errors";
 import { getCurrentUser } from "@/lib/data/session";
 import { markdownToDocx } from "@/lib/domain/ooxml";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
+import { ensureDbReady } from "@/lib/server/pg-store";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const user = await getCurrentUser();
   if (!user) return deny(401, "Chưa đăng nhập");
   const { id } = await params;
-  const ctx = { db: getDb(), user, scope: user.scope, now: getNow() };
+  const db = await ensureDbReady();
+  const ctx = { db, user, scope: user.scope, now: getNow() };
   try {
     const d = getDocument(ctx, decodeURIComponent(id));
     if (d.doc.contentMarkdown === null) return deny(400, "Văn bản scan không có nội dung chữ để xuất Word.");

@@ -2,6 +2,7 @@ import { adjustmentSchema } from "@/lib/domain/dot3-schemas";
 import { formatDate } from "@/lib/domain/format";
 import { FormulaError } from "@/lib/domain/formula";
 import { monthPeriod, pickRate } from "@/lib/domain/payroll";
+import { buildValidXlsx } from "@/lib/domain/spreadsheet";
 import { toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { AttendanceMinutes, AttendanceStatus, AuditEntry, ID, ISODate, PayComponent, PayrollAdjustment, PayrollPeriod, PayrollStatus, Payslip } from "@/lib/domain/types";
 import { payrollInputHash } from "@/lib/mock/payroll-input";
@@ -242,6 +243,20 @@ export function payrollCsv(ctx: Ctx, code: string): { csv: string; filename: str
   ]);
   recordAudit(ctx.db, { userId: ctx.user.id, action: "payroll.export", entityType: AUDIT_ENTITY, entityId: d.period.id, summary: `Xuất bảng lương ${code} (${rows.length} dòng)`, before: null, after: null });
   return { csv: toCsv(PAYROLL_CSV_HEADER, rows), filename: `bang-luong-${code}.csv` };
+}
+
+/** Xuất bảng lương Excel (.xlsx) với đúng cột và số liệu như payrollCsv; ghi audit payroll.export */
+export function payrollXlsx(ctx: Ctx, code: string): { bytes: Buffer; filename: string } {
+  requirePerm(ctx, "payroll.manage");
+  const d = getPeriod(ctx, code);
+  const rows = d.rows.map((r, i) => [
+    String(i + 1), r.employeeCode, r.employeeName,
+    hours(r.minutes.regular), hours(r.minutes.night), hours(r.minutes.overtime), hours(r.minutes.holiday),
+    String(r.hourlyPayVnd), String(r.allowanceVnd), String(r.grossVnd), String(r.deductionVnd), String(r.netVnd),
+  ]);
+  const bytes = buildValidXlsx("Bang luong", [[...PAYROLL_CSV_HEADER], ...rows]);
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "payroll.export", entityType: AUDIT_ENTITY, entityId: d.period.id, summary: `Xuất Excel bảng lương ${code} (${rows.length} dòng)`, before: null, after: null });
+  return { bytes, filename: `bang-luong-${code}.xlsx` };
 }
 
 export const PERIOD_RANGE = (p: Pick<PeriodRow, "startDate" | "endDate">) => `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`;

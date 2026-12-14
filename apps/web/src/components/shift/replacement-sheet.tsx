@@ -43,7 +43,7 @@ export function ReplacementPicker({ assignmentId, actions, onDone }: { assignmen
         <li key={c.employeeId} className="flex items-center gap-3 px-3 py-2">
           <div className="min-w-0 flex-1">
             <p className="font-medium">{c.fullName}{n === 0 && <span className="ml-2 text-xs text-muted-foreground">Gợi ý</span>}</p>
-            <p className="text-xs text-muted-foreground">{c.member ? "Cùng mục tiêu" : "Mục tiêu khác"} · {Math.round(c.weekMinutes / 60)} giờ trong tuần</p>
+            <p className="text-xs text-muted-foreground">{c.member ? "Cùng mục tiêu" : "Mục tiêu khác"}{c.geoLabel ? ` · ${c.geoLabel}` : ""} · {Math.round(c.weekMinutes / 60)} giờ trong tuần</p>
           </div>
           <Button size="sm" variant={n === 0 ? "default" : "outline"} disabled={pending} aria-label={`Chọn ${c.fullName} thay ca`}
             onClick={() => start(async () => {

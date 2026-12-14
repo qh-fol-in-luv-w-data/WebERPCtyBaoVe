@@ -95,15 +95,15 @@ export function rosterIssues(i: RosterCheckInput): RosterIssue[] {
 
 export const canPublish = (issues: readonly RosterIssue[]) => issues.every((x) => x.severity !== "error");
 
-export interface ReplacementCandidate { employeeId: ID; fullName: string; member: boolean; weekMinutes: number; blocking: RosterIssueCode[] }
+export interface ReplacementCandidate { employeeId: ID; fullName: string; member: boolean; weekMinutes: number; blocking: RosterIssueCode[]; geoScore?: 0 | 1 | 2; geoLabel?: string | null }
 
 /**
  * Xếp hạng người thay (Q-P6): bỏ người có lỗi chặn nếu nhận ca này; còn lại ưu tiên người thuộc mục tiêu,
- * rồi ít giờ trong tuần, rồi tên.
+ * cùng khu vực địa lý, rồi ít giờ trong tuần, rồi tên.
  */
 export function rankReplacements(cands: readonly ReplacementCandidate[]): ReplacementCandidate[] {
   return cands.filter((c) => c.blocking.length === 0)
-    .sort((a, b) => Number(b.member) - Number(a.member) || a.weekMinutes - b.weekMinutes || a.fullName.localeCompare(b.fullName, "vi"));
+    .sort((a, b) => Number(b.member) - Number(a.member) || (b.geoScore ?? 0) - (a.geoScore ?? 0) || a.weekMinutes - b.weekMinutes || a.fullName.localeCompare(b.fullName, "vi"));
 }
 
 /** Giờ cam kết thay người (website Công ty: 24 giờ). Tính từ lúc đánh vắng tới lúc có người nhận ca thay. */

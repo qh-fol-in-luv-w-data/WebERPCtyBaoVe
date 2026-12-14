@@ -56,7 +56,12 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
         description={`${PERIOD_RANGE(p)} · chốt công ${formatDate(p.cutoffDate)}${p.calculatedAt ? ` · tính lúc ${formatDateTime(p.calculatedAt)}` : ""}${p.lockedAt ? ` · khóa lúc ${formatDateTime(p.lockedAt)}` : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...PAYROLL_STATUS_META[p.status]} />
-          {manage && d.rows.length > 0 && <Button asChild variant="outline"><a href={`/api/xuat/bang-luong?ky=${p.code}`} download><Download aria-hidden className="size-4" />Xuất CSV</a></Button>}
+          {manage && d.rows.length > 0 && (
+            <>
+              <Button asChild variant="outline"><a href={`/api/xuat/bang-luong?ky=${p.code}&dinh_dang=xlsx`} download><Download aria-hidden className="size-4" />Xuất Excel</a></Button>
+              <Button asChild variant="outline"><a href={`/api/xuat/bang-luong?ky=${p.code}`} download><Download aria-hidden className="size-4" />Xuất CSV</a></Button>
+            </>
+          )}
           {manage && open && <CalculateButton code={p.code} recalc={p.status === "calculated"} />}
           {manage && p.status === "calculated" && <LockButton code={p.code} canLock={c.canLock} reason={reason} description={LOCK_CONFIRM} />}
         </div>} />

@@ -113,14 +113,19 @@ function targetInfo(ctx: Ctx, t: ContractTarget): { contractNo: string; partyNam
   return { contractNo: c.contractNo, partyName: e ? `${e.code} · ${e.fullName}` : "" };
 }
 
+function hasExternalFileStorage(): boolean {
+  return Boolean((process.env.S3_BUCKET?.trim() && process.env.S3_ENDPOINT?.trim()) || process.env.STORAGE_DIR?.trim());
+}
+
 function docsOf(db: Db, t: ContractTarget): ContractDocument[] {
   return db.contractDocuments.filter((d) => d.contractType === t.type && d.contractId === t.id);
 }
 function documentRow(db: Db, d: ContractDocument): DocumentRow {
   const stored = db.contractFiles[d.id];
+  const fileAvailable = Boolean(stored) || (Boolean(d.file) && hasExternalFileStorage());
   return {
     id: d.id, kind: d.kind, source: d.source, version: d.version, title: d.title, file: d.file, status: d.status, hasContent: d.contentMarkdown !== null,
-    hasFileData: Boolean(stored), fileMime: stored?.mime ?? null,
+    hasFileData: fileAvailable, fileMime: stored?.mime ?? (fileAvailable && d.file ? mimeForExtension(d.file.name) : null),
     warningCount: d.warnings.length, createdByName: userName(db, d.createdBy), createdAt: d.createdAt, approvedByName: d.approvedBy ? userName(db, d.approvedBy) : null, approvedAt: d.approvedAt,
   };
 }
@@ -368,21 +373,25 @@ export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
     : missing.length ? missingMessage(missing) : null;
   const tpl = doc.templateId ? db.contractTemplates.find((x) => x.id === doc.templateId) : undefined;
   const stored = db.contractFiles[doc.id];
+  const extEnabled = hasExternalFileStorage();
+  const docFileAvailable = Boolean(stored) || (Boolean(doc.file) && extEnabled);
   const siblingScans: SiblingScanItem[] = docsOf(db, t)
-    .filter((x) => x.id !== doc.id && x.source === "upload_scan" && db.contractFiles[x.id])
+    .filter((x) => x.id !== doc.id && x.source === "upload_scan" && (Boolean(db.contractFiles[x.id]) || (Boolean(x.file) && extEnabled)))
     .sort((a, b) => b.version - a.version)
     .map((x) => {
-      const f = db.contractFiles[x.id]!;
-      return { id: x.id, title: x.title, version: x.version, fileName: f.name, fileMime: f.mime, fileUrl: `/api/hop-dong/tep/${encodeURIComponent(x.id)}` };
+      const f = db.contractFiles[x.id];
+      const fileName = f?.name ?? x.file?.name ?? x.id;
+      const fileMime = f?.mime ?? mimeForExtension(fileName);
+      return { id: x.id, title: x.title, version: x.version, fileName, fileMime, fileUrl: `/api/hop-dong/tep/${encodeURIComponent(x.id)}` };
     });
   const extracted = doc.source === "upload_word" && doc.contentMarkdown ? extractContractMetadata(doc.contentMarkdown, doc.file?.name) : null;
   return {
     doc, contract: { type: t.type, id: t.id, ...info, href: contractHref(t) }, templateName: tpl ? `${tpl.name} (v${tpl.version})` : null, missing,
     createdByName: userName(db, doc.createdBy), approvedByName: doc.approvedBy ? userName(db, doc.approvedBy) : null,
     activity: auditFor(db, "contract_document", id), userNames: userNames(db),
-    hasFileData: Boolean(stored),
-    fileMime: stored?.mime ?? null,
-    fileUrl: stored ? `/api/hop-dong/tep/${encodeURIComponent(doc.id)}` : null,
+    hasFileData: docFileAvailable,
+    fileMime: stored?.mime ?? (docFileAvailable && doc.file ? mimeForExtension(doc.file.name) : null),
+    fileUrl: docFileAvailable ? `/api/hop-dong/tep/${encodeURIComponent(doc.id)}` : null,
     siblingScans,
     extracted,
     can: {

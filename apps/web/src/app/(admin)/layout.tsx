@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { MobileAdminNav } from "@/components/shell/mobile-admin-nav";
 import { toNavData, visibleNav } from "@/components/shell/nav-config";
 import { Topbar } from "@/components/shell/topbar";
 import { can, inScope, ROLE_LABEL, scopeKey } from "@/lib/domain/permissions";
 import { getViewScope, requireUser } from "@/lib/data/session";
 import { customerTarget, employeesInScope, employeeTarget, scopeOptions, sitesInScope } from "@/lib/data/scope";
-import { getDb } from "@/lib/mock/store";
+import { ensureDbReady } from "@/lib/server/pg-store";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireUser();
   // Bảo vệ chỉ dùng app /m. Gõ URL web thì báo rõ không có quyền; nút ở trang đó đưa về /m (IA-9, spec Đợt 3 §10.2)
   if (user.role === "guard") redirect("/khong-co-quyen");
-  const db = getDb();
+  const db = await ensureDbReady();
   const scope = await getViewScope(user);
   const nav = toNavData(visibleNav(user));
   const entities = [
@@ -38,8 +39,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AppSidebar groups={nav} scopeOptions={scopeOptions(db, user)} scopeValue={scopeKey(scope)} />
       {/* min-w-0: bảng rộng cuộn trong khung của nó, không đẩy cả trang rộng ra khi thanh bên đang mở */}
       <SidebarInset className="min-w-0">
-        <Topbar nav={nav} entities={entities} actions={actions} userName={user.displayName} roleLabel={ROLE_LABEL[user.role]} />
-        <main id="noi-dung" className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 md:p-6">{children}</main>
+        <Topbar nav={nav} entities={entities} actions={actions} userName={user.displayName} roleLabel={ROLE_LABEL[user.role]} canMobile={can(user, "patrol.submit") && user.scope.type === "site"} />
+        <main id="noi-dung" className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 pb-20 md:p-6 md:pb-6">{children}</main>
+        <MobileAdminNav nav={nav} />
       </SidebarInset>
     </SidebarProvider>
   );

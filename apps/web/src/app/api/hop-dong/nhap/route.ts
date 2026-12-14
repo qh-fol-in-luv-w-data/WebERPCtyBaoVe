@@ -7,7 +7,9 @@ import { ForbiddenError, NotFoundError, type ActionResult } from "@/lib/data/err
 import { getCurrentUser } from "@/lib/data/session";
 import { DOCX_MAX_BYTES, DocxError, docxToMarkdown } from "@/lib/domain/docx-markdown";
 import { can } from "@/lib/domain/permissions";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
+import { ensureDbReady, persistDb } from "@/lib/server/pg-store";
+import { saveBinaryFile } from "@/lib/server/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +57,8 @@ export async function POST(req: Request) {
     scanData = { name: scanEntry.name, bytes: Buffer.from(await scanEntry.arrayBuffer()) };
   }
 
-  const ctx = { db: getDb(), user, scope: user.scope, now: getNow() };
+  const db = await ensureDbReady();
+  const ctx = { db, user, scope: user.scope, now: getNow() };
   try {
     const created = type === "service"
       ? saveServiceContract(ctx, {
@@ -86,12 +89,16 @@ export async function POST(req: Request) {
     const docTitle = String(form.get("docTitle") ?? "").trim() || "Hợp đồng chính";
     const wordRes = uploadWord(ctx, target, { name: wordFile.name, bytes: wordBytes }, { title: docTitle, kind: "main" });
     if (!wordRes.ok) return json(wordRes, 422);
+    const wordFileObj = db.contractFiles[wordRes.data.id];
+    if (wordFileObj) await saveBinaryFile(wordRes.data.id, wordFileObj, db);
 
     let scanDocId: string | null = null;
     if (scanData) {
       const scanRes = uploadScan(ctx, target, scanData, { title: "Bản scan đối chiếu", kind: "main" });
       if (!scanRes.ok) return json(scanRes, 422);
       scanDocId = scanRes.data.id;
+      const scanFileObj = db.contractFiles[scanDocId];
+      if (scanFileObj) await saveBinaryFile(scanDocId, scanFileObj, db);
     }
 
     if (type === "service" && form.get("activate") !== "khong") {
@@ -99,6 +106,7 @@ export async function POST(req: Request) {
       if (!actRes.ok) return json(actRes, 422);
     }
 
+    await persistDb(db);
     const href = contractHref(target);
     revalidatePath("/hop-dong");
     revalidatePath(href);

@@ -5,7 +5,7 @@ import { DOCX_MAX_BYTES, DocxError, docxToMarkdown } from "@/lib/domain/docx-mar
 import { searchKey } from "@/lib/domain/markdown";
 import { can, inScope } from "@/lib/domain/permissions";
 import { getCurrentUser } from "@/lib/data/session";
-import { getDb } from "@/lib/mock/store";
+import { ensureDbReady } from "@/lib/server/pg-store";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   }
 
   const extracted = extractContractMetadata(converted.markdown, file.name);
-  const db = getDb();
+  const db = await ensureDbReady();
 
   let matchedCustomerId: string | null = null;
   if (canService) {

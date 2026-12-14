@@ -1,17 +1,19 @@
 import { notFound } from "next/navigation";
 import { answeredMessage, getPublicSurvey } from "@/lib/data/surveys";
 import { getCompany } from "@/lib/data/settings";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
 import { formatDateTime } from "@/lib/domain/format";
+import { ensureDbReady } from "@/lib/server/pg-store";
 import { SurveyForm } from "./survey-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Đánh giá dịch vụ bảo vệ" };
 
 export default async function PublicSurveyPage({ params }: { params: Promise<{ token: string }> }) {
-  const company = getCompany(getDb());
+  const db = await ensureDbReady();
+  const company = getCompany(db);
   const { token } = await params;
-  const s = getPublicSurvey(getDb(), token, getNow());
+  const s = getPublicSurvey(db, token, getNow());
   if (!s) notFound();
   return (
     <div className="space-y-6">

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/data/session";
 import { submitPatrol } from "@/lib/data/submissions";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
+import { ensureDbReady, persistDb } from "@/lib/server/pg-store";
 
 import { OWNER_MISMATCH, OWNER_MISMATCH_MESSAGE } from "@/lib/client/owner-mismatch";
 
@@ -25,7 +26,9 @@ export async function POST(req: Request) {
     if (text.length > MAX_BODY_CHARS) return NextResponse.json(TOO_BIG, { status: 413 });
     body = JSON.parse(text);
   } catch { return NextResponse.json({ code: "INVALID", error: "Dữ liệu gửi lên không đọc được." }, { status: 400 }); }
-  const res = submitPatrol({ db: getDb(), user, scope: user.scope, now: getNow() }, body);
+  const db = await ensureDbReady();
+  const res = submitPatrol({ db, user, scope: user.scope, now: getNow() }, body);
+  if (res.ok) await persistDb(db);
   return res.ok
     ? NextResponse.json(res.data, { status: res.httpStatus })
     : NextResponse.json({ code: res.code, error: res.error, fieldErrors: res.fieldErrors }, { status: res.httpStatus });

@@ -15,7 +15,7 @@ const TABS = [
 export function BottomTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Điều hướng chính" className="no-print fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t bg-card pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Điều hướng chính" className="no-print fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t bg-card pb-[env(safe-area-inset-bottom)] md:max-w-2xl md:border-x lg:max-w-3xl">
       <ul className="grid grid-cols-4">
         {TABS.map((t) => {
           const active = t.href === "/m" ? pathname === "/m" : pathname.startsWith(t.href);

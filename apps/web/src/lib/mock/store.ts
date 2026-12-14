@@ -50,6 +50,10 @@ export function getDb(): Db {
   return g.__weberpDb;
 }
 
+export function setDb(db: Db): void {
+  g.__weberpDb = db;
+}
+
 export function resetDb(opts: { now?: string | null } = {}): Db {
   const fixed = opts.now ? new Date(opts.now) : null;
   const db = createSeedData({ now: fixed ?? new Date() });

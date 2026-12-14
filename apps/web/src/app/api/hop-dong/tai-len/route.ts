@@ -4,7 +4,9 @@ import { contractHref, SCAN_MAX_BYTES, uploadScan, uploadWord, type ContractTarg
 import { ForbiddenError, NotFoundError, type ActionResult } from "@/lib/data/errors";
 import { getCurrentUser } from "@/lib/data/session";
 import { can } from "@/lib/domain/permissions";
-import { getDb, getNow } from "@/lib/mock/store";
+import { getNow } from "@/lib/mock/store";
+import { ensureDbReady, persistDb } from "@/lib/server/pg-store";
+import { saveBinaryFile } from "@/lib/server/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,6 @@ const fail = (status: number, error: string) => json({ ok: false, error }, statu
 
 /**
  * POST /api/hop-dong/tai-len (multipart/form-data): type=service|labor, id, mode=word|scan, title, kind=main|annex, file.
- * Route handler thay server action vì tệp tới 10 MB. Tệp không được lưu, chỉ đọc nội dung (Word) và tính SHA-256.
  */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -31,11 +32,17 @@ export async function POST(req: Request) {
   const kind = form.get("kind") === "annex" ? "annex" : "main";
   const title = String(form.get("title") ?? "");
   const target: ContractTarget = { type, id };
-  const ctx = { db: getDb(), user, scope: user.scope, now: getNow() };
+  const db = await ensureDbReady();
+  const ctx = { db, user, scope: user.scope, now: getNow() };
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
     const res = mode === "word" ? uploadWord(ctx, target, { name: file.name, bytes }, { title, kind }) : uploadScan(ctx, target, { name: file.name, bytes }, { title, kind });
-    if (res.ok) revalidatePath(contractHref(target));
+    if (res.ok) {
+      const saved = db.contractFiles[res.data.id];
+      if (saved) await saveBinaryFile(res.data.id, saved, db);
+      await persistDb(db);
+      revalidatePath(contractHref(target));
+    }
     return json(res, res.ok ? 200 : 422);
   } catch (e) {
     if (e instanceof ForbiddenError) return fail(403, "Không có quyền");
