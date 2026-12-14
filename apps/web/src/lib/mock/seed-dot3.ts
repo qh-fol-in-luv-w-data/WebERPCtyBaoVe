@@ -400,11 +400,13 @@ function seedContracts(db: Db, nowIso: string, today: ISODate): void {
     });
     if (i === 1) {
       const name = "phu-luc-01-bo-sung-muc-tieu-scan.pdf";
+      const docId = `cd-${sc.id}-scan`;
       db.contractDocuments.push({
-        id: `cd-${sc.id}-scan`, contractType: "service", contractId: sc.id, kind: "annex", source: "upload_scan", version: 1, title: "Phụ lục 01 (bản scan có chữ ký)",
+        id: docId, contractType: "service", contractId: sc.id, kind: "annex", source: "upload_scan", version: 1, title: "Phụ lục 01 (bản scan có chữ ký)",
         file: { name, sizeBytes: 2_480_000, sha256: sha256Hex(name) }, contentMarkdown: null, warnings: [], templateId: null, filledValues: {}, status: "approved",
         createdBy: IDS.users.managerHn, createdAt: "2026-09-02T10:00:00+07:00", approvedBy: IDS.users.managerHn, approvedAt: "2026-09-02T10:05:00+07:00",
       });
+      db.contractFiles[docId] = { name, mime: "application/pdf", bytes: minimalDemoPdf(`${sc.contractNo} - Phu luc 01 (ban scan demo)`) };
     }
   });
   const c1 = db.customers[0]!;
@@ -413,4 +415,28 @@ function seedContracts(db: Db, nowIso: string, today: ISODate): void {
     effectiveFrom: addDays(today, 21), effectiveTo: addDays(today, 21 + 364), valueVnd: null, autoRenew: true, noticeDays: 30, status: "draft",
   });
   void nowIso;
+}
+
+/** Tạo tệp PDF 1 trang hợp lệ (ASCII) để bản scan mẫu mở xem trực tiếp được trong trình duyệt */
+function minimalDemoPdf(text: string): Buffer {
+  const safe = text.replace(/[()\\]/g, "").replace(/[^\x20-\x7e]/g, " ");
+  const stream = `BT /F1 14 Tf 56 760 Td (${safe}) Tj 0 -24 Td (Ban scan demo luu trong he thong ERP Bao ve.) Tj ET`;
+  const objs = [
+    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
+    "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    `5 0 obj << /Length ${Buffer.byteLength(stream)} >> stream\n${stream}\nendstream endobj\n`,
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const obj of objs) {
+    offsets.push(Buffer.byteLength(out));
+    out += obj;
+  }
+  const xrefPos = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) out += `${String(off).padStart(10, "0")} 00000 n \n`;
+  out += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(out, "ascii");
 }

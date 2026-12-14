@@ -10,6 +10,8 @@ import type {
 import type { DailyReportData } from "@/lib/data/reports";
 import { createSeedData } from "./seed";
 
+export interface StoredContractFile { name: string; mime: string; bytes: Buffer }
+
 export interface Db {
   now: Date | null; seq: number;
   branches: Branch[]; customers: Customer[]; contacts: CustomerContact[]; projects: Project[]; sites: Site[]; projectSites: ProjectSite[];
@@ -32,6 +34,7 @@ export interface Db {
   payRates: PayRateRecord[]; payFormulas: PayFormula[]; payComponents: PayComponent[]; payrollPeriods: PayrollPeriod[];
   payrollAdjustments: PayrollAdjustment[]; payslips: Payslip[];
   serviceContracts: ServiceContract[]; contractDocuments: ContractDocument[]; contractTemplates: ContractTemplate[]; contractReminders: ContractReminder[];
+  contractFiles: Record<string, StoredContractFile>;
   settings: { company: CompanySettings };
 }
 

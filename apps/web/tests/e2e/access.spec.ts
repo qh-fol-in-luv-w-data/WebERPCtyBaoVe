@@ -43,5 +43,13 @@ for (const uid of ACCOUNTS) {
     }
     const csv = await page.request.get("/api/xuat/bang-luong?ky=2026-11");
     expect(csv.status(), "CSV bảng lương").toBe(can(user, "payroll.read") ? 200 : 403);
+
+    await page.goto("/hop-dong/nhap");
+    if (can(user, "contract.service.manage") || can(user, "contract.labor.manage")) {
+      await expect(page).toHaveURL(/\/hop-dong\/nhap$/);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Nhập hợp đồng");
+    } else {
+      await expect(page).toHaveURL(/\/khong-co-quyen$/);
+    }
   });
 }

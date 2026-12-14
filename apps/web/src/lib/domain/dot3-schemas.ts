@@ -106,6 +106,15 @@ export const serviceContractSchema = z.object({
   autoRenew: z.enum(["co", "khong"], { error: "Chọn Có hoặc Không" }).transform((v) => v === "co"),
   noticeDays: intIn(0, 180, "Số ngày báo trước từ 0 đến 180"),
 }).refine((v) => endAfter(v.effectiveFrom, v.effectiveTo), { path: ["effectiveTo"], message: "Ngày hết hạn phải sau ngày hiệu lực" });
+export const laborContractSchema = z.object({
+  contractNo: z.string().trim().min(3, "Nhập số hợp đồng").max(50, "Số hợp đồng tối đa 50 ký tự"),
+  employeeId: z.string().min(1, "Chọn nhân viên"),
+  laborType: z.enum(["indefinite", "definite", "probation"], { error: "Chọn loại hợp đồng" }),
+  signedDate: requiredDate("Chọn ngày ký"),
+  effectiveFrom: requiredDate("Chọn ngày hiệu lực"),
+  effectiveTo: optionalDate,
+  noticeDays: intIn(0, 180, "Số ngày báo trước từ 0 đến 180"),
+}).refine((v) => endAfter(v.effectiveFrom, v.effectiveTo), { path: ["effectiveTo"], message: "Ngày hết hạn phải sau ngày hiệu lực" });
 export const templateSchema = z.object({
   code: z.string().trim().regex(/^[A-Z][A-Z0-9-]{2,19}$/, "Mã viết hoa không dấu, ví dụ TPL-HDDV"),
   contractType: z.enum(["service", "labor"], { error: "Chọn loại hợp đồng" }),

@@ -1,5 +1,6 @@
 import { contractPhase, LABOR_NOTICE_DAYS, reminderDate, type ContractPhase } from "@/lib/domain/contract";
-import { serviceContractSchema } from "@/lib/domain/dot3-schemas";
+import { extractContractMetadata, type ExtractedContract } from "@/lib/domain/contract-extract";
+import { laborContractSchema, serviceContractSchema } from "@/lib/domain/dot3-schemas";
 import { docxToMarkdown, DocxError, DOCX_MAX_BYTES } from "@/lib/domain/docx-markdown";
 import { searchKey } from "@/lib/domain/markdown";
 import { can, inScope } from "@/lib/domain/permissions";
@@ -23,13 +24,22 @@ export const SCAN_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"] as const;
 export const LABOR_TYPE_LABEL: Record<LaborContract["laborType"], string> = { indefinite: "Không xác định thời hạn", definite: "Xác định thời hạn", probation: "Thử việc" };
 export const SELF_APPROVE_MESSAGE = "Người soạn không tự duyệt được. Nhờ người khác duyệt.";
 
+const EXT_MIME: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+export const mimeForExtension = (name: string): string => EXT_MIME[lowerExt(name)] ?? "application/octet-stream";
+
 export interface ContractRow {
   id: ID; type: ContractType; contractNo: string; title: string; partyName: string; effectiveFrom: ISODate; effectiveTo: ISODate | null;
   valueVnd: number | null; phase: ContractPhase; remindOn: ISODate | null; href: string; match: string | null;
 }
 export interface DocumentRow {
   id: ID; kind: ContractDocKind; source: ContractDocument["source"]; version: number; title: string; file: ContractFileMeta | null; status: ContractDocument["status"];
-  hasContent: boolean; warningCount: number; createdByName: string; createdAt: ISODateTime; approvedByName: string | null; approvedAt: ISODateTime | null;
+  hasContent: boolean; hasFileData: boolean; fileMime: string | null; warningCount: number; createdByName: string; createdAt: ISODateTime; approvedByName: string | null; approvedAt: ISODateTime | null;
 }
 export interface ReminderRow { id: ID; remindOn: ISODate; recipientName: string; sentAt: ISODateTime | null; acknowledgedAt: ISODateTime | null; mine: boolean }
 export interface ServiceContractDetail {
@@ -44,9 +54,13 @@ export interface LaborContractDetail {
   employee: { id: ID; code: string; name: string; jobTitle: string; status: string }; companyName: string;
   documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>; can: { manage: boolean; addDoc: boolean };
 }
+export interface SiblingScanItem { id: ID; title: string; version: number; fileName: string; fileMime: string; fileUrl: string }
 export interface DocumentDetail {
   doc: ContractDocument; contract: { type: ContractType; id: ID; contractNo: string; partyName: string; href: string };
   templateName: string | null; missing: string[]; createdByName: string; approvedByName: string | null; activity: AuditEntry[]; userNames: Record<ID, string>;
+  hasFileData: boolean; fileMime: string | null; fileUrl: string | null;
+  siblingScans: SiblingScanItem[];
+  extracted: ExtractedContract | null;
   can: { approve: boolean; approveBlock: string | null; print: boolean; editDraft: boolean };
 }
 export interface LaborContractRow { id: ID; contractNo: string; laborType: LaborContract["laborType"]; signedDate: ISODate; effectiveFrom: ISODate; effectiveTo: ISODate | null; phase: ContractPhase; documentCount: number }
@@ -103,8 +117,10 @@ function docsOf(db: Db, t: ContractTarget): ContractDocument[] {
   return db.contractDocuments.filter((d) => d.contractType === t.type && d.contractId === t.id);
 }
 function documentRow(db: Db, d: ContractDocument): DocumentRow {
+  const stored = db.contractFiles[d.id];
   return {
     id: d.id, kind: d.kind, source: d.source, version: d.version, title: d.title, file: d.file, status: d.status, hasContent: d.contentMarkdown !== null,
+    hasFileData: Boolean(stored), fileMime: stored?.mime ?? null,
     warningCount: d.warnings.length, createdByName: userName(db, d.createdBy), createdAt: d.createdAt, approvedByName: d.approvedBy ? userName(db, d.approvedBy) : null, approvedAt: d.approvedAt,
   };
 }
@@ -310,10 +326,11 @@ export function uploadWord(ctx: Ctx, t: ContractTarget, file: { name: string; by
   }
   const doc = pushUpload(ctx, t, info, { kind: meta.kind, source: "upload_word", title: meta.title.trim(), file: { name: file.name, sizeBytes: file.bytes.length, sha256: sha256Hex(file.bytes) },
     contentMarkdown: converted.markdown, warnings: converted.warnings });
+  ctx.db.contractFiles[doc.id] = { name: file.name, mime: mimeForExtension(file.name), bytes: Buffer.from(file.bytes) };
   return { ok: true, data: { id: doc.id, warnings: doc.warnings } };
 }
 
-/** H2: bản scan chỉ lưu tên, cỡ, SHA-256; không đọc nội dung */
+/** H2: lưu thông tin + tệp bản scan (PDF/ảnh) để mở xem và đối chiếu; không đọc chữ trong bản scan */
 export function uploadScan(ctx: Ctx, t: ContractTarget, file: { name: string; bytes: Buffer }, meta: UploadMeta): ActionResult<{ id: ID }> {
   requirePerm(ctx, managePerm(t.type));
   const info = targetInfo(ctx, t);
@@ -325,6 +342,7 @@ export function uploadScan(ctx: Ctx, t: ContractTarget, file: { name: string; by
   if (file.bytes.length > SCAN_MAX_BYTES) return { ok: false, error: "Bản scan tối đa 10 MB." };
   const doc = pushUpload(ctx, t, info, { kind: meta.kind, source: "upload_scan", title: meta.title.trim(), file: { name: file.name, sizeBytes: file.bytes.length, sha256: sha256Hex(file.bytes) },
     contentMarkdown: null, warnings: [] });
+  ctx.db.contractFiles[doc.id] = { name: file.name, mime: mimeForExtension(file.name), bytes: Buffer.from(file.bytes) };
   return { ok: true, data: { id: doc.id } };
 }
 
@@ -349,10 +367,24 @@ export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
     : doc.createdBy === ctx.user.id ? SELF_APPROVE_MESSAGE
     : missing.length ? missingMessage(missing) : null;
   const tpl = doc.templateId ? db.contractTemplates.find((x) => x.id === doc.templateId) : undefined;
+  const stored = db.contractFiles[doc.id];
+  const siblingScans: SiblingScanItem[] = docsOf(db, t)
+    .filter((x) => x.id !== doc.id && x.source === "upload_scan" && db.contractFiles[x.id])
+    .sort((a, b) => b.version - a.version)
+    .map((x) => {
+      const f = db.contractFiles[x.id]!;
+      return { id: x.id, title: x.title, version: x.version, fileName: f.name, fileMime: f.mime, fileUrl: `/api/hop-dong/tep/${encodeURIComponent(x.id)}` };
+    });
+  const extracted = doc.source === "upload_word" && doc.contentMarkdown ? extractContractMetadata(doc.contentMarkdown, doc.file?.name) : null;
   return {
     doc, contract: { type: t.type, id: t.id, ...info, href: contractHref(t) }, templateName: tpl ? `${tpl.name} (v${tpl.version})` : null, missing,
     createdByName: userName(db, doc.createdBy), approvedByName: doc.approvedBy ? userName(db, doc.approvedBy) : null,
     activity: auditFor(db, "contract_document", id), userNames: userNames(db),
+    hasFileData: Boolean(stored),
+    fileMime: stored?.mime ?? null,
+    fileUrl: stored ? `/api/hop-dong/tep/${encodeURIComponent(doc.id)}` : null,
+    siblingScans,
+    extracted,
     can: {
       approve: doc.status === "draft" && manage && !terminated,
       approveBlock,
@@ -360,6 +392,39 @@ export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
       editDraft: doc.status === "draft" && doc.source === "generated" && doc.templateId !== null && manage && !terminated,
     },
   };
+}
+
+/** Đọc tệp gốc đã lưu (scan hoặc Word) cho API /api/hop-dong/tep/[id]; giữ nguyên ranh giới quyền và phạm vi */
+export function getDocumentFile(ctx: Ctx, id: ID): { name: string; mime: string; bytes: Buffer; isScan: boolean } {
+  const d = getDocument(ctx, id);
+  const stored = ctx.db.contractFiles[id];
+  if (!stored) throw new NotFoundError("Không tìm thấy tệp gốc của văn bản này.");
+  return { name: stored.name, mime: stored.mime, bytes: stored.bytes, isScan: d.doc.source === "upload_scan" };
+}
+
+/** Thêm HĐ lao động mới hoặc HĐ lao động cũ cần đưa lên kho */
+export function createLaborContract(ctx: Ctx, raw: unknown): ActionResult<{ id: ID }> {
+  requirePerm(ctx, "contract.labor.manage");
+  const { db } = ctx;
+  const parsed = laborContractSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  const v = parsed.data;
+  const emp = db.employees.find((x) => x.id === v.employeeId);
+  if (!emp || !inScope(ctx.user.scope, employeeTarget(db, emp.id))) {
+    return { ok: false, error: INVALID_MESSAGE, fieldErrors: { employeeId: "Chọn nhân viên trong phạm vi của bạn" } };
+  }
+  if (db.laborContracts.some((c) => c.contractNo.toLowerCase() === v.contractNo.toLowerCase())) {
+    return { ok: false, error: INVALID_MESSAGE, fieldErrors: { contractNo: "Số hợp đồng đã có" } };
+  }
+  const lc: LaborContract = {
+    id: nextId("lc"), contractNo: v.contractNo, employeeId: v.employeeId, laborType: v.laborType,
+    signedDate: v.signedDate, effectiveFrom: v.effectiveFrom, effectiveTo: v.effectiveTo,
+    noticeDays: v.noticeDays, status: "active",
+  };
+  db.laborContracts.push(lc);
+  recordAudit(db, { userId: ctx.user.id, action: "contract.labor.create", entityType: "labor_contract", entityId: lc.id,
+    summary: `Thêm HĐ lao động ${lc.contractNo} (${emp.code} · ${emp.fullName})`, before: null, after: lc });
+  return { ok: true, data: { id: lc.id } };
 }
 
 export const missingMessage = (keys: string[]) => `Còn ${keys.length} chỗ chưa điền: ${keys.map((k) => `{{${k}}}`).join(", ")}`;
@@ -408,6 +473,14 @@ export function contractOptions(ctx: Ctx, type: ContractType): { value: ID; labe
 export function customerOptions(ctx: Ctx): { value: ID; label: string }[] {
   requirePerm(ctx, "contract.service.manage");
   return ctx.db.customers.filter((c) => c.status === "active" && inScope(ctx.user.scope, customerTarget(ctx.db, c.id))).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }));
+}
+
+export function employeeContractOptions(ctx: Ctx): { value: ID; label: string }[] {
+  requirePerm(ctx, "contract.labor.manage");
+  return ctx.db.employees
+    .filter((e) => e.status !== "terminated" && inScope(ctx.user.scope, employeeTarget(ctx.db, e.id)))
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` }));
 }
 
 export { targetInfo as contractTargetInfo, docsOf as contractDocuments };

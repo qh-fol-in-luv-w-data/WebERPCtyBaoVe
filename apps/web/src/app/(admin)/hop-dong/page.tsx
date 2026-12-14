@@ -55,10 +55,12 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const qs = (t: Tab) => `/hop-dong?tab=${t}${q && t !== "mau" ? `&q=${encodeURIComponent(q)}` : ""}`;
   const labels: Record<Tab, string> = { "dich-vu": "HĐ dịch vụ", "lao-dong": "HĐ lao động", "sap-het-han": "Sắp hết hạn", mau: "Mẫu" };
   const expiringCount = listContracts(ctx, { tab: "sap-het-han" }).length;
+  const canComposeOrImport = can(ctx.user, "contract.service.manage") || can(ctx.user, "contract.labor.manage");
   const hasSecondaryPrimary = (tab === "dich-vu" && can(ctx.user, "contract.service.manage")) || (tab === "mau" && can(ctx.user, "contract.template.manage"));
   const actions = (
     <div className="flex flex-wrap gap-2">
-      {(can(ctx.user, "contract.service.manage") || can(ctx.user, "contract.labor.manage")) && <Button asChild variant={hasSecondaryPrimary ? "outline" : "default"}><Link href="/hop-dong/soan">Soạn từ mẫu</Link></Button>}
+      {canComposeOrImport && <Button asChild variant="outline"><Link href="/hop-dong/nhap">Nhập HĐ từ Word</Link></Button>}
+      {canComposeOrImport && <Button asChild variant={hasSecondaryPrimary ? "outline" : "default"}><Link href="/hop-dong/soan">Soạn từ mẫu</Link></Button>}
       {tab === "dich-vu" && can(ctx.user, "contract.service.manage") && <ServiceContractDialog customers={customerOptions(ctx)} />}
       {tab === "mau" && can(ctx.user, "contract.template.manage") && <TemplateDialog />}
     </div>

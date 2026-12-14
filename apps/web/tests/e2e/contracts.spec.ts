@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { DOT3, IDS } from "@/lib/mock/fixtures";
+import { p, r, STYLES, W, zip } from "../unit/docx-fixture";
 import { sampleDocx } from "../unit/docx-fixture";
 import { loginAs, resetData } from "./helpers";
+import { seedNow } from "./seed-expect";
 
 const U = IDS.users;
 test.beforeEach(async ({ request, page }) => {
@@ -112,4 +114,67 @@ test("tab Hợp đồng dịch vụ của khách hàng liên kết sang Hợp đ
   await page.getByRole("tab", { name: "Hợp đồng dịch vụ" }).click();
   await page.getByRole("link", { name: contractNo }).click();
   await expect(page).toHaveURL(new RegExp(`/hop-dong/dich-vu/${DOT3.serviceContracts.c1}$`));
+});
+
+test("nhập hợp đồng cũ từ Word: tự trích xuất, lưu kèm bản scan và mở đối chiếu song song", async ({ page }) => {
+  const customer = seedNow().customers[0]!;
+  const importXml = `<w:document ${W}><w:body>
+${p(r("HỢP ĐỒNG DỊCH VỤ BẢO VỆ CŨ"), '<w:pStyle w:val="u1"/>')}
+${p(r("Số: 88/2025/HĐDV"))}
+${p(r("Hôm nay, ngày 02 tháng 01 năm 2025, chúng tôi gồm:"))}
+${p(r(`Bên A: ${customer.name} - MST: ${customer.taxCode}`))}
+${p(r("Hiệu lực từ ngày 05/01/2025 đến ngày 04/01/2027."))}
+${p(r("Tổng giá trị hợp đồng: 850.000.000 đ."))}
+</w:body></w:document>`;
+  const importDocx = zip({ "word/document.xml": importXml, "word/styles.xml": STYLES });
+  const scanPdf = Buffer.from("%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF", "ascii");
+
+  await loginAs(page, U.managerHn);
+  await page.goto("/hop-dong");
+  await page.getByRole("link", { name: "Nhập HĐ từ Word" }).click();
+  await expect(page).toHaveURL(/\/hop-dong\/nhap$/);
+
+  await page.getByLabel(/Tệp Word/).setInputFiles({
+    name: "hd-88-2025.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: importDocx,
+  });
+  await expect(page.getByTestId("tom-tat-trich-xuat")).toContainText("88/2025/HĐDV");
+  await expect(page.getByLabel("Số hợp đồng")).toHaveValue("88/2025/HĐDV");
+  await expect(page.getByLabel("Khách hàng")).toHaveValue(customer.id);
+  await expect(page.getByLabel("Giá trị (đồng)")).toHaveValue("850000000");
+  await expect(page.getByTestId("van-ban")).toContainText("HỢP ĐỒNG DỊCH VỤ BẢO VỆ CŨ");
+
+  await page.getByLabel(/Bản scan đối chiếu/).setInputFiles({
+    name: "ban-scan-88.pdf",
+    mimeType: "application/pdf",
+    buffer: scanPdf,
+  });
+  await page.getByRole("button", { name: "Lưu hợp đồng" }).click();
+  await expect(page).toHaveURL(/\/hop-dong\/dich-vu\//);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("88/2025/HĐDV");
+  await expect(page.getByRole("link", { name: "Mở bản scan" })).toBeVisible();
+
+  const scanHref = await page.getByRole("link", { name: "Mở bản scan" }).getAttribute("href");
+  expect(scanHref).toMatch(/^\/api\/hop-dong\/tep\//);
+  const resScan = await page.request.get(scanHref!);
+  expect(resScan.status()).toBe(200);
+  expect(resScan.headers()["content-type"]).toContain("application/pdf");
+
+  // Xem văn bản scan trực tiếp
+  await page.getByRole("link", { name: "Bản scan đối chiếu · v1" }).click();
+  await expect(page.getByTestId("trinh-xem-scan")).toBeVisible();
+  await page.goBack();
+
+  // Mở văn bản Word → bật đối chiếu song song với bản scan
+  await page.getByRole("link", { name: "Hợp đồng chính · v1" }).click();
+  await expect(page.getByTestId("thong-tin-trich-xuat")).toContainText("88/2025/HĐDV");
+  await page.getByRole("button", { name: "Đối chiếu bản scan" }).click();
+  await expect(page.getByTestId("khung-doi-chieu")).toBeVisible();
+  await expect(page.getByTestId("trinh-xem-scan")).toBeVisible();
+
+  // Nhân sự không có quyền xem HĐ dịch vụ nên tải scan đó bị chặn 403
+  await loginAs(page, U.hr);
+  const denied = await page.request.get(scanHref!);
+  expect(denied.status()).toBe(403);
 });

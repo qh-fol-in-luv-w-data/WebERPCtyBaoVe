@@ -4,6 +4,8 @@ export type MdBlock =
   | { t: "h"; level: 1 | 2 | 3; content: Inline[] }
   | { t: "p"; content: Inline[] }
   | { t: "ul"; items: { level: number; content: Inline[] }[] }
+  | { t: "ol"; items: { level: number; content: Inline[] }[] }
+  | { t: "hr" }
   | { t: "table"; head: Inline[][]; rows: Inline[][][] };
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -57,10 +59,15 @@ export function parseMarkdown(md: string): MdBlock[] {
     const lines = chunk.split("\n").filter((l) => l.trim() !== "");
     if (lines.length === 0) continue;
     const first = lines[0]!;
+    if (lines.length === 1 && /^-{3,}$/.test(first.trim())) { blocks.push({ t: "hr" }); continue; }
     const h = /^(#{1,3}) (.*)$/.exec(first);
     if (h && lines.length === 1) { blocks.push({ t: "h", level: h[1]!.length as 1 | 2 | 3, content: parseInline(h[2]!) }); continue; }
     if (lines.every((l) => /^( {2})*- /.test(l))) {
       blocks.push({ t: "ul", items: lines.map((l) => ({ level: (/^ */.exec(l)![0].length) / 2, content: parseInline(l.trim().slice(2)) })) });
+      continue;
+    }
+    if (lines.every((l) => /^( {2})*\d+\.\s+/.test(l))) {
+      blocks.push({ t: "ol", items: lines.map((l) => ({ level: (/^ */.exec(l)![0].length) / 2, content: parseInline(l.trim().replace(/^\d+\.\s+/, "")) })) });
       continue;
     }
     if (lines.length >= 2 && first.trim().startsWith("|") && /^\|?\s*-{3,}/.test(lines[1]!.trim())) {

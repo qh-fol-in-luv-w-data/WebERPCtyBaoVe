@@ -41,7 +41,7 @@ function UploadForm({ target, mode }: { target: Target; mode: "word" | "scan" })
       <Field label={mode === "word" ? "Tệp Word (.docx, tối đa 5 MB)" : "Tệp scan (PDF, JPG, PNG, tối đa 10 MB)"} htmlFor={`${id}-f`} required error={error ?? undefined}>
         <Input id={`${id}-f`} name="file" type="file" required aria-invalid={error ? true : undefined} accept={mode === "word" ? ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : ".pdf,.jpg,.jpeg,.png"} />
       </Field>
-      <p className="text-[13px] text-muted-foreground">{mode === "word" ? "Nội dung được chuyển sang dạng xem và tìm kiếm. Hình ảnh, chú thích, đầu trang và chân trang bị bỏ qua." : "Bản demo chỉ lưu tên, cỡ và mã kiểm tra của tệp; không đọc chữ trong bản scan."}</p>
+      <p className="text-[13px] text-muted-foreground">{mode === "word" ? "Nội dung được chuyển sang dạng xem và tìm kiếm. Hình ảnh, chú thích, đầu trang và chân trang bị bỏ qua." : "Hệ thống lưu bản scan để đối chiếu trực tiếp khi bấm mở; không đọc chữ (OCR) trong bản scan."}</p>
       <Button type="submit" disabled={busy}>{busy ? "Đang tải lên…" : "Tải lên"}</Button>
     </form>
   );
