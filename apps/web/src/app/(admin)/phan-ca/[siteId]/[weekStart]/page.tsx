@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PageHeader } from "@/components/patterns/page-header";
+import { SectionCard } from "@/components/patterns/section-card";
+import { SimpleTable } from "@/components/patterns/simple-table";
+import { StatusChip } from "@/components/patterns/status-chip";
+import { RosterIssues } from "@/components/shift/roster-issues";
+import { DOW_OPTIONS, ROSTER_STATUS_META, weekRangeLabel } from "@/components/shift/shift-status";
+import { Button } from "@/components/ui/button";
+import { getCtx } from "@/lib/data/context";
+import { guardPage } from "@/lib/data/page-guard";
+import { getRosterWeek } from "@/lib/data/rosters";
+import { formatDate, formatDateTime } from "@/lib/domain/format";
+import { addDays, toIsoVn } from "@/lib/domain/time";
+import { CopyWeekButton, PublishButton, RosterEditor, StaffingDialog } from "./roster-editor";
+
+export const metadata = { title: "Lịch trực tuần" };
+
+const daysText = (days: number[]) => (days.length === 7 ? "Mọi ngày" : DOW_OPTIONS.filter((d) => days.includes(d.value)).map((d) => d.label).join(", "));
+
+export default async function RosterWeekPage({ params }: { params: Promise<{ siteId: string; weekStart: string }> }) {
+  const { siteId, weekStart } = await params;
+  const ctx = await getCtx("shift.read");
+  const d = guardPage(() => getRosterWeek(ctx, decodeURIComponent(siteId), decodeURIComponent(weekStart)));
+  const errors = d.issues.filter((i) => i.severity === "error").length;
+  const warnings = d.issues.filter((i) => i.severity === "warning").map((i) => i.message);
+  const canPublish = d.editable && d.roster !== null && d.assignments.length > 0;
+  const canCopy = d.editable && d.assignments.length === 0 && d.previousWeekShifts > 0;
+  const weekHref = (n: number) => `/phan-ca/${d.siteId}/${addDays(d.weekStart, 7 * n)}`;
+  return (
+    <>
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href={`/phan-ca?tuan=${d.weekStart}`} className="text-accent-foreground hover:underline">Phân ca</Link><span className="text-muted-foreground"> / {d.siteName}</span></nav>
+      <PageHeader title={`Lịch trực ${d.siteName}`} description={`Tuần ${weekRangeLabel(d.weekStart)}`}
+        actions={<>
+          <Button asChild variant="ghost" size="icon" aria-label="Tuần trước"><Link href={weekHref(-1)}><ChevronLeft aria-hidden className="size-4" /></Link></Button>
+          <Button asChild variant="ghost" size="icon" aria-label="Tuần sau"><Link href={weekHref(1)}><ChevronRight aria-hidden className="size-4" /></Link></Button>
+          {canCopy && <CopyWeekButton siteId={d.siteId} weekStart={d.weekStart} count={d.previousWeekShifts} />}
+          {canPublish && <PublishButton rosterId={d.roster!.id} errors={errors} warnings={warnings} />}
+        </>} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <StatusChip {...ROSTER_STATUS_META[d.status]} size="lg" />
+        {d.roster?.publishedAt && <span className="text-muted-foreground">Công bố lúc {formatDateTime(d.roster.publishedAt)}</span>}
+        <span className="text-muted-foreground">{d.assignments.filter((a) => a.status !== "replaced").length} ca · {errors} lỗi · {warnings.length} cảnh báo</span>
+      </div>
+      <SectionCard id="lich" title="Lịch" description={d.editable ? "Bấm ô trống để xếp ca, bấm ca để xem hoặc bỏ. Dùng phím mũi tên để đi giữa các ô." : d.status === "published" ? "Lịch đã công bố. Bấm ca để đánh vắng và chọn người thay." : undefined}>
+        <RosterEditor detail={d} now={toIsoVn(ctx.now)} />
+      </SectionCard>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard id="loi" title="Lỗi và cảnh báo" description="Lỗi phải sửa trước khi công bố. Cảnh báo cần xác nhận khi công bố.">
+          <RosterIssues issues={d.issues} />
+        </SectionCard>
+        <SectionCard id="dinh-bien" title="Định biên" action={d.can.manage ? <StaffingDialog siteId={d.siteId} templates={d.templates} today={d.today} /> : undefined}>
+          <SimpleTable caption="Định biên của mục tiêu" columns={["Ca", "Ngày", "Số người", "Hiệu lực"]} empty="Chưa có định biên. Lịch sẽ không báo thiếu người."
+            rows={d.staffing.map((s) => ({ key: s.id, cells: [`${s.templateCode} · ${s.templateName}`, daysText(s.daysOfWeek), String(s.headcount), `${formatDate(s.effectiveFrom)}${s.effectiveTo ? ` – ${formatDate(s.effectiveTo)}` : " trở đi"}`] }))} />
+        </SectionCard>
+      </div>
+    </>
+  );
+}
