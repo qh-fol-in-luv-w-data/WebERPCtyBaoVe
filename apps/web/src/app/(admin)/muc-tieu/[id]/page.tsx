@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { INCIDENT_STATUS_META, SEVERITY_META, WEEKLY_STATE_META } from "@/components/patterns/business-status";
 import { FormDialog } from "@/components/patterns/form-dialog";
 import { RecordHeader, RecordLayout } from "@/components/patterns/record-layout";
 import { SchemaForm, type FieldSpec } from "@/components/patterns/schema-form";
 import { DefinitionList, SectionCard } from "@/components/patterns/section-card";
 import { SimpleTable } from "@/components/patterns/simple-table";
+import { StatusChip } from "@/components/patterns/status-chip";
 import { getCtx } from "@/lib/data/context";
 import { guardPage } from "@/lib/data/page-guard";
 import { getSiteDetail } from "@/lib/data/sites";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, formatDateTime } from "@/lib/domain/format";
 import { coverageNote } from "@/lib/domain/patrol";
 import { addDays, toVnDate } from "@/lib/domain/time";
+import { weekLabel } from "@/lib/domain/weekly-report";
 import { addPatrolPointAction } from "../actions";
 import { projectItems } from "./project-items";
 import { ScheduleForm } from "./schedule-form";
@@ -73,12 +76,20 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           rows={d.staff.map((s) => ({ key: s.employeeId, cells: [<span key="c" className="font-mono">{s.code}</span>, <Link key="n" className="underline" href={`/nhan-su/${s.employeeId}`}>{s.name}</Link>, s.role, formatDate(s.since)] }))} />
       </SectionCard>
     ) },
-    { value: "bao-cao", label: "Báo cáo", content: (
+    { value: "bao-cao", label: "Báo cáo", content: (<>
       <SectionCard id="bao-cao-ngay" title="Báo cáo ngày">
         <SimpleTable caption="Báo cáo ngày" columns={["Ngày", "Trạng thái", ""]} empty="Chưa có báo cáo."
           rows={d.reports.map((r) => ({ key: r.id, cells: [formatDate(r.reportDate), REPORT_STATUS[r.status], <Link key="l" className="underline" href={`/bao-cao-ngay/${r.id}`}>Mở báo cáo</Link>] }))} />
       </SectionCard>
-    ) },
+      {d.weeklyReports && <SectionCard id="bao-cao-tuan" title="Báo cáo tuần">
+        <SimpleTable caption="Báo cáo tuần" columns={["Tuần", "Trạng thái", ""]} empty="Chưa có báo cáo tuần."
+          rows={d.weeklyReports.map((r) => ({ key: r.id, cells: [weekLabel(r.weekStart), <StatusChip key="s" {...WEEKLY_STATE_META[r.status]} />, <Link key="l" className="underline" href={`/bao-cao-tuan/${r.id}`}>Mở báo cáo</Link>] }))} />
+      </SectionCard>}
+      {d.incidents && <SectionCard id="su-co" title="Sự cố">
+        <SimpleTable caption="Sự cố" columns={["Xảy ra lúc", "Mức độ", "Trạng thái", ""]} empty="Chưa ghi nhận sự cố."
+          rows={d.incidents.map((i) => ({ key: i.id, cells: [formatDateTime(i.occurredAt), <StatusChip key="m" {...SEVERITY_META[i.severity]} />, <StatusChip key="s" {...INCIDENT_STATUS_META[i.status]} />, <Link key="l" className="underline" href={`/su-co/${i.id}`}>Mở sự cố</Link>] }))} />
+      </SectionCard>}
+    </>) },
   ];
   return <RecordLayout header={header} tabs={tabs} activity={d.activity} users={d.userNames} />;
 }

@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
 import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
 import type {
-  AuditEntry, Branch, ChecklistTemplate, Customer, CustomerContact, DailyReport, ID, ISODate, PatrolPoint, PatrolSchedule, Project, Site,
+  AuditEntry, Branch, ChecklistTemplate, Customer, CustomerContact, DailyReport, ID, Incident, ISODate, PatrolPoint, PatrolSchedule, Project, Site, WeeklyReport,
 } from "@/lib/domain/types";
 import { ensureSlotsFor, nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
@@ -20,7 +20,7 @@ export interface SiteDetail {
   site: Site; customer: Customer; project: Project; branch: Branch; commanderName: string | null; contacts: CustomerContact[];
   points: PatrolPoint[]; schedules: (PatrolSchedule & { pointName: string; checklistName: string })[]; checklists: ChecklistTemplate[];
   staff: { employeeId: ID; name: string; code: string; role: "Bảo vệ" | "Chỉ huy"; since: ISODate }[];
-  reports: DailyReport[]; compliance7d: number | null; coverage7d: Coverage; activity: AuditEntry[]; userNames: Record<ID, string>; can: { configure: boolean };
+  reports: DailyReport[]; weeklyReports: WeeklyReport[] | null; incidents: Incident[] | null; compliance7d: number | null; coverage7d: Coverage; activity: AuditEntry[]; userNames: Record<ID, string>; can: { configure: boolean };
 }
 
 const projectOf = (db: Db, siteId: ID): Project | undefined => db.projects.find((p) => db.projectSites.some((ps) => ps.siteId === siteId && ps.projectId === p.id && ps.toDate === null));
@@ -69,6 +69,8 @@ export function getSiteDetail(ctx: Ctx, id: ID): SiteDetail {
       return { employeeId: e.id, name: e.fullName, code: e.code, role: a.assignmentRole === "commander" ? "Chỉ huy" as const : "Bảo vệ" as const, since: a.startDate };
     }).sort((a, b) => (a.role === b.role ? a.code.localeCompare(b.code) : a.role === "Chỉ huy" ? -1 : 1)),
     reports: db.dailyReports.filter((r) => r.siteId === id).sort((a, b) => b.reportDate.localeCompare(a.reportDate)),
+    weeklyReports: can(ctx.user, "weekly_report.read") ? db.weeklyReports.filter((r) => r.siteId === id && r.status !== "draft").sort((a, b) => b.weekStart.localeCompare(a.weekStart)) : null,
+    incidents: can(ctx.user, "incident.read") ? db.incidents.filter((i) => i.siteId === id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)) : null,
     compliance7d: c7.pct, coverage7d: c7.coverage, activity: auditFor(db, "site", id),
     userNames: Object.fromEntries(db.users.map((u) => [u.id, u.displayName])), can: { configure: can(ctx.user, "patrol.configure") },
   };
