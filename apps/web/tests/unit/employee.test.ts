@@ -15,7 +15,7 @@ const cert = (expiryDate: string | null): Qualification => ({
   issuer: "PC06", issueDate: "2022-01-10", expiryDate,
 });
 const doc = (docType: EmployeeDocument["docType"]): EmployeeDocument => ({ id: docType, employeeId: "e1", docType, docNo: null, issueDate: null, expiryDate: null, fileName: `${docType}.pdf` });
-const contract: LaborContract = { id: "c1", employeeId: "e1", contractNo: "HĐLĐ-001", laborType: "definite", signedDate: "2023-09-01", effectiveFrom: "2023-09-01", effectiveTo: "2027-08-31", status: "active" };
+const contract: LaborContract = { id: "c1", employeeId: "e1", contractNo: "HĐLĐ-001", laborType: "definite", signedDate: "2023-09-01", effectiveFrom: "2023-09-01", effectiveTo: "2027-08-31", status: "active", noticeDays: 30 };
 
 describe("formatTenure", () => {
   it("năm và tháng", () => expect(formatTenure("2023-09-01", "2026-12-10")).toBe("3 năm 3 tháng"));

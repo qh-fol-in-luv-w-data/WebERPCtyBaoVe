@@ -32,7 +32,7 @@ export type DocType = "id_card" | "health_check" | "judicial_record" | "cv_form"
 export interface EmployeeDocument { id: ID; employeeId: ID; docType: DocType; docNo: string | null; issueDate: ISODate | null; expiryDate: ISODate | null; fileName: string }
 export interface SiteAssignment { id: ID; employeeId: ID; siteId: ID; projectId: ID; assignmentRole: "guard" | "commander"; startDate: ISODate; endDate: ISODate | null; note: string | null }
 export interface ConductRecord { id: ID; employeeId: ID; kind: "reward" | "discipline"; eventDate: ISODate; title: string; description: string; decisionNo: string | null; siteId: ID | null }
-export interface LaborContract { id: ID; employeeId: ID; contractNo: string; laborType: "indefinite" | "definite" | "probation"; signedDate: ISODate; effectiveFrom: ISODate; effectiveTo: ISODate | null; status: "active" | "expired" | "terminated" }
+export interface LaborContract { id: ID; employeeId: ID; contractNo: string; laborType: "indefinite" | "definite" | "probation"; signedDate: ISODate; effectiveFrom: ISODate; effectiveTo: ISODate | null; status: "active" | "expired" | "terminated"; noticeDays: number }
 /** Kết quả khóa học để hiển thị (hồ sơ, lý lịch, sổ lao động): suy ra từ CourseEnrollment qua courseResultsOf (Q14), không lưu riêng */
 export interface CourseResult { id: ID; employeeId: ID; courseCode: string; courseName: string; completedAt: ISODate | null; bestScore: number | null; passed: boolean }
 
@@ -70,7 +70,7 @@ export interface IncidentDetails {
 }
 export interface DailyReport { id: ID; siteId: ID; projectId: ID; reportDate: ISODate; status: "draft" | "approved" | "sent"; approvedBy: ID | null; approvedAt: ISODateTime | null; commanderNote: string | null }
 export interface AccessLink { id: ID; tokenHash: string; purpose: "daily_report" | "survey"; customerContactId: ID; projectId: ID; siteId: ID | null; reportDate: ISODate | null; expiresAt: ISODateTime; revokedAt: ISODateTime | null }
-export interface AppUser { id: ID; username: string; displayName: string; role: RoleCode; scope: Scope; employeeId: ID | null }
+export interface AppUser { id: ID; username: string; displayName: string; role: RoleCode; scope: Scope; employeeId: ID | null; status: "active" | "locked"; lastLoginAt: ISODateTime | null }
 export interface AuditEntry { id: ID; occurredAt: ISODateTime; userId: ID | null; action: string; entityType: string; entityId: ID; summary: string; before: unknown; after: unknown }
 export interface ProfileExport { id: ID; exportedBy: ID; customerId: ID; projectId: ID | null; employeeIds: ID[]; hiddenGroups: string[]; exportedAt: ISODateTime }
 
@@ -147,6 +147,87 @@ export interface SurveyResponse { id: ID; invitationId: ID; submittedAt: ISODate
 
 // ===== Đợt 2: hộp thư đi giả (không gửi email thật) =====
 export interface OutboxMessage {
-  id: ID; kind: "survey_invitation" | "weekly_report_reminder"; toName: string; toAddress: string; subject: string; body: string;
-  linkPath: string | null; createdAt: ISODateTime; relatedType: "survey_invitation" | "weekly_report"; relatedId: ID;
+  id: ID; kind: "survey_invitation" | "weekly_report_reminder" | "contract_reminder"; toName: string; toAddress: string; subject: string; body: string;
+  linkPath: string | null; createdAt: ISODateTime; relatedType: "survey_invitation" | "weekly_report" | "service_contract" | "labor_contract"; relatedId: ID;
 }
+
+// ===== Đợt 3: phân ca =====
+export interface ShiftTemplate { id: ID; code: string; name: string; startTime: string; endTime: string; breakMinutes: number; isOvernight: boolean; active: boolean }
+export interface StaffingRequirement { id: ID; siteId: ID; shiftTemplateId: ID; daysOfWeek: number[]; headcount: number; effectiveFrom: ISODate; effectiveTo: ISODate | null }
+export type RosterStatus = "draft" | "published";
+export interface Roster { id: ID; siteId: ID; weekStart: ISODate; status: RosterStatus; createdBy: ID; createdAt: ISODateTime; publishedBy: ID | null; publishedAt: ISODateTime | null }
+export type AssignmentSource = "manual" | "copied" | "replacement" | "swap";
+export type AssignmentStatus = "planned" | "absent" | "replaced";
+export interface ShiftAssignment {
+  id: ID; rosterId: ID; siteId: ID; employeeId: ID; shiftTemplateId: ID; shiftDate: ISODate;
+  plannedStart: ISODateTime; plannedEnd: ISODateTime; breakMinutes: number;
+  source: AssignmentSource; status: AssignmentStatus; replacesAssignmentId: ID | null; absentAt: ISODateTime | null; replacedAt: ISODateTime | null; note: string;
+}
+export type LeaveType = "annual" | "sick" | "personal" | "unpaid";
+export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+export interface LeaveRequest {
+  id: ID; employeeId: ID; leaveType: LeaveType; startDate: ISODate; endDate: ISODate; reason: string; status: RequestStatus;
+  createdAt: ISODateTime; decidedBy: ID | null; decidedAt: ISODateTime | null; decisionNote: string;
+}
+export type SwapStatus = "pending" | "accepted" | "approved" | "rejected" | "cancelled";
+export interface ShiftSwapRequest {
+  id: ID; fromAssignmentId: ID; requesterId: ID; toEmployeeId: ID; reason: string; status: SwapStatus; createdAt: ISODateTime;
+  acceptedAt: ISODateTime | null; decidedBy: ID | null; decidedAt: ISODateTime | null; decisionNote: string;
+}
+export interface Holiday { date: ISODate; name: string }
+
+// ===== Đợt 3: chấm công =====
+export interface AttendanceMinutes { regular: number; night: number; overtime: number; holiday: number }
+export type AttendanceStatus = "open" | "pending" | "time_approved" | "pay_approved" | "rejected";
+export interface AttendanceRecord {
+  id: ID; employeeId: ID; siteId: ID; shiftAssignmentId: ID | null; workDate: ISODate;
+  checkInAt: ISODateTime; checkOutAt: ISODateTime | null; method: "app" | "commander"; methodNote: string; recordedBy: ID;
+  minutes: AttendanceMinutes; lateMinutes: number; earlyLeaveMinutes: number; status: AttendanceStatus;
+  timeApprovedBy: ID | null; timeApprovedAt: ISODateTime | null; payApprovedBy: ID | null; payApprovedAt: ISODateTime | null;
+  rejectReason: string; returnNote: string;
+}
+
+// ===== Đợt 3: lương =====
+export interface PayRate { id: ID; employeeId: ID | null; jobTitle: string | null; hourlyRateVnd: number; effectiveFrom: ISODate; effectiveTo: ISODate | null }
+export interface PayRateRecord extends PayRate { createdBy: ID; createdAt: ISODateTime }
+export type FormulaStatus = "draft" | "active" | "retired";
+export interface PayFormula { id: ID; code: string; name: string; version: number; expression: string; status: FormulaStatus; effectiveFrom: ISODate | null; createdBy: ID; createdAt: ISODateTime }
+export type ComponentKind = "earning" | "allowance" | "deduction";
+export interface PayComponent { id: ID; code: string; name: string; kind: ComponentKind; active: boolean }
+export type PayrollStatus = "open" | "calculated" | "locked";
+export interface PayrollPeriod {
+  id: ID; code: string; startDate: ISODate; endDate: ISODate; cutoffDate: ISODate; status: PayrollStatus;
+  calculatedAt: ISODateTime | null; calculatedBy: ID | null; inputHash: string | null; lockedAt: ISODateTime | null; lockedBy: ID | null;
+}
+export interface PayrollAdjustment { id: ID; periodId: ID; employeeId: ID; componentId: ID; amountVnd: number; note: string; sourcePeriodCode: string | null; createdBy: ID; createdAt: ISODateTime }
+export interface PayslipLine { componentCode: string; kind: ComponentKind; description: string; quantity: number | null; unitAmountVnd: number | null; amountVnd: number }
+export interface Payslip {
+  id: ID; periodId: ID; employeeId: ID; totalMinutes: AttendanceMinutes; lines: PayslipLine[];
+  grossVnd: number; deductionVnd: number; netVnd: number;
+  rateSnapshot: { rateId: ID; hourlyRateVnd: number; effectiveFrom: ISODate; source: "employee" | "job_title" }[]; formulaSnapshot: { code: string; version: number; expression: string }; calculatedAt: ISODateTime;
+}
+
+// ===== Đợt 3: hợp đồng =====
+export type ContractStatus = "draft" | "active" | "terminated";
+export interface ServiceContract {
+  id: ID; contractNo: string; title: string; customerId: ID; projectIds: ID[]; signedDate: ISODate | null; effectiveFrom: ISODate; effectiveTo: ISODate | null;
+  valueVnd: number | null; autoRenew: boolean; noticeDays: number; status: ContractStatus;
+}
+export interface ContractFileMeta { name: string; sizeBytes: number; sha256: string }
+export type ContractDocKind = "main" | "annex";
+export type ContractDocSource = "upload_word" | "upload_scan" | "generated";
+export type ContractDocStatus = "draft" | "approved";
+export interface ContractDocument {
+  id: ID; contractType: "service" | "labor"; contractId: ID; kind: ContractDocKind; source: ContractDocSource; version: number; title: string;
+  file: ContractFileMeta | null; contentMarkdown: string | null; warnings: string[]; templateId: ID | null; filledValues: Record<string, string>;
+  status: ContractDocStatus; createdBy: ID; createdAt: ISODateTime; approvedBy: ID | null; approvedAt: ISODateTime | null;
+}
+export type TemplateStatus = "draft" | "legal_approved" | "retired";
+export interface ContractTemplate {
+  id: ID; code: string; contractType: "service" | "labor"; name: string; version: number; body: string; placeholders: string[];
+  status: TemplateStatus; createdBy: ID; createdAt: ISODateTime; approvedBy: ID | null; approvedAt: ISODateTime | null;
+}
+export interface ContractReminder { id: ID; contractType: "service" | "labor"; contractId: ID; remindOn: ISODate; recipientUserId: ID; outboxId: ID; acknowledgedAt: ISODateTime | null }
+
+// ===== Đợt 3: hệ thống =====
+export interface CompanySettings { name: string; hotline: string; defaultGraceMinutes: number }

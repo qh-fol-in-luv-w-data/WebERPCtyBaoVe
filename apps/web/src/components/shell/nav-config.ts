@@ -23,19 +23,19 @@ export const NAV: NavGroup[] = [
     { title: "Đào tạo", href: "/dao-tao", icon: GraduationCap, permission: "training.read", batch: 2 },
   ] },
   { label: "Ca & công", items: [
-    { title: "Phân ca", href: "/phan-ca", icon: CalendarRange, permission: "employee.read", proposed: true, batch: 3 },
-    { title: "Chấm công", href: "/cham-cong", icon: Clock, permission: "employee.read", proposed: true, batch: 3 },
-    { title: "Lương", href: "/luong", icon: Wallet, permission: "employee.read_sensitive", proposed: true, batch: 3 },
+    { title: "Phân ca", href: "/phan-ca", icon: CalendarRange, permission: "shift.read", proposed: true, batch: 3 },
+    { title: "Chấm công", href: "/cham-cong", icon: Clock, permission: "attendance.read", proposed: true, batch: 3 },
+    { title: "Lương", href: "/luong", icon: Wallet, permission: "payroll.read", proposed: true, batch: 3 },
   ] },
   { label: "Khách hàng", items: [
     { title: "Khách hàng", href: "/khach-hang", icon: Building2, permission: "site.read", batch: 2 },
     { title: "Dự án & mục tiêu", href: "/muc-tieu", icon: MapPin, permission: "site.read", batch: 1 },
     { title: "Khảo sát", href: "/khao-sat", icon: MessageSquareHeart, permission: "survey.read", batch: 2 },
-    { title: "Hợp đồng", href: "/hop-dong", icon: FileSignature, permission: "employee.read_sensitive", proposed: true, batch: 3 },
+    { title: "Hợp đồng", href: "/hop-dong", icon: FileSignature, permission: "contract.read", proposed: true, batch: 3 },
   ] },
   { label: "Hệ thống", items: [
     { title: "Người dùng & phân quyền", href: "/he-thong/nguoi-dung", icon: UserCog, permission: "system.admin", batch: 3 },
-    { title: "Audit log", href: "/he-thong/audit-log", icon: ScrollText, permission: "system.admin", batch: 3 },
+    { title: "Audit log", href: "/he-thong/audit-log", icon: ScrollText, permission: "audit.read", batch: 3 },
     { title: "Cài đặt", href: "/he-thong/cai-dat", icon: Settings, permission: "system.admin", batch: 3 },
   ] },
 ];
@@ -62,8 +62,12 @@ export function iconFor(href: string): LucideIcon {
   return NAV.flatMap((g) => g.items).find((i) => i.href === href)!.icon;
 }
 
-/** Tách mục `proposed` ra nhóm gập "Sắp triển khai" (spec 3.1). NAV giữ nguyên; nhóm chỉ còn mục đề xuất thì bỏ. */
+/** Đợt đã dựng xong. Mục đề xuất thuộc đợt đã dựng hiện tại chỗ kèm chip "Đề xuất" (Q25). */
+export const BUILT_BATCH = 3;
+
+/** Tách mục `proposed` chưa dựng ra nhóm gập "Sắp triển khai" (spec 3.1). NAV giữ nguyên; nhóm chỉ còn mục chưa dựng thì bỏ. */
 export function splitProposed(groups: NavGroupData[]): { main: NavGroupData[]; proposed: NavItemData[] } {
-  const main = groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.proposed) })).filter((g) => g.items.length > 0);
-  return { main, proposed: groups.flatMap((g) => g.items.filter((i) => i.proposed)) };
+  const later = (i: NavItemData) => Boolean(i.proposed) && i.batch > BUILT_BATCH;
+  const main = groups.map((g) => ({ ...g, items: g.items.filter((i) => !later(i)) })).filter((g) => g.items.length > 0);
+  return { main, proposed: groups.flatMap((g) => g.items.filter(later)) };
 }

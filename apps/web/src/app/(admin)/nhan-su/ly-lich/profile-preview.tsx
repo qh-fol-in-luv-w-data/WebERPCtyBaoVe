@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Field } from "@/components/patterns/field";
 import { selectClass } from "@/components/patterns/schema-form";
-import { COMPANY } from "@/lib/domain/company";
 import { formatDate } from "@/lib/domain/format";
 import type { ExportTarget, ProfileGroupKey, ProfileSheet } from "@/lib/data/profiles";
 import { PROFILE_GROUPS } from "@/lib/data/profiles";
@@ -19,7 +18,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 }
 const none = <p className="text-sm text-muted-foreground">Không có.</p>;
 
-export function ProfilePreview({ sheets, targets, preparedBy, today }: { sheets: ProfileSheet[]; targets: ExportTarget[]; preparedBy: string; today: string }) {
+export function ProfilePreview({ sheets, targets, preparedBy, today, companyName }: { sheets: ProfileSheet[]; targets: ExportTarget[]; preparedBy: string; today: string; companyName: string }) {
   const [hidden, setHidden] = useState<ProfileGroupKey[]>([]);
   const [showId, setShowId] = useState(false);
   const [customerId, setCustomerId] = useState("");
@@ -76,7 +75,7 @@ export function ProfilePreview({ sheets, targets, preparedBy, today }: { sheets:
         {sheets.map((s) => (
           <article key={s.employeeId} aria-label={`Phiếu lý lịch ${s.fullName}`} className="surface-frame space-y-5 p-6 print:break-after-page print:border-0 print:p-0">
             <header className="flex items-start justify-between gap-4 border-b pb-3">
-              <div><p className="text-xs uppercase text-muted-foreground">{COMPANY.name}</p><h2 className="text-group">Lý lịch trích ngang – {s.fullName}</h2></div>
+              <div><p className="text-xs uppercase text-muted-foreground">{companyName}</p><h2 className="text-group">Lý lịch trích ngang – {s.fullName}</h2></div>
               <span className="font-mono text-sm">{s.code}</span>
             </header>
             {visible("personal") && <Group label="Thông tin cá nhân">

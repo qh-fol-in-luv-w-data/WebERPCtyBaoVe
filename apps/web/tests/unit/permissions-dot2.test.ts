@@ -4,6 +4,8 @@ import { visibleNav } from "@/components/shell/nav-config";
 import type { RoleCode } from "@/lib/domain/types";
 
 const has = (role: RoleCode, perm: Permission) => can({ role }, perm);
+/** Quyền Đợt 3 cố ý thêm vào các vai trò; phần Đợt 2 giữ nguyên */
+const dot2 = (r: RoleCode) => ROLE_PERMISSIONS[r].filter((p) => !/^(shift|attendance|payroll|payslip|contract|audit)\./.test(p));
 const hrefs = (role: RoleCode) => visibleNav({ role }).flatMap((g) => g.items.map((i) => i.href));
 
 describe("quyền Đợt 2 (Q27, Q34)", () => {
@@ -16,8 +18,8 @@ describe("quyền Đợt 2 (Q27, Q34)", () => {
     expect(only("action.manage")).toEqual(["admin", "branch_manager"]);
   });
   it("bảo vệ chỉ thêm quyền học; kế toán không đổi", () => {
-    expect(ROLE_PERMISSIONS.guard).toEqual(["patrol.submit", "training.learn"]);
-    expect(ROLE_PERMISSIONS.accountant).toEqual(["dashboard.read", "employee.read", "employee.read_sensitive"]);
+    expect(dot2("guard")).toEqual(["patrol.submit", "training.learn"]);
+    expect(dot2("accountant")).toEqual(["dashboard.read", "employee.read", "employee.read_sensitive"]);
   });
   it("menu theo vai trò", () => {
     expect(hrefs("site_commander")).toEqual(expect.arrayContaining(["/su-co", "/bao-cao-tuan", "/khach-hang"]));

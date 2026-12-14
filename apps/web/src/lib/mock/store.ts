@@ -4,6 +4,8 @@ import type {
   Employee, EmployeeContact, EmployeeDocument, ISODate, Incident, LaborContract, Lesson, LessonProgress, OutboxMessage, PatrolPoint, PatrolSchedule, PatrolSlot,
   PatrolSubmission, ProfileExport, Project, ProjectSite, Qualification, Quiz, QuizAttempt, Site, SiteAssignment,
   SurveyInvitation, SurveyResponse, SurveySchedule, SurveyTemplate, TrainingCourse, TrainingPath, WeeklyReport, WeeklyReportTemplate,
+  AttendanceRecord, CompanySettings, ContractDocument, ContractReminder, ContractTemplate, Holiday, LeaveRequest, PayComponent, PayFormula,
+  PayRateRecord, PayrollAdjustment, PayrollPeriod, Payslip, Roster, ServiceContract, ShiftAssignment, ShiftSwapRequest, ShiftTemplate, StaffingRequirement,
 } from "@/lib/domain/types";
 import type { DailyReportData } from "@/lib/data/reports";
 import { createSeedData } from "./seed";
@@ -24,6 +26,13 @@ export interface Db {
   enrollments: CourseEnrollment[]; lessonProgress: LessonProgress[]; quizAttempts: QuizAttempt[];
   surveyTemplates: SurveyTemplate[]; surveySchedules: SurveySchedule[]; surveyInvitations: SurveyInvitation[]; surveyResponses: SurveyResponse[];
   outbox: OutboxMessage[];
+  // Đợt 3
+  shiftTemplates: ShiftTemplate[]; staffing: StaffingRequirement[]; rosters: Roster[]; shiftAssignments: ShiftAssignment[];
+  leaveRequests: LeaveRequest[]; swapRequests: ShiftSwapRequest[]; holidays: Holiday[]; attendance: AttendanceRecord[];
+  payRates: PayRateRecord[]; payFormulas: PayFormula[]; payComponents: PayComponent[]; payrollPeriods: PayrollPeriod[];
+  payrollAdjustments: PayrollAdjustment[]; payslips: Payslip[];
+  serviceContracts: ServiceContract[]; contractDocuments: ContractDocument[]; contractTemplates: ContractTemplate[]; contractReminders: ContractReminder[];
+  settings: { company: CompanySettings };
 }
 
 const g = globalThis as unknown as { __weberpDb?: Db };

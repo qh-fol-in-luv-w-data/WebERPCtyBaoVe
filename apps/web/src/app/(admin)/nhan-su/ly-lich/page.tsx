@@ -7,6 +7,7 @@ import { can } from "@/lib/domain/permissions";
 import { toVnDate } from "@/lib/domain/time";
 import { EmployeeTable } from "../employee-table";
 import { ProfilePreview } from "./profile-preview";
+import { getCompany } from "@/lib/data/settings";
 
 export const metadata = { title: "Xuất lý lịch" };
 
@@ -26,7 +27,7 @@ export default async function ProfileExportPage({ searchParams }: { searchParams
   return (
     <>
       <div className="no-print"><PageHeader title={`Xuất lý lịch (${sheets.length} người)`} description="Xem trước phiếu, chọn khách hàng nhận và nhóm thông tin, rồi ghi nhận và in." /></div>
-      <ProfilePreview sheets={sheets} targets={exportTargets(ctx)} preparedBy={ctx.user.displayName} today={toVnDate(ctx.now)} />
+      <ProfilePreview sheets={sheets} targets={exportTargets(ctx)} preparedBy={ctx.user.displayName} today={toVnDate(ctx.now)} companyName={getCompany(ctx.db).name} />
     </>
   );
 }

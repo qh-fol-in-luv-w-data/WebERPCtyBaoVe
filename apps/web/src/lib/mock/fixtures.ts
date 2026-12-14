@@ -17,3 +17,11 @@ export const DOT2 = {
   schedules: { monthly: "ss-01", projectEnd: "ss-02" },
   enrollmentPc01: "en-pc01-gs1",
 } as const;
+/** Mã cố định của dữ liệu Đợt 3 (seed-dot3.ts) */
+export const DOT3 = {
+  shiftTemplates: { s: "st-s", c: "st-c", d: "st-d", n12: "st-n12", d12: "st-d12" },
+  formula: "pf-luong-gio-1",
+  components: { luongGio: "pc-luong-gio", xang: "pc-xang", trachNhiem: "pc-trach-nhiem", dongPhuc: "pc-dong-phuc" },
+  templates: { service: "tpl-hddv-1", labor: "tpl-hdld-1", serviceDraft: "tpl-hddv-2" },
+  serviceContracts: { c1: "sc-01", c2: "sc-02", c3: "sc-03", draft: "sc-04" },
+} as const;

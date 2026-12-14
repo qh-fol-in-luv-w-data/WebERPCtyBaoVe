@@ -70,7 +70,8 @@ describe("Đăng nhập và Không có quyền (spec 6.3)", () => {
       () => getDb().users.filter((u) => can(u, "patrol.submit") && u.scope.type === "site").length],
   ])("%s: khung 400px, h1 text-title giữ chữ, hàng tài khoản ≥48px là nút submit", async (_p, load, title, count) => {
     const Page = await load();
-    const { container } = render(<Page />);
+    // Trang đăng nhập là async (đọc ?loi=khoa, H-3)
+    const { container } = render(await Page({ searchParams: Promise.resolve({}) }));
     expect(container.querySelector(".bg-sidebar")).toBeNull();
     const frame = container.querySelector(".surface-frame")!;
     expect(frame).toHaveClass("max-w-[400px]", "mx-auto", "w-full");

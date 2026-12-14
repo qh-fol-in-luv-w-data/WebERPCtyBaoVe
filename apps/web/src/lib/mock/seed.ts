@@ -8,6 +8,8 @@ import { DAN_TOC, DEM_NAM, DEM_NU, HO, KHEN_THUONG, KY_LUAT, NHOM_MAU, TEN_NAM, 
 import { placeholderPhoto, sha256Hex } from "./photo";
 import { createRng } from "./prng";
 import { seedDot2, type LegacyCourseResult } from "./seed-dot2";
+import { seedDot3 } from "./seed-dot3";
+import { COMPANY } from "@/lib/domain/company";
 import type { Db } from "./store";
 
 const pad = (n: number, w = 4) => String(n).padStart(w, "0");
@@ -64,6 +66,10 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     actionItems: [], weeklyTemplates: [], weeklyReports: [], trainingPaths: [], trainingCourses: [], lessons: [], quizzes: [],
     enrollments: [], lessonProgress: [], quizAttempts: [], surveyTemplates: [], surveySchedules: [], surveyInvitations: [], surveyResponses: [],
     outbox: [],
+    shiftTemplates: [], staffing: [], rosters: [], shiftAssignments: [], leaveRequests: [], swapRequests: [], holidays: [], attendance: [],
+    payRates: [], payFormulas: [], payComponents: [], payrollPeriods: [], payrollAdjustments: [], payslips: [],
+    serviceContracts: [], contractDocuments: [], contractTemplates: [], contractReminders: [],
+    settings: { company: { ...COMPANY, defaultGraceMinutes: 10 } },
   };
   // Kết quả khóa học của Đợt 1: vẫn sinh ở đây (giữ nguyên thứ tự gọi RNG), seedDot2 chuyển thành CourseEnrollment (Q14)
   const legacyResults: LegacyCourseResult[] = [];
@@ -129,7 +135,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
 
     db.laborContracts.push({
       id: `lc-${n}`, employeeId: id, contractNo: `${pad(n, 3)}/2025/HĐLĐ`, laborType: rng.chance(0.6) ? "definite" : "indefinite",
-      signedDate: hireDate, effectiveFrom: hireDate, effectiveTo: null, status: e.status === "terminated" ? "terminated" : "active",
+      signedDate: hireDate, effectiveFrom: hireDate, effectiveTo: null, status: e.status === "terminated" ? "terminated" : "active", noticeDays: 30,
     });
 
     if (p.siteId) {
@@ -172,13 +178,13 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
   // --- Người dùng
   const empAt = (siteId: string, role: "commander" | "guard") => db.assignments.find((a) => a.siteId === siteId && a.endDate === null && a.assignmentRole === role)!.employeeId;
   const users: AppUser[] = [
-    { id: IDS.users.admin, username: "admin", displayName: "Quản trị hệ thống", role: "admin", scope: { type: "company" }, employeeId: null },
-    { id: IDS.users.managerHn, username: "quanly.hn", displayName: "Quản lý CN Hà Nội", role: "branch_manager", scope: { type: "branch", branchId: IDS.branches.hn }, employeeId: null },
-    { id: IDS.users.hr, username: "nhansu", displayName: "Phòng Nhân sự", role: "hr", scope: { type: "company" }, employeeId: null },
-    { id: IDS.users.accountant, username: "ketoan", displayName: "Phòng Kế toán", role: "accountant", scope: { type: "company" }, employeeId: null },
-    { id: IDS.users.commanderS1, username: "chihuy.s01", displayName: "", role: "site_commander", scope: { type: "site", siteId: S.s1 }, employeeId: empAt(S.s1, "commander") },
-    { id: IDS.users.guardS1, username: "baove.s01", displayName: "", role: "guard", scope: { type: "site", siteId: S.s1 }, employeeId: empAt(S.s1, "guard") },
-    { id: IDS.users.guardS4, username: "baove.s04", displayName: "", role: "guard", scope: { type: "site", siteId: S.s4 }, employeeId: empAt(S.s4, "guard") },
+    { id: IDS.users.admin, username: "admin", displayName: "Quản trị hệ thống", role: "admin", scope: { type: "company" }, employeeId: null, status: "active", lastLoginAt: null },
+    { id: IDS.users.managerHn, username: "quanly.hn", displayName: "Quản lý CN Hà Nội", role: "branch_manager", scope: { type: "branch", branchId: IDS.branches.hn }, employeeId: null, status: "active", lastLoginAt: null },
+    { id: IDS.users.hr, username: "nhansu", displayName: "Phòng Nhân sự", role: "hr", scope: { type: "company" }, employeeId: null, status: "active", lastLoginAt: null },
+    { id: IDS.users.accountant, username: "ketoan", displayName: "Phòng Kế toán", role: "accountant", scope: { type: "company" }, employeeId: null, status: "active", lastLoginAt: null },
+    { id: IDS.users.commanderS1, username: "chihuy.s01", displayName: "", role: "site_commander", scope: { type: "site", siteId: S.s1 }, employeeId: empAt(S.s1, "commander"), status: "active", lastLoginAt: null },
+    { id: IDS.users.guardS1, username: "baove.s01", displayName: "", role: "guard", scope: { type: "site", siteId: S.s1 }, employeeId: empAt(S.s1, "guard"), status: "active", lastLoginAt: null },
+    { id: IDS.users.guardS4, username: "baove.s04", displayName: "", role: "guard", scope: { type: "site", siteId: S.s4 }, employeeId: empAt(S.s4, "guard"), status: "active", lastLoginAt: null },
   ];
   for (const u of users) {
     if (!u.employeeId) continue;
@@ -264,5 +270,6 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
   db.accessLinks.push(link(DEMO_TOKENS.s1Yesterday, S.s1, 7, false), link(DEMO_TOKENS.s3Revoked, S.s3, 7, true), link(DEMO_TOKENS.s2Expired, S.s2, -1, false));
 
   seedDot2(db, { now, legacyResults });
+  seedDot3(db, now);
   return db;
 }

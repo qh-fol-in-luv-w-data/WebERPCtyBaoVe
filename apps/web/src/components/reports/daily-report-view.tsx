@@ -2,7 +2,8 @@ import { CircleCheck, Clock } from "lucide-react";
 import { PatrolGrid, PatrolLegend } from "@/components/patrol/patrol-grid";
 import { PatrolKpiRow } from "@/components/patrol/kpi-row";
 import { StatusChip } from "@/components/patterns/status-chip";
-import { COMPANY } from "@/lib/domain/company";
+import { getCompany } from "@/lib/data/settings";
+import { getDb } from "@/lib/mock/store";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
 import type { DailyReportData } from "@/lib/data/reports";
 import { PrintButton } from "./print-button";
@@ -15,12 +16,13 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 export function DailyReportView({ data, variant, linkExpiresAt, headerExtra }: { data: DailyReportData; variant: "admin" | "client"; linkExpiresAt?: string; headerExtra?: React.ReactNode }) {
+  const company = getCompany(getDb());
   const r = data.report;
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{COMPANY.name}</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{company.name}</p>
           <h1 className="text-title">Báo cáo hoạt động ngày {formatDate(r.reportDate)}</h1>
           <p className="text-sm text-muted-foreground">{data.customer.name} · {data.site.name}</p>
           {linkExpiresAt && <p className="text-xs text-muted-foreground">Link xem báo cáo hiệu lực đến {formatDateTime(linkExpiresAt)}</p>}

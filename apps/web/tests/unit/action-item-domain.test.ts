@@ -3,7 +3,7 @@ import { actionCode, allowedTransitions, carriedWeeks, isOverdue, pickDefaultAss
 import { actionStatusSchema } from "@/lib/domain/action-schema";
 import type { AppUser, WeeklyReport } from "@/lib/domain/types";
 
-const user = (id: string, role: AppUser["role"], scope: AppUser["scope"]): AppUser => ({ id, username: id, displayName: id, role, scope, employeeId: null });
+const user = (id: string, role: AppUser["role"], scope: AppUser["scope"]): AppUser => ({ id, username: id, displayName: id, role, scope, employeeId: null, status: "active", lastLoginAt: null });
 const ADMIN = user("admin", "admin", { type: "company" });
 const HN = user("hn", "branch_manager", { type: "branch", branchId: "b-hn" });
 const CH1 = user("ch1", "site_commander", { type: "site", siteId: "s-01" });

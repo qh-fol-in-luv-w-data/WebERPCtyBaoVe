@@ -3,16 +3,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { RoleCode } from "@/lib/domain/types";
 import { SCOPE_COOKIE, SESSION_COOKIE } from "@/lib/data/session";
-import { getDb } from "@/lib/mock/store";
+import { signIn } from "@/lib/data/auth";
+import { getDb, getNow } from "@/lib/mock/store";
 
 export async function homeFor(role: RoleCode): Promise<string> {
   return role === "guard" ? "/m" : "/tong-quan";
 }
 
 export async function loginAs(formData: FormData) {
-  const userId = String(formData.get("userId") ?? "");
-  const user = getDb().users.find((u) => u.id === userId);
-  if (!user) redirect("/dang-nhap");
+  const res = signIn(getDb(), String(formData.get("userId") ?? ""), getNow());
+  if (!res.ok) redirect(res.error === "locked" ? "/dang-nhap?loi=khoa" : "/dang-nhap");
+  const user = res.user;
   const jar = await cookies();
   jar.set(SESSION_COOKIE, user.id, { httpOnly: true, sameSite: "lax", path: "/" });
   jar.delete(SCOPE_COOKIE);

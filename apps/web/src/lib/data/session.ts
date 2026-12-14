@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { can, narrowScope, parseScopeKey, type Permission } from "@/lib/domain/permissions";
 import type { AppUser, Scope } from "@/lib/domain/types";
 import { getDb } from "@/lib/mock/store";
+import { userForSession } from "./auth";
 import { siteBranch } from "./scope";
 
 export const SESSION_COOKIE = "weberp_uid";
@@ -11,7 +12,7 @@ export const SCOPE_COOKIE = "weberp_scope";
 
 export async function getCurrentUser(): Promise<AppUser | null> {
   const id = (await cookies()).get(SESSION_COOKIE)?.value;
-  return id ? getDb().users.find((u) => u.id === id) ?? null : null;
+  return userForSession(getDb(), id);
 }
 
 export async function requireUser(perm?: Permission): Promise<AppUser> {

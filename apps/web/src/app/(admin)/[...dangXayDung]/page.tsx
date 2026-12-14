@@ -1,14 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { Construction } from "lucide-react";
 import { PageHeader } from "@/components/patterns/page-header";
-import { findNav } from "@/components/shell/nav-config";
+import { BUILT_BATCH, findNav } from "@/components/shell/nav-config";
 import { can } from "@/lib/domain/permissions";
 import { requireUser } from "@/lib/data/session";
 
 export default async function ComingSoon({ params }: { params: Promise<{ dangXayDung: string[] }> }) {
   const { dangXayDung } = await params;
   const item = findNav(`/${dangXayDung.join("/")}`);
-  if (!item || item.batch < 3) notFound();
+  if (!item || item.batch <= BUILT_BATCH) notFound();
   const user = await requireUser();
   if (item.permission && !can(user, item.permission)) redirect("/khong-co-quyen");
   return (

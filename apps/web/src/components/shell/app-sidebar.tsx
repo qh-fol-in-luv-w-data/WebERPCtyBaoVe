@@ -15,7 +15,10 @@ function renderItem(item: NavItemData, active: boolean) {
   return (
     <SidebarMenuItem key={item.href}>
       <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-        <Link href={item.href} aria-current={active ? "page" : undefined}><Icon aria-hidden /><span>{item.title}</span></Link>
+        <Link href={item.href} aria-current={active ? "page" : undefined}>
+          <Icon aria-hidden /><span>{item.title}</span>
+          {item.proposed && <span className="ml-auto rounded-[4px] border border-border px-1.5 py-px text-[10.5px] text-muted-foreground group-data-[collapsible=icon]:hidden">Đề xuất</span>}
+        </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

@@ -5,7 +5,13 @@ export type Permission =
   | "site.read" | "patrol.read" | "patrol.configure" | "patrol.submit" | "report.read" | "report.approve" | "system.admin"
   | "incident.read" | "incident.write" | "action.read" | "action.manage" | "action.update"
   | "weekly_report.read" | "weekly_report.submit" | "weekly_report.review" | "weekly_report.configure"
-  | "training.read" | "training.manage" | "training.learn" | "customer.write" | "survey.read" | "survey.manage";
+  | "training.read" | "training.manage" | "training.learn" | "customer.write" | "survey.read" | "survey.manage"
+  // Đợt 3
+  | "shift.read" | "shift.manage" | "shift.approve" | "shift.self"
+  | "attendance.read" | "attendance.self" | "attendance.record" | "attendance.approve_time" | "attendance.approve_pay"
+  | "payroll.read" | "payroll.manage" | "payslip.self"
+  | "contract.read" | "contract.service.read" | "contract.service.manage" | "contract.labor.read" | "contract.labor.manage" | "contract.template.manage"
+  | "audit.read";
 
 const ALL: Permission[] = [
   "dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read",
@@ -13,6 +19,11 @@ const ALL: Permission[] = [
   "incident.read", "incident.write", "action.read", "action.manage", "action.update",
   "weekly_report.read", "weekly_report.submit", "weekly_report.review", "weekly_report.configure",
   "training.read", "training.manage", "training.learn", "customer.write", "survey.read", "survey.manage",
+  "shift.read", "shift.manage", "shift.approve", "shift.self",
+  "attendance.read", "attendance.self", "attendance.record", "attendance.approve_time", "attendance.approve_pay",
+  "payroll.read", "payroll.manage", "payslip.self",
+  "contract.read", "contract.service.read", "contract.service.manage", "contract.labor.read", "contract.labor.manage", "contract.template.manage",
+  "audit.read",
 ];
 
 export const ROLE_LABEL: Record<RoleCode, string> = {
@@ -23,12 +34,17 @@ export const ROLE_LABEL: Record<RoleCode, string> = {
 export const ROLE_PERMISSIONS: Record<RoleCode, Permission[]> = {
   admin: ALL,
   branch_manager: ["dashboard.read", "employee.read", "employee.write", "profile.export", "labor_book.read", "site.read", "patrol.read", "patrol.configure", "report.read", "report.approve",
-    "incident.read", "incident.write", "action.read", "action.manage", "weekly_report.read", "weekly_report.review", "training.read", "customer.write", "survey.read"],
-  hr: ["dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read", "site.read", "training.read", "training.manage"],
-  accountant: ["dashboard.read", "employee.read", "employee.read_sensitive"],
+    "incident.read", "incident.write", "action.read", "action.manage", "weekly_report.read", "weekly_report.review", "training.read", "customer.write", "survey.read",
+    "shift.read", "shift.manage", "shift.approve", "attendance.read", "attendance.record", "attendance.approve_time",
+    "contract.read", "contract.service.read", "contract.service.manage"],
+  hr: ["dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read", "site.read", "training.read", "training.manage",
+    "shift.read", "attendance.read", "contract.read", "contract.labor.read", "contract.labor.manage", "contract.template.manage"],
+  accountant: ["dashboard.read", "employee.read", "employee.read_sensitive",
+    "attendance.read", "attendance.approve_pay", "payroll.read", "payroll.manage", "contract.read", "contract.service.read"],
   site_commander: ["dashboard.read", "employee.read", "site.read", "patrol.read", "patrol.submit", "report.read",
-    "incident.read", "incident.write", "action.read", "action.update", "weekly_report.read", "weekly_report.submit", "training.learn"],
-  guard: ["patrol.submit", "training.learn"],
+    "incident.read", "incident.write", "action.read", "action.update", "weekly_report.read", "weekly_report.submit", "training.learn",
+    "shift.read", "shift.approve", "shift.self", "attendance.read", "attendance.self", "attendance.record", "attendance.approve_time", "payslip.self"],
+  guard: ["patrol.submit", "training.learn", "shift.self", "attendance.self", "payslip.self"],
 };
 
 export function can(user: Pick<AppUser, "role">, perm: Permission): boolean {
