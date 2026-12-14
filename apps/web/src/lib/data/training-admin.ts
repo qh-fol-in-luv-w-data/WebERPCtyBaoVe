@@ -176,7 +176,7 @@ export function createCourse(ctx: Ctx, raw: unknown): ActionResult<{ id: ID }> {
   if (!parsed.success) return invalid(parsed.error);
   if (ctx.db.trainingCourses.some((c) => c.code === parsed.data.code)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { code: "Mã khóa đã có" } };
   const id = nextId("kh");
-  ctx.db.trainingCourses.push({ id, ...parsed.data, version: 1, status: "draft" });
+  ctx.db.trainingCourses.push({ id, ...parsed.data, version: 1, status: "draft", familyId: id, supersededById: null });
   log(ctx, "training_course", id, "course.create", `Tạo khóa ${parsed.data.name}`, parsed.data);
   return { ok: true, data: { id } };
 }

@@ -24,12 +24,13 @@ describe("tuần báo cáo (Q1, Q2)", () => {
     const w = "2026-12-07";
     expect(weeklyState(null, w, at("2026-12-10T21:30:00+07:00"))).toBe("not_open");
     expect(weeklyState(null, w, at("2026-12-11T00:00:00+07:00"))).toBe("not_started");
-    expect(weeklyState({ status: "draft" }, w, at("2026-12-12T08:00:00+07:00"))).toBe("draft");
+    expect(weeklyState({ status: "draft", returnedAt: null }, w, at("2026-12-12T08:00:00+07:00"))).toBe("draft");
     expect(weeklyState(null, w, at("2026-12-14T12:00:00+07:00"))).toBe("not_started");
     expect(weeklyState(null, w, at("2026-12-14T12:00:01+07:00"))).toBe("overdue");
-    expect(weeklyState({ status: "draft" }, w, at("2026-12-15T08:00:00+07:00"))).toBe("overdue");
-    expect(weeklyState({ status: "submitted" }, w, at("2026-12-20T08:00:00+07:00"))).toBe("submitted");
-    expect(weeklyState({ status: "reviewed" }, w, at("2026-12-20T08:00:00+07:00"))).toBe("reviewed");
+    expect(weeklyState({ status: "draft", returnedAt: null }, w, at("2026-12-15T08:00:00+07:00"))).toBe("overdue");
+    expect(weeklyState({ status: "draft", returnedAt: "2026-12-14T15:00:00+07:00" }, w, at("2026-12-15T08:00:00+07:00"))).toBe("returned"); // đã nộp đúng hạn rồi bị trả: không phải quá hạn
+    expect(weeklyState({ status: "submitted", returnedAt: null }, w, at("2026-12-20T08:00:00+07:00"))).toBe("submitted");
+    expect(weeklyState({ status: "reviewed", returnedAt: null }, w, at("2026-12-20T08:00:00+07:00"))).toBe("reviewed");
   });
   it("số ngày nộp trễ làm tròn lên, đúng hạn là 0", () => {
     expect(lateDays("2026-12-14T11:00:00+07:00", "2026-12-07")).toBe(0);

@@ -1,10 +1,11 @@
 import { formatDate } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
-import { addDays, diffDays, toVnDate, weekStartOf } from "@/lib/domain/time";
+import { addDays, diffDays, toVnDate } from "@/lib/domain/time";
 import type { ID, ISODate } from "@/lib/domain/types";
-import { WEEKLY_DUE_HOUR, weeklyState, weekLabel } from "@/lib/domain/weekly-report";
+import { WEEKLY_DUE_HOUR, weekLabel } from "@/lib/domain/weekly-report";
 import { guardSiteId } from "./guard";
 import type { Ctx } from "./types";
+import { owedWeeks } from "./weekly-due";
 
 /** tone: overdue = quá hạn · due = hạn trong 2 ngày · normal. due chỉ để sắp xếp */
 export interface Todo { id: ID; kind: "weekly_report" | "lesson"; title: string; detail: string; href: string; tone: "overdue" | "due" | "normal"; due: ISODate }
@@ -18,15 +19,17 @@ export function guardTodos(ctx: Ctx): Todo[] {
   const today = toVnDate(ctx.now);
   const todos: Todo[] = [];
   if (can(ctx.user, "weekly_report.submit")) {
-    const thisWeek = weekStartOf(today);
-    for (const w of [addDays(thisWeek, -7), thisWeek]) {
-      const state = weeklyState(db.weeklyReports.find((r) => r.siteId === siteId && r.weekStart === w) ?? null, w, ctx.now);
-      if (state !== "overdue" && state !== "draft" && state !== "not_started") continue;
+    for (const { weekStart: w, state, report } of owedWeeks(db, siteId, ctx.now)) {
+      const href = `/m/bao-cao-tuan/${w}`;
+      if (state === "returned") {
+        todos.push({ id: `tuan-${w}`, kind: "weekly_report", title: `Sửa báo cáo tuần ${weekLabel(w)}`, detail: `Quản lý trả lại: ${report?.reviewNote ?? ""}`, href, tone: "due", due: toVnDate(new Date(report!.returnedAt!)) });
+        continue;
+      }
       const dueDate = addDays(w, 7);
       const due = `${WEEKLY_DUE_HOUR} ${formatDate(dueDate)}`;
       todos.push({
         id: `tuan-${w}`, kind: "weekly_report", title: `Nộp báo cáo tuần ${weekLabel(w)}`, detail: state === "overdue" ? `Quá hạn từ ${due}` : `Hạn ${due}`,
-        href: `/m/bao-cao-tuan/${w}`, tone: state === "overdue" ? "overdue" : diffDays(today, dueDate) <= 2 ? "due" : "normal", due: dueDate,
+        href, tone: state === "overdue" ? "overdue" : diffDays(today, dueDate) <= 2 ? "due" : "normal", due: dueDate,
       });
     }
   }

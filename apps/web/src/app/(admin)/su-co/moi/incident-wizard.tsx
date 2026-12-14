@@ -17,10 +17,13 @@ import { INCIDENT_TYPES } from "@/lib/domain/incident";
 import { MAX_ATTACHMENTS } from "@/lib/domain/incident-schema";
 import { reportIncidentAction } from "../actions";
 
-const STEPS = ["Thời gian & địa điểm", "Phân loại", "Diễn biến", "Thiệt hại", "Xử lý ban đầu", "Đính kèm & gửi"];
+// Thứ tự theo spec 6.5
+const STEPS = ["Thông tin chung", "Diễn biến", "Người liên quan, nhân chứng", "Thiệt hại & xử lý", "Ảnh, tệp", "Xem lại & gửi"];
+const FILES_STEP = 4;
+const NONE = "Không ghi nhận";
 type Option = { value: string; label: string };
 
-export function IncidentWizard({ options, today, nowTime }: { options: { sites: Option[]; points: Record<string, Option[]> }; today: string; nowTime: string }) {
+export function IncidentWizard({ options, today, nowTime, reporter }: { options: { sites: Option[]; points: Record<string, Option[]> }; today: string; nowTime: string; reporter: string }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [pending, start] = useTransition();
@@ -39,29 +42,28 @@ export function IncidentWizard({ options, today, nowTime }: { options: { sites: 
 
   const fieldsByStep: FieldSpec[][] = [
     [
-      { name: "siteId", label: "Mục tiêu", type: "select", required: true, options: options.sites },
-      { name: "patrolPointId", label: "Điểm tuần tra", type: "select", options: options.points[v.siteId as string] ?? [], hint: "Bỏ trống nếu xảy ra ngoài các điểm tuần tra." },
-      { name: "occurredDate", label: "Ngày xảy ra", type: "date", required: true },
-      { name: "occurredTime", label: "Giờ xảy ra", type: "text", required: true, hint: "Dạng giờ:phút, ví dụ 21:15." },
-    ],
-    [
       { name: "incidentType", label: "Loại sự cố", type: "select", required: true, options: INCIDENT_TYPES.map((t) => ({ value: t, label: t })) },
       { name: "severity", label: "Mức độ", type: "select", required: true, options: Object.entries(SEVERITY_META).map(([value, m]) => ({ value, label: m.label })), hint: "Cao: có người bị thương, cháy, mất tài sản lớn." },
+      { name: "occurredDate", label: "Ngày xảy ra", type: "date", required: true },
+      { name: "occurredTime", label: "Giờ xảy ra", type: "text", required: true, hint: "Dạng giờ:phút, ví dụ 21:15." },
+      { name: "siteId", label: "Mục tiêu", type: "select", required: true, options: options.sites },
+      { name: "patrolPointId", label: "Điểm tuần tra", type: "select", options: options.points[v.siteId as string] ?? [], hint: "Bỏ trống nếu xảy ra ngoài các điểm tuần tra." },
     ],
+    [{ name: "narrative", label: "Diễn biến", type: "textarea", required: true, hint: "Ghi theo thứ tự thời gian: ai, làm gì, lúc nào." }],
     [
-      { name: "narrative", label: "Diễn biến", type: "textarea", required: true, hint: "Ghi theo thứ tự thời gian: ai, làm gì, lúc nào." },
       { name: "personsInvolved", label: "Người liên quan", type: "textarea" },
       { name: "witnesses", label: "Người chứng kiến", type: "textarea" },
     ],
-    [{ name: "damage", label: "Thiệt hại về người, tài sản", type: "textarea" }],
     [
+      { name: "damage", label: "Thiệt hại về người, tài sản", type: "textarea" },
       { name: "actionsTaken", label: "Việc đã làm tại chỗ", type: "textarea" },
       { name: "authoritiesNotified", label: "Cơ quan đã báo", type: "text", span: 6, hint: "Ví dụ: Công an phường, PCCC 114." },
     ],
     [],
+    [],
   ];
   const fields = fieldsByStep[step]!;
-  const stepOf = (name: string) => Math.max(0, fieldsByStep.findIndex((fs) => fs.some((f) => f.name === name)));
+  const stepOf = (name: string) => name === "attachments" ? FILES_STEP : Math.max(0, fieldsByStep.findIndex((fs) => fs.some((f) => f.name === name)));
   const last = step === STEPS.length - 1;
 
   const go = (n: number) => { setStep(n); requestAnimationFrame(() => heading.current?.focus()); };
@@ -101,8 +103,8 @@ export function IncidentWizard({ options, today, nowTime }: { options: { sites: 
       <form noValidate className="max-w-3xl space-y-5" onSubmit={(e) => { e.preventDefault(); void (last ? submit() : next()); }}>
         <h2 ref={heading} tabIndex={-1} className="text-group focus-visible:outline-none">Bước {step + 1}/{STEPS.length}: {STEPS[step]}</h2>
         <DateErrorContext.Provider value={dates.report}><RenderFields fields={fields} form={form} /></DateErrorContext.Provider>
-        {last && (
-          <div className="space-y-5">
+        {step === 0 && <p className="text-sm text-muted-foreground">Người báo: <span className="font-medium text-foreground">{reporter}</span></p>}
+        {step === FILES_STEP && (
             <div className="space-y-2">
               <label htmlFor="tep-dinh-kem" className="text-sm font-medium">Tệp đính kèm</label>
               <input id="tep-dinh-kem" type="file" multiple className="block w-full text-sm file:mr-3 file:h-9 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:text-sm" aria-describedby="tep-goi-y"
@@ -120,18 +122,25 @@ export function IncidentWizard({ options, today, nowTime }: { options: { sites: 
                 ))}
               </ul>
             </div>
-            <section aria-label="Xem lại" data-testid="xem-lai" className="space-y-2 border-t pt-4">
-              <h3 className="text-sm font-semibold">Xem lại trước khi gửi</h3>
+        )}
+        {last && (
+            <section aria-label="Xem lại" data-testid="xem-lai" className="space-y-2">
               <DefinitionList items={[
-                { label: "Mục tiêu", value: options.sites.find((s) => s.value === v.siteId)?.label },
-                { label: "Xảy ra lúc", value: v.occurredDate ? `${v.occurredTime} ${formatDate(v.occurredDate as string)}` : null },
                 { label: "Loại sự cố", value: v.incidentType as string },
                 { label: "Mức độ", value: v.severity ? <StatusChip {...SEVERITY_META[v.severity as keyof typeof SEVERITY_META]} /> : null },
+                { label: "Xảy ra lúc", value: v.occurredDate ? `${v.occurredTime} ${formatDate(v.occurredDate as string)}` : null },
+                { label: "Mục tiêu", value: options.sites.find((s) => s.value === v.siteId)?.label },
+                { label: "Điểm tuần tra", value: options.points[v.siteId as string]?.find((p) => p.value === v.patrolPointId)?.label ?? "Ngoài điểm tuần tra" },
+                { label: "Người báo", value: reporter },
                 { label: "Diễn biến", value: v.narrative as string },
-                { label: "Thiệt hại", value: (v.damage as string) || "Không ghi nhận" },
+                { label: "Người liên quan", value: (v.personsInvolved as string) || NONE },
+                { label: "Người chứng kiến", value: (v.witnesses as string) || NONE },
+                { label: "Thiệt hại", value: (v.damage as string) || NONE },
+                { label: "Việc đã làm tại chỗ", value: (v.actionsTaken as string) || NONE },
+                { label: "Cơ quan đã báo", value: (v.authoritiesNotified as string) || NONE },
+                { label: "Ảnh, tệp", value: files.length ? files.join(", ") : NONE },
               ]} />
             </section>
-          </div>
         )}
         <div className="flex justify-between gap-2 border-t pt-4">
           <Button type="button" variant="outline" disabled={step === 0 || pending} onClick={() => go(step - 1)}>Quay lại</Button>

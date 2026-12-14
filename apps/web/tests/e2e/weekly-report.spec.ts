@@ -15,6 +15,8 @@ test("quản lý thấy mục tiêu chưa nộp và thư nhắc; duyệt báo c�
   await expect(page.locator("#thu-nhac").getByTestId("thu-di")).toHaveCount(1);
   await page.getByRole("link", { name: "An Phú Riverside (demo)" }).click();
   await expect(page.locator("#noi-dung-bao-cao")).toContainText("Thiếu 1 người ca đêm thứ Năm.");
+  // Thứ tự theo spec 6.5: Nội dung → Sự cố trong tuần → Tồn đọng
+  await expect(page.locator("#su-co-trong-tuan")).toContainText("Sự cố trong tuần");
   await page.getByRole("button", { name: "Duyệt", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Nhận xét").fill("Đã ghi nhận, bổ sung người tuần tới");
   await page.getByRole("dialog").getByRole("button", { name: "Duyệt" }).click();

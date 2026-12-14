@@ -1,4 +1,5 @@
 import { actionCode, pickDefaultAssignee } from "@/lib/domain/action-item";
+import { INCIDENT_DUE_DAYS } from "@/lib/domain/incident";
 import { formatDate } from "@/lib/domain/format";
 import { addDays, monthKey, toIsoVn, toVnDate, vnDateTime, weekStartOf } from "@/lib/domain/time";
 import type {
@@ -25,25 +26,27 @@ export function seedDot2(db: Db, opts: { now: Date; legacyResults: LegacyCourseR
 
 function assigneeOf(db: Db, siteId: ID): ID {
   const site = db.sites.find((s) => s.id === siteId)!;
-  return pickDefaultAssignee({ users: db.users, siteId, siteBranchId: site.branchId, customerBranchId: db.customers.find((c) => c.id === site.customerId)!.branchId });
+  return pickDefaultAssignee({ users: db.users, siteId, siteBranchId: site.branchId });
 }
 
 function item(db: Db, over: Partial<ActionItem> & Pick<ActionItem, "id" | "siteId" | "title" | "createdAt" | "dueDate" | "sourceType">): Omit<ActionItem, "code"> {
   return {
     incidentId: null, weeklyReportId: null, surveyAnswerId: null, projectId: db.projectSites.find((p) => p.siteId === over.siteId && p.toDate === null)?.projectId ?? null,
-    description: "", assigneeUserId: assigneeOf(db, over.siteId), createdBy: null, status: "open", startedAt: null, closedAt: null, closedBy: null, resolution: null, carriedFromId: null,
+    description: "", assigneeUserId: assigneeOf(db, over.siteId), createdBy: null, status: "open", startedAt: null, closedAt: null, closedBy: null, resolution: null, carriedFromId: null, reportedBy: null, reportedAt: null, returnNote: null,
     ...over,
   };
 }
 
-/** Sự cố đã xử lý của Đợt 1 có việc đã đóng kèm theo; sự cố còn mở chưa giao ai (Q5) */
+/** Mỗi sự cố của Đợt 1 có đúng một việc (Q5): sự cố đã xử lý kèm việc đã đóng, sự cố còn mở kèm việc chưa bắt đầu */
 function incidentItems(db: Db): Omit<ActionItem, "code">[] {
-  return db.incidents.filter((i) => i.status === "resolved").map((i) => {
+  return db.incidents.map((i) => {
     const assignee = assigneeOf(db, i.siteId);
-    return item(db, {
-      id: `ai-${i.id}`, sourceType: "incident", incidentId: i.id, siteId: i.siteId, projectId: i.projectId, title: "Khóa lại cửa kho và nhắc ca trực",
-      description: i.description, createdAt: i.occurredAt, dueDate: addDays(toVnDate(new Date(i.occurredAt)), 1), createdBy: IDS.users.managerHn,
-      status: "done", startedAt: i.occurredAt, closedAt: i.occurredAt, closedBy: assignee, resolution: "Đã khóa cửa, nhắc ca trực kiểm tra lại đầu ca.",
+    const base = {
+      id: `ai-${i.id}`, sourceType: "incident" as const, incidentId: i.id, siteId: i.siteId, projectId: i.projectId, title: `Khắc phục: ${i.incidentType}`,
+      description: i.description, createdAt: i.occurredAt, dueDate: addDays(toVnDate(new Date(i.occurredAt)), INCIDENT_DUE_DAYS[i.severity]),
+    };
+    return item(db, i.status === "open" ? base : {
+      ...base, status: "done", startedAt: i.occurredAt, closedAt: i.occurredAt, closedBy: assignee, resolution: "Đã khóa cửa, nhắc ca trực kiểm tra lại đầu ca.",
     });
   });
 }
@@ -56,7 +59,7 @@ const questions = (prefix: string, qs: Q[]): QuizQuestion[] => qs.map(([content,
 }));
 
 function seedTraining(db: Db, today: ISODate, legacy: LegacyCourseResult[]): void {
-  const course = (id: ID, code: string, name: string, category: "culture" | "discipline" | "professional", description: string, status: "published" | "draft" = "published") => ({ id, code, name, category, description, version: 1, status });
+  const course = (id: ID, code: string, name: string, category: "culture" | "discipline" | "professional", description: string, status: "published" | "draft" = "published") => ({ id, code, name, category, description, version: 1, status, familyId: id, supersededById: null });
   db.trainingCourses.push(
     course(C.vh01, "VH01", "Văn hóa công ty", "culture", "Giá trị cốt lõi và cách ứng xử với khách hàng."),
     course(C.kl01, "KL01", "Kỷ luật và nội quy", "discipline", "Nội quy ca trực, giờ giấc, đồng phục."),
@@ -120,7 +123,7 @@ function seedWeekly(db: Db, today: ISODate): Omit<ActionItem, "code">[] {
   const W2 = addDays(W1, -7);
   const S = IDS.sites;
   db.weeklyTemplates.push({
-    id: DOT2.weeklyTemplate, name: "Báo cáo tuần của chỉ huy", version: 1, active: true, createdAt: at("2026-01-01", "08:00"),
+    id: DOT2.weeklyTemplate, name: "Báo cáo tuần của chỉ huy", version: 1, active: true, createdAt: at(W2, "07:00"), // tuần đầu tiên dùng báo cáo tuần (Q1)
     items: ([
       ["checkbox", "Quân số đủ theo phương án bảo vệ", true], ["checkbox", "Đồng phục, tác phong đúng quy định", true],
       ["checkbox", "Sổ trực, sổ giao ca ghi đầy đủ", true], ["checkbox", "Bộ đàm, công cụ hỗ trợ, thiết bị PCCC dùng tốt", true],
@@ -138,7 +141,7 @@ function seedWeekly(db: Db, today: ISODate): Omit<ActionItem, "code">[] {
     return {
       id: `wr-${siteId}-${weekStart}`, siteId, projectId: db.projectSites.find((p) => p.siteId === siteId)!.projectId, templateId: DOT2.weeklyTemplate, commanderId, weekStart, status,
       answers: answers(), backlog: [], newItems: [], recommendation: "", summary: status === "draft" ? null : { compliancePct: null, slotTotal: 0, missed: 0, unsafe: 0, incidents: 0, actionsOpened: 0, actionsClosed: 0 },
-      submittedAt, submittedBy: submittedAt ? db.users.find((u) => u.employeeId === commanderId)?.id ?? null : null,
+      firstSubmittedAt: submittedAt, submittedAt, submittedBy: submittedAt ? db.users.find((u) => u.employeeId === commanderId)?.id ?? null : null,
       reviewedAt: reviewed ? at(addDays(weekStart, 7), "15:00") : null, reviewedBy: reviewed ? IDS.users.managerHn : null, reviewNote: reviewed ? "Đã xem. Tiếp tục duy trì." : null, returnedAt: null,
       ...over,
     };

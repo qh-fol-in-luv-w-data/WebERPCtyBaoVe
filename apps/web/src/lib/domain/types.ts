@@ -76,12 +76,17 @@ export interface ProfileExport { id: ID; exportedBy: ID; customerId: ID; project
 
 // ===== Đợt 2: việc cần xử lý (dùng chung cho sự cố, báo cáo tuần, khảo sát) =====
 export type ActionSource = "incident" | "weekly_report" | "survey" | "manual";
-export type ActionStatus = "open" | "in_progress" | "done" | "cancelled";
+/** pending_confirm chỉ dùng cho việc nguồn khảo sát: đã báo xong, chờ quản lý xác nhận (Q4) */
+export type ActionStatus = "open" | "in_progress" | "pending_confirm" | "done" | "cancelled";
 export interface ActionItem {
   id: ID; code: string; sourceType: ActionSource; incidentId: ID | null; weeklyReportId: ID | null; surveyAnswerId: ID | null;
   siteId: ID; projectId: ID | null; title: string; description: string; assigneeUserId: ID; createdBy: ID | null;
   createdAt: ISODateTime; dueDate: ISODate; status: ActionStatus; startedAt: ISODateTime | null; closedAt: ISODateTime | null;
   closedBy: ID | null; resolution: string | null; carriedFromId: ID | null;
+  /** Người báo xong việc khảo sát; người này không tự xác nhận được, trừ quản trị */
+  reportedBy: ID | null; reportedAt: ISODateTime | null;
+  /** Lý do gần nhất quản lý trả việc về Đang xử lý */
+  returnNote: string | null;
 }
 
 // ===== Đợt 2: báo cáo tuần =====
@@ -98,7 +103,8 @@ export interface WeeklySummary { compliancePct: number | null; slotTotal: number
 export interface WeeklyReport {
   id: ID; siteId: ID; projectId: ID; templateId: ID; commanderId: ID; weekStart: ISODate; status: WeeklyReportStatus;
   answers: WeeklyAnswer[]; backlog: WeeklyBacklogEntry[]; newItems: WeeklyNewItem[]; recommendation: string; summary: WeeklySummary | null;
-  submittedAt: ISODateTime | null; submittedBy: ID | null; reviewedAt: ISODateTime | null; reviewedBy: ID | null;
+  /** Lần nộp đầu tiên: tính đúng hạn/trễ theo mốc này, không theo lần nộp lại sau khi bị trả */
+  firstSubmittedAt: ISODateTime | null; submittedAt: ISODateTime | null; submittedBy: ID | null; reviewedAt: ISODateTime | null; reviewedBy: ID | null;
   reviewNote: string | null; returnedAt: ISODateTime | null;
 }
 
@@ -107,7 +113,10 @@ export type TrainingTarget = "new_hire" | "periodic" | "commander";
 export interface TrainingPath { id: ID; name: string; description: string; target: TrainingTarget; active: boolean; courses: { courseId: ID; seq: number; required: boolean }[] }
 export type CourseCategory = "company" | "culture" | "discipline" | "professional";
 export type CourseStatus = "draft" | "published" | "archived";
-export interface TrainingCourse { id: ID; code: string; name: string; category: CourseCategory; description: string; version: number; status: CourseStatus }
+export interface TrainingCourse { id: ID; code: string; name: string; category: CourseCategory; description: string; version: number; status: CourseStatus;
+  /** Các phiên bản của một khóa chung familyId (= id của phiên bản 1). supersededById ≠ null: đã có bản mới hơn, chỉ còn phục vụ ghi danh cũ (Q15) */
+  familyId: ID; supersededById: ID | null;
+}
 export type LessonType = "text" | "pdf" | "video" | "image";
 export interface LessonFile { name: string; sizeKb: number; durationSec?: number }
 export interface Lesson { id: ID; courseId: ID; seq: number; title: string; contentType: LessonType; body: string | null; file: LessonFile | null; imageUrl: string | null; minReadSeconds: number }

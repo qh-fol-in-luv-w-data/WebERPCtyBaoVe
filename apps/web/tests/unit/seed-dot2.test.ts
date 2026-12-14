@@ -75,8 +75,8 @@ describe("seed Đợt 2", () => {
   it("không đổi dữ liệu Đợt 1: số lần gọi RNG giữ nguyên nên hồ sơ và bài nộp như cũ; trạng thái sự cố chỉ open/resolved", () => {
     expect(db.employees).toHaveLength(40);
     expect(db.incidents.every((i) => i.status === "open" || i.status === "resolved")).toBe(true);
-    for (const i of db.incidents.filter((x) => x.status === "resolved")) expect(db.actionItems.find((a) => a.incidentId === i.id)?.status).toBe("done");
-    expect(db.actionItems.some((a) => a.incidentId && db.incidents.find((i) => i.id === a.incidentId)!.status === "open")).toBe(false);
+    // Q5: mỗi sự cố có đúng một việc, trạng thái khớp sự cố
+    for (const i of db.incidents) expect(db.actionItems.filter((a) => a.incidentId === i.id).map((a) => a.status)).toEqual([i.status === "open" ? "open" : "done"]);
   });
   it("dựng được với mọi ngày trong tháng (demo chạy giờ thật)", () => {
     for (const iso of ["2026-12-01T07:00:00+07:00", "2027-01-31T23:00:00+07:00", "2027-03-01T09:00:00+07:00"]) {

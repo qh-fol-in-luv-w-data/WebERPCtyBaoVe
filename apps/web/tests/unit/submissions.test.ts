@@ -69,6 +69,15 @@ describe("nộp tuần tra", () => {
     expect(getDb().incidents).toHaveLength(before + 1);
     expect(getDb().incidents.at(-1)).toMatchObject({ status: "open", description: "Cổng chính không khóa, đã khóa lại.", siteId: IDS.sites.s1 });
   });
+  it("không an toàn sinh đúng một việc cho chỉ huy; gửi lại cùng clientId không sinh thêm (Đợt 2, Q5)", () => {
+    const ctx = ctxFor(IDS.users.guardS1);
+    const body = input({ answers: allSafe().map((a, i) => (i === 0 ? { ...a, result: "unsafe" as const } : a)), note: "Cổng chính không khóa, đã khóa lại." });
+    const n = getDb().actionItems.length;
+    expect(submitPatrol(ctx, body).ok).toBe(true);
+    expect(submitPatrol(ctx, body)).toMatchObject({ ok: true, httpStatus: 200, data: { replay: true } });
+    expect(getDb().actionItems).toHaveLength(n + 1);
+    expect(getDb().actionItems.at(-1)).toMatchObject({ sourceType: "incident", incidentId: getDb().incidents.at(-1)!.id, siteId: IDS.sites.s1, assigneeUserId: IDS.users.commanderS1, status: "open" });
+  });
   it("chưa tới giờ / quá ân hạn / giờ máy nhanh hơn server quá 5 phút", () => {
     const ctx = ctxFor(IDS.users.guardS1);
     const night = slotAt(IDS.sites.s1, "S01-P1", `${TODAY}T22:00:00+07:00`).id;

@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { ActionItemList } from "@/components/patterns/action-item-list";
-import { PASS_META, WEEKLY_STATE_META } from "@/components/patterns/business-status";
+import { INCIDENT_STATUS_META, PASS_META, SEVERITY_META, WEEKLY_STATE_META } from "@/components/patterns/business-status";
 import { RecordHeader, RecordLayout } from "@/components/patterns/record-layout";
 import { DefinitionList, SectionCard } from "@/components/patterns/section-card";
 import { SimpleTable } from "@/components/patterns/simple-table";
@@ -30,8 +31,8 @@ export default async function WeeklyReportPage({ params }: { params: Promise<{ i
       stats={[
         { id: "nop-luc", label: "Nộp lúc", value: d.submittedAt ? formatDateTime(d.submittedAt) : "Chưa nộp" },
         { id: "tuan-thu", label: "Tuân thủ tuần tra", value: s && s.slotTotal > 0 ? formatPercent(s.compliancePct) : "Chưa có số liệu" },
-        { id: "su-co", label: "Sự cố trong tuần", value: s ? String(s.incidents) : "—" },
-        { id: "chuyen-tuan", label: "Việc chuyển tuần", value: String(d.backlog.filter((b) => b.decision === "carry").length), href: "#ton-dong" },
+        { id: "su-co", label: "Sự cố trong tuần", value: s ? String(s.incidents) : "—", href: d.incidents ? "#su-co-trong-tuan" : undefined },
+        { id: "chuyen-tuan", label: "Việc chuyển tuần", value: String(d.backlog.filter((b) => b.decision === "carry" || b.pending).length), href: "#ton-dong" },
       ]}
       actions={d.can.review ? <ReviewActions id={d.id} /> : undefined} />
   );
@@ -46,8 +47,17 @@ export default async function WeeklyReportPage({ params }: { params: Promise<{ i
     <SectionCard id="noi-dung-bao-cao" title="Nội dung báo cáo" description={`Theo mẫu phiên bản ${d.templateVersion}.`}>
       <SimpleTable caption="Các mục báo cáo" columns={["Mục", "Trả lời", "Ghi chú"]} empty="Mẫu không có mục nào." rows={d.answers.map((a) => ({ key: a.id, cells: [wrap(a.content), answer(a), a.note ? wrap(a.note) : "—"] }))} />
     </SectionCard>
+    {d.incidents && (
+      <SectionCard id="su-co-trong-tuan" title="Sự cố trong tuần" description="Tự lấy từ sự cố của mục tiêu.">
+        <SimpleTable caption="Sự cố trong tuần" columns={["Mã", "Loại sự cố", "Xảy ra lúc", "Mức độ", "Trạng thái"]} empty="Không có sự cố trong tuần."
+          rows={d.incidents.map((i) => ({ key: i.id, cells: [
+            <Link key="m" className="font-mono text-xs text-accent-foreground underline" href={`/su-co/${i.id}`}>{i.code}</Link>, wrap(i.incidentType), formatDateTime(i.occurredAt),
+            <StatusChip key="d" {...SEVERITY_META[i.severity]} />, <StatusChip key="s" {...INCIDENT_STATUS_META[i.status]} />,
+          ] }))} />
+      </SectionCard>
+    )}
     <SectionCard id="ton-dong" title="Việc tồn đọng">
-      <SimpleTable caption="Việc tồn đọng" columns={["Mã", "Việc", "Cách xử lý", "Ghi chú", "Số tuần tồn"]} empty="Không có việc tồn đọng." rows={d.backlog.map((b) => ({ key: b.id, cells: [<span key="m" className="font-mono text-xs">{b.code}</span>, wrap(b.title), b.decision === "done" ? "Đã xử lý xong" : "Chuyển tuần sau", wrap(b.note), <span key="n" className="tabular">{b.carriedWeeks}</span>] }))} />
+      <SimpleTable caption="Việc tồn đọng" columns={["Mã", "Việc", "Cách xử lý", "Ghi chú", "Số tuần tồn"]} empty="Không có việc tồn đọng." rows={d.backlog.map((b) => ({ key: b.id, cells: [<span key="m" className="font-mono text-xs">{b.code}</span>, wrap(b.title), b.pending ? "Đã báo xong, chờ xác nhận" : b.decision === "done" ? "Đã xử lý xong" : "Chuyển tuần sau", wrap(b.note), <span key="n" className="tabular">{b.carriedWeeks}</span>] }))} />
     </SectionCard>
     <SectionCard id="viec-moi" title="Việc mới ghi trong báo cáo"><ActionItemList items={d.newItems} empty="Không có việc mới." /></SectionCard>
     <SectionCard id="de-xuat" title="Đề xuất, kiến nghị"><p className="text-sm whitespace-pre-line">{d.recommendation || "Không có đề xuất."}</p></SectionCard>

@@ -18,6 +18,7 @@ export function ActionItemList({ items, empty, showSource, showSite }: { items: 
             <p className="text-[13px] text-muted-foreground">{showSite && `${it.siteName} · `}{it.assigneeName} · Hạn {formatDate(it.dueDate)}
               {showSource && <> · {it.sourceHref ? <Link className="text-accent-foreground underline" href={it.sourceHref}>{it.sourceLabel}</Link> : it.sourceLabel}</>}</p>
             {it.resolution && <p className="text-[13px]"><span className="text-muted-foreground">Kết quả: </span><span>{it.resolution}</span></p>}
+            {it.returnNote && <p className="text-[13px] text-warning-fg">Quản lý trả lại: {it.returnNote}</p>}
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
