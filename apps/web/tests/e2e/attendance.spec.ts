@@ -52,6 +52,33 @@ test("chấm hộ → duyệt công (chỉ huy) → duyệt lương (kế toán)
   await expect(page.getByTestId("kpi-tong")).not.toHaveText(before);
 });
 
+test("chỉ huy không duyệt được bản chấm công của chính mình (C9); quản lý duyệt được", async ({ page }) => {
+  await loginAs(page, IDS.users.commanderS1);
+  await page.goto("/cham-cong");
+  await page.getByRole("button", { name: "Chấm hộ" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Nhân viên").selectOption("e-0001");
+  await sheet.getByLabel("Ngày vào").fill("09/12/2026");
+  await sheet.getByLabel("Giờ vào").fill("08:00");
+  await sheet.getByLabel("Ngày ra").fill("09/12/2026");
+  await sheet.getByLabel("Giờ ra").fill("16:00");
+  await sheet.getByLabel("Lý do chấm hộ").fill("Trực thay ca kiểm tra");
+  await sheet.getByRole("button", { name: "Lưu bản chấm công" }).click();
+  const row = page.getByRole("row", { name: /NV0001.*09\/12\/2026/ });
+  await expect(row).toContainText("Chờ duyệt công");
+  await row.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Duyệt công" }).click();
+  await expect(page.getByText(/Không tự duyệt công của mình/)).toBeVisible();
+  await page.reload();
+  await expect(row).toContainText("Chờ duyệt công");
+
+  await loginAs(page, IDS.users.managerHn);
+  await page.goto("/cham-cong");
+  await row.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Duyệt công" }).click();
+  await expect(row).toContainText("Chờ duyệt lương");
+});
+
 test("bảo vệ không vào được trang Chấm công web", async ({ page }) => {
   await loginAs(page, IDS.users.guardS1);
   await page.goto("/cham-cong");

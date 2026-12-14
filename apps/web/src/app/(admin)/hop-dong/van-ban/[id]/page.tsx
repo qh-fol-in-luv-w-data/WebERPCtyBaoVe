@@ -23,10 +23,10 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-6">
       <nav aria-label="Đường dẫn" className="text-sm">
-        <Link href="/hop-dong" className="text-accent-foreground hover:underline">Hợp đồng</Link><span className="text-muted-foreground"> / </span>
-        <Link href={d.contract.href} className="text-accent-foreground hover:underline">{d.contract.contractNo}</Link><span className="text-muted-foreground"> / {doc.title} v{doc.version}</span>
+        <Link href="/hop-dong" className="text-accent-foreground underline">Hợp đồng</Link><span className="text-muted-foreground"> / </span>
+        <Link href={d.contract.href} className="text-accent-foreground underline">{d.contract.contractNo}</Link><span className="text-muted-foreground"> / {doc.title} v{doc.version}</span>
       </nav>
-      <PageHeader title={`${doc.title} · v${doc.version}`} description={`${CONTRACT_TYPE_LABEL[d.contract.type]} ${d.contract.contractNo} · ${d.contract.partyName}`}
+      <PageHeader proposed title={`${doc.title} · v${doc.version}`} description={`${CONTRACT_TYPE_LABEL[d.contract.type]} ${d.contract.contractNo} · ${d.contract.partyName}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...DOC_STATUS_META[doc.status]} />
           {d.can.print && <Button asChild variant="outline"><Link href={`/hop-dong/van-ban/${doc.id}/in`}>Bản in</Link></Button>}

@@ -3,6 +3,7 @@ import { CONTRACT_PHASE_META } from "@/components/contract/contract-status";
 import { DocumentList } from "@/components/contract/document-list";
 import { UploadDialog } from "@/components/contract/upload-dialog";
 import { ActivityTimeline } from "@/components/patterns/activity-timeline";
+import { PROPOSED_NOTE } from "@/components/patterns/page-header";
 import { RecordHeader } from "@/components/patterns/record-layout";
 import { DefinitionList, SectionCard } from "@/components/patterns/section-card";
 import { StatusChip } from "@/components/patterns/status-chip";
@@ -25,8 +26,8 @@ export default async function ServiceContractPage({ params }: { params: Promise<
   const target = { type: "service" as const, id: c.id };
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=dich-vu" className="text-accent-foreground hover:underline">Hợp đồng</Link><span className="text-muted-foreground"> / {c.contractNo}</span></nav>
-      <RecordHeader title={`HĐ ${c.contractNo}`} subtitle={<><Link className={link} href={`/khach-hang/${d.customer.id}`}>{d.customer.name}</Link> · {c.title}</>}
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=dich-vu" className="text-accent-foreground underline">Hợp đồng</Link><span className="text-muted-foreground"> / {c.contractNo}</span></nav>
+      <RecordHeader title={`HĐ ${c.contractNo}`} subtitle={<><Link className={link} href={`/khach-hang/${d.customer.id}`}>{d.customer.name}</Link> · {c.title}<span className="mt-1 block text-[13px]">{PROPOSED_NOTE}</span></>}
         chips={<><StatusChip {...CONTRACT_PHASE_META[d.phase]} />{c.autoRenew && <span className="text-[13px] text-muted-foreground">Tự gia hạn</span>}</>}
         stats={[
           { id: "gia-tri", label: "Giá trị", value: c.valueVnd !== null ? formatVnd(c.valueVnd) : "Chưa nhập" },

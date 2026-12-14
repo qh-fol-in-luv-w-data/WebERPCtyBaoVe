@@ -30,7 +30,7 @@ export default async function ShiftPage({ searchParams }: { searchParams: Promis
   const published = rows.filter((r) => r.status === "published").length;
   return (
     <>
-      <PageHeader title="Phân ca" description="Lịch trực theo tuần của từng mục tiêu. Bảo vệ chỉ thấy lịch đã công bố."
+      <PageHeader proposed title="Phân ca" description="Lịch trực theo tuần của từng mục tiêu. Bảo vệ chỉ thấy lịch đã công bố."
         actions={<Button asChild variant="outline"><Link href="/phan-ca/don"><Inbox aria-hidden className="size-4" />Đơn nghỉ và nhường ca{pending > 0 ? ` (${pending})` : ""}</Link></Button>} />
       <UrlSelect param="tuan" label="Tuần" value={week} options={weeks.map((w) => ({ value: w, label: `${weekRangeLabel(w)}${w === current ? " (tuần này)" : ""}` }))} />
       {rows.length === 0 ? <EmptyState icon={CalendarRange} title="Không có mục tiêu nào" description="Không có mục tiêu đang hoạt động trong phạm vi xem." /> : (<>

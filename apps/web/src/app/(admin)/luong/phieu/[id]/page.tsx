@@ -16,10 +16,10 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <nav aria-label="Đường dẫn" className="text-sm print:hidden">
-        <Link href="/luong" className="text-accent-foreground hover:underline">Kỳ lương</Link><span className="text-muted-foreground"> / </span>
-        <Link href={`/luong/${d.periodCode}`} className="text-accent-foreground hover:underline">{d.periodCode}</Link><span className="text-muted-foreground"> / {d.employee.code}</span>
+        <Link href="/luong" className="text-accent-foreground underline">Kỳ lương</Link><span className="text-muted-foreground"> / </span>
+        <Link href={`/luong/${d.periodCode}`} className="text-accent-foreground underline">{d.periodCode}</Link><span className="text-muted-foreground"> / {d.employee.code}</span>
       </nav>
-      <div className="print:hidden"><PageHeader title={`Phiếu lương ${d.employee.name}`} description={`${periodLabel(d.periodCode)}${d.periodStatus === "locked" ? "" : " · kỳ chưa khóa, số liệu còn có thể đổi"}`} actions={<PrintButton />} /></div>
+      <div className="print:hidden"><PageHeader proposed title={`Phiếu lương ${d.employee.name}`} description={`${periodLabel(d.periodCode)}${d.periodStatus === "locked" ? "" : " · kỳ chưa khóa, số liệu còn có thể đổi"}`} actions={<PrintButton />} /></div>
       <PayslipView detail={d} variant="web" />
     </>
   );

@@ -1,10 +1,12 @@
 "use client";
+import { useEffect } from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import type { AssignmentView, RosterGap } from "@/lib/data/rosters";
 import type { RosterIssue } from "@/lib/domain/shift";
 import type { ID } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
-import { dayLabel, issueDomId, SOURCE_LABEL } from "./shift-status";
+import { focusCell } from "./focus-cell";
+import { cellDomId, dayLabel, gapCellDomId, issueDomId, SOURCE_LABEL } from "./shift-status";
 
 export interface RosterGridRow { employeeId: ID; name: string; code: string; member: boolean; shifts: AssignmentView[] }
 
@@ -22,6 +24,8 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
   days: string[]; rows: RosterGridRow[]; gaps: RosterGap[]; issues: RosterIssue[]; editable: boolean; today: string;
   onAdd?: (employeeId: ID, date: string) => void; onOpen?: (a: AssignmentView) => void;
 }) {
+  // Bấm lỗi khi đang xem dạng danh sách: trang đổi sang lưới kèm #ô, lưới vẽ xong thì tới ô đó
+  useEffect(() => { if (window.location.hash.startsWith("#o-lich-")) focusCell(window.location.hash.slice(1)); }, []);
   const issueIdx = new Map<ID, number[]>();
   issues.forEach((i, n) => { if (i.severity === "error") for (const id of i.shiftIds) issueIdx.set(id, [...(issueIdx.get(id) ?? []), n]); });
   return (
@@ -45,7 +49,7 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
                 const errs = [...new Set(list.flatMap((a) => issueIdx.get(a.id) ?? []))];
                 const canAdd = editable && onAdd && d >= today;
                 return (
-                  <td key={d} data-cell={`${r}-${c}`} className={cn("h-16 min-w-28 border-l px-1.5 py-1.5 align-top", errs.length > 0 && "border-2 border-destructive bg-destructive/5")}
+                  <td key={d} id={cellDomId(row.employeeId, d)} tabIndex={-1} data-cell={`${r}-${c}`} className={cn("h-16 min-w-28 border-l px-1.5 py-1.5 align-top outline-none focus:ring-2 focus:ring-ring focus:ring-inset", errs.length > 0 && "border-2 border-destructive bg-destructive/5")}
                     aria-describedby={errs.length ? errs.map(issueDomId).join(" ") : undefined}>
                     <div className="flex flex-col gap-1">
                       {list.map((a) => (
@@ -75,7 +79,7 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
             <th scope="row" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">Ca trống</th>
             {days.map((d) => {
               const g = gaps.filter((x) => x.date === d);
-              return <td key={d} className="border-l px-2 py-2 align-top text-xs">{g.length === 0 ? <span className="text-muted-foreground">—</span> : g.map((x) => <span key={x.templateId} className="block font-medium text-danger-fg">{x.templateCode} thiếu {x.missing}</span>)}</td>;
+              return <td key={d} id={gapCellDomId(d)} tabIndex={-1} className="border-l px-2 py-2 align-top text-xs outline-none focus:ring-2 focus:ring-ring focus:ring-inset">{g.length === 0 ? <span className="text-muted-foreground">—</span> : g.map((x) => <span key={x.templateId} className="block font-medium text-danger-fg">{x.templateCode} thiếu {x.missing}</span>)}</td>;
             })}
           </tr>
         </tbody>

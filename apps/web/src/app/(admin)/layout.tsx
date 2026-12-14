@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  if (user.role === "guard") redirect("/m");
+  // Bảo vệ chỉ dùng app /m. Gõ URL web thì báo rõ không có quyền; nút ở trang đó đưa về /m (IA-9, spec Đợt 3 §10.2)
+  if (user.role === "guard") redirect("/khong-co-quyen");
   const db = getDb();
   const scope = await getViewScope(user);
   const nav = toNavData(visibleNav(user));
@@ -27,7 +28,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <SidebarProvider>
       <AppSidebar groups={nav} scopeOptions={scopeOptions(db, user)} scopeValue={scopeKey(scope)} />
-      <SidebarInset>
+      {/* min-w-0: bảng rộng cuộn trong khung của nó, không đẩy cả trang rộng ra khi thanh bên đang mở */}
+      <SidebarInset className="min-w-0">
         <Topbar nav={nav} entities={entities} actions={actions} userName={user.displayName} roleLabel={ROLE_LABEL[user.role]} />
         <main id="noi-dung" className="mx-auto w-full max-w-[1600px] flex-1 space-y-6 p-4 md:p-6">{children}</main>
       </SidebarInset>

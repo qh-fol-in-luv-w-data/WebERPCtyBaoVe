@@ -21,7 +21,8 @@ export function Topbar(props: { nav: NavGroupData[]; entities: CommandEntity[]; 
               <BreadcrumbSeparator className="hidden sm:block" />
             </>
           )}
-          <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="hidden truncate sm:inline">{current?.title ?? ""}</BreadcrumbPage></BreadcrumbItem>
+          {/* Trang không nằm trong menu (vd Vai trò) không có tên ở đây: bỏ hẳn, không để link rỗng */}
+          {current && <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="hidden truncate sm:inline">{current.title}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList>
       </Breadcrumb>
       <div className="ml-auto flex shrink-0 items-center justify-end gap-2">

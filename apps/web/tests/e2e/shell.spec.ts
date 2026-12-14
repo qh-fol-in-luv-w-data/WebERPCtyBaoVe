@@ -16,10 +16,14 @@ test("mục đề xuất có nhãn Đề xuất", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
   await page.goto("/tong-quan");
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(nav.getByRole("link", { name: "Lương" })).toHaveCount(0);
-  await nav.getByRole("button", { name: "Sắp triển khai (4)" }).click();
-  await expect(nav.getByRole("button", { name: "Sắp triển khai (4)" })).toHaveAttribute("aria-expanded", "true");
-  await expect(nav.getByRole("link", { name: "Lương" })).toBeVisible();
+  // Sau Đợt 3 không còn màn chưa dựng: bỏ nhóm gập "Sắp triển khai", mục đề xuất hiện tại chỗ kèm nhãn (spec Đợt 3 §2.1, Q25)
+  await expect(nav.getByRole("button", { name: /Sắp triển khai/ })).toHaveCount(0);
+  for (const name of ["Phân ca", "Chấm công", "Lương", "Hợp đồng"]) await expect(nav.getByRole("link", { name: `${name} Đề xuất`, exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Đề xuất/ })).toHaveCount(4);
+  for (const path of ["/phan-ca", "/cham-cong", "/luong", "/hop-dong"]) {
+    await page.goto(path);
+    await expect(page.getByText("Module đề xuất – khách hàng chưa yêu cầu.")).toBeVisible();
+  }
 });
 
 test("đổi phạm vi được giữ sau khi tải lại", async ({ page }) => {
@@ -80,7 +84,7 @@ for (const [w, h] of [[768, 1024], [1024, 768]] as const) {
   test(`không cuộn ngang ở ${w}px (thanh bên đang mở)`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await loginAs(page, IDS.users.admin);
-    for (const path of ["/tong-quan", "/phan-ca"]) {
+    for (const path of ["/tong-quan", "/phan-ca", "/cham-cong", "/luong/2026-11", "/hop-dong", "/he-thong/audit-log"]) {
       await page.goto(path);
       await expect(page.getByRole("combobox", { name: "Phạm vi dữ liệu" })).toBeVisible();
       const m = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));

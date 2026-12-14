@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { AssignmentSheet } from "@/components/shift/assignment-sheet";
 import { ShiftDetailSheet, type ShiftActions } from "@/components/shift/replacement-sheet";
 import { RosterGrid } from "@/components/shift/roster-grid";
+import { RosterList } from "@/components/shift/roster-list";
 import { DOW_OPTIONS } from "@/components/shift/shift-status";
 import type { AssignmentView, RosterWeekDetail } from "@/lib/data/rosters";
 import {
@@ -21,14 +22,14 @@ import {
 
 const SHIFT_ACTIONS: ShiftActions = { remove: removeAssignmentAction, markAbsent: markAbsentAction, candidates: replacementCandidatesAction, assign: assignReplacementAction };
 
-export function RosterEditor({ detail, now }: { detail: RosterWeekDetail; now: string }) {
+export function RosterEditor({ detail, now, view }: { detail: RosterWeekDetail; now: string; view: "luoi" | "danh-sach" }) {
   const [add, setAdd] = useState<{ employeeId: string; shiftDate: string } | null>(null);
   const [openShift, setOpenShift] = useState<AssignmentView | null>(null);
   const draft = detail.status !== "published";
   return (
     <>
-      <RosterGrid days={detail.days} rows={detail.rows} gaps={detail.gaps} issues={detail.issues} editable={detail.editable} today={detail.today}
-        onAdd={(employeeId, shiftDate) => setAdd({ employeeId, shiftDate })} onOpen={setOpenShift} />
+      {view === "danh-sach" ? <RosterList assignments={detail.assignments} issues={detail.issues} onOpen={setOpenShift} /> : <RosterGrid days={detail.days} rows={detail.rows} gaps={detail.gaps} issues={detail.issues} editable={detail.editable} today={detail.today}
+        onAdd={(employeeId, shiftDate) => setAdd({ employeeId, shiftDate })} onOpen={setOpenShift} />}
       <AssignmentSheet open={add !== null} onOpenChange={(o) => { if (!o) setAdd(null); }} defaults={add ?? { employeeId: "", shiftDate: "" }}
         people={detail.people} templates={detail.templates} action={(v) => saveAssignmentAction(detail.siteId, v)} />
       <ShiftDetailSheet shift={openShift} open={openShift !== null} onOpenChange={(o) => { if (!o) setOpenShift(null); }} draft={draft} canEdit={detail.editable}

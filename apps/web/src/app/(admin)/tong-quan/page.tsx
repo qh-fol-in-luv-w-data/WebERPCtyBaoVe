@@ -10,7 +10,7 @@ import { CONTRACT_TYPE_LABEL } from "@/components/contract/contract-status";
 import { SectionCard } from "@/components/patterns/section-card";
 import { ensureContractReminders, myReminders } from "@/lib/data/contract-reminders";
 import { formatDate } from "@/lib/domain/format";
-import { CertsPanel, CompliancePanel, ExceptionsPanel, KpiPanel, PanelSkeleton } from "./panels";
+import { CertsPanel, CompliancePanel, ExceptionsPanel, KpiPanel, OverdueAbsencesPanel, PanelSkeleton } from "./panels";
 
 export const metadata = { title: "Tổng quan" };
 
@@ -36,6 +36,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <PanelBoundary title="Chỉ số chính">
         <Suspense fallback={<PanelSkeleton label="chỉ số chính" className="h-28" />}><KpiPanel ctx={ctx} /></Suspense>
       </PanelBoundary>
+      {can(ctx.user, "shift.read") && (
+        <PanelBoundary title="Ca vắng chưa có người thay">
+          <Suspense fallback={null}><OverdueAbsencesPanel ctx={ctx} /></Suspense>
+        </PanelBoundary>
+      )}
       {patrol && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <PanelBoundary title="Tuân thủ tuần tra theo mục tiêu">

@@ -29,7 +29,7 @@ test("ra ca sớm phải xác nhận; ra ca → web hiện Chờ duyệt công; 
   await loginAs(page, IDS.users.guardS1);
   await page.goto("/m");
   await card.getByRole("button", { name: "Vào ca" }).click();
-  await expect(page.getByText(/Đã vào ca lúc 05:40/)).toBeVisible();
+  await expect(card).toContainText("Đã vào ca lúc 05:40");
 });
 
 test("mất mạng: nút Vào/Ra ca tắt và có hướng dẫn", async ({ page, context }) => {

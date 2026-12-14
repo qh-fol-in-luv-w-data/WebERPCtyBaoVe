@@ -61,7 +61,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   );
   return (
     <>
-      <PageHeader title="Hợp đồng" description="Kho hợp đồng dịch vụ và lao động: văn bản, phụ lục, nhắc hạn. Tìm được trong nội dung văn bản, không cần gõ dấu." actions={actions} />
+      <PageHeader proposed title="Hợp đồng" description="Kho hợp đồng dịch vụ và lao động: văn bản, phụ lục, nhắc hạn. Tìm được trong nội dung văn bản, không cần gõ dấu." actions={actions} />
       {reminders.length > 0 && (
         <SectionCard title={`Nhắc hạn cho bạn (${reminders.length})`} description="Gia hạn hoặc chấm dứt rồi bấm Đã xử lý để tắt nhắc.">
           <ul className="divide-y text-sm" data-testid="nhac-han">

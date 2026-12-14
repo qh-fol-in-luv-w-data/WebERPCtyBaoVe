@@ -30,7 +30,7 @@ test("nhân sự tải .docx cho HĐ lao động → xem Markdown → tìm khôn
 
   await page.goto("/hop-dong?tab=lao-dong");
   await page.getByLabel("Tìm hợp đồng").fill("cong chinh");
-  await page.getByRole("button", { name: "Tìm" }).click();
+  await page.getByRole("search").getByRole("button", { name: "Tìm" }).click();
   await expect(page.getByRole("link", { name: contractNo })).toBeVisible();
   await expect(page.getByTestId("dong-khop").first()).toContainText("Cổng chính");
 
@@ -92,6 +92,14 @@ test("mở trang Hợp đồng khi có HĐ sắp hết hạn: tab Sắp hết h�
   await expect(page.locator("#nhac-han").getByRole("row")).toHaveCount(2);
   await page.locator("#nhac-han").getByRole("button", { name: "Đã xử lý" }).click();
   await expect(page.getByText("Đã tắt nhắc hạn")).toBeVisible();
+
+  // Hộp thư đi: mỗi HĐ sắp hết hạn đúng một thư, kể cả sau khi người khác mở lại Hợp đồng và Tổng quan
+  await loginAs(page, U.admin);
+  await page.goto("/hop-dong");
+  await page.goto("/tong-quan");
+  await page.goto(`/he-thong/audit-log?module=contract&doi_tuong=service_contract`);
+  await expect(page.getByRole("row", { name: /contract\.reminder\.create/ })).toHaveCount(1);
+  await expect(page.getByRole("row", { name: /contract\.reminder\.create/ })).toContainText(DOT3.serviceContracts.c1);
 });
 
 test("tab Hợp đồng dịch vụ của khách hàng liên kết sang Hợp đồng", async ({ page }) => {

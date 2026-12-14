@@ -31,8 +31,8 @@ export default async function PayrollConfigPage({ searchParams }: { searchParams
   const firstOpen = ctx.db.payrollPeriods.filter((p) => p.status !== "locked").map((p) => p.startDate).sort()[0] ?? (through ? addDays(through, 1) : "");
   return (
     <>
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground hover:underline">Kỳ lương</Link><span className="text-muted-foreground"> / Cấu hình</span></nav>
-      <PageHeader title="Cấu hình lương" description={ASSUMPTION_NOTE} />
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground underline">Kỳ lương</Link><span className="text-muted-foreground"> / Cấu hình</span></nav>
+      <PageHeader proposed title="Cấu hình lương" description={ASSUMPTION_NOTE} />
       <LinkTabs label="Cấu hình" tabs={(Object.keys(TABS) as Tab[]).map((t) => ({ href: `/luong/cau-hinh${t ? `?tab=${t}` : ""}`, label: TABS[t], active: tab === t }))} />
 
       {tab === "" && (() => {

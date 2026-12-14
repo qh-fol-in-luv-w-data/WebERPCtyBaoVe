@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { DOT2, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData, setClock } from "../helpers";
+import { swappableShift } from "../seed-expect";
 
 /** Vùng chạm < 48px chiều cao (spec 6.1). Bỏ qua link nằm trong đoạn chữ; control bọc trong <label> tính theo label. */
 function smallTargets(els: Element[]) {
@@ -19,6 +20,11 @@ const ROUTES = [
   { name: "m-tuan-tra", path: "/m/tuan-tra", user: IDS.users.guardS1 },
   { name: "m-dong-bo", path: "/m/dong-bo", user: IDS.users.guardS1 },
   { name: "m-lich-ca", path: "/m/lich-ca", user: IDS.users.guardS1 },
+  { name: "m-lich-ca-s04", path: "/m/lich-ca", user: IDS.users.guardS4 },
+  { name: "m-xin-nghi", path: "/m/lich-ca/xin-nghi", user: IDS.users.guardS1 },
+  { name: "m-nhuong-ca", path: `/m/lich-ca/doi-ca/${swappableShift(IDS.users.guardS4)}`, user: IDS.users.guardS4 },
+  { name: "m-phieu-luong", path: "/m/phieu-luong", user: IDS.users.guardS1 },
+  { name: "m-phieu-luong-chi-tiet", path: "/m/phieu-luong/ps-2026-11-NV0002", user: IDS.users.guardS1 },
   { name: "m-hoc-tap", path: "/m/hoc-tap", user: IDS.users.guardS1 },
   { name: "m-khoa-hoc", path: `/m/hoc-tap/${DOT2.enrollmentPc01}`, user: IDS.users.guardS1 },
   { name: "m-bai-hoc", path: `/m/hoc-tap/${DOT2.enrollmentPc01}/bai/ls-pc01-1`, user: IDS.users.guardS1 },
@@ -54,7 +60,7 @@ for (const scheme of ["light", "dark"] as const) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(1);
       // Vùng chạm ≥ 48px cho nút và link trong main (spec 6.1)
-      expect(await page.locator("main a:visible, main button:visible, nav a:visible").evaluateAll(smallTargets)).toEqual([]);
+      expect(await page.locator("main a:visible, main button:visible, main summary:visible, main input:visible, main select:visible, main textarea:visible, nav a:visible").evaluateAll(smallTargets)).toEqual([]);
       expect(errors).toEqual([]);
     });
   }

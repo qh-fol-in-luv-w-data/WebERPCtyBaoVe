@@ -3,6 +3,7 @@ import { CONTRACT_PHASE_META } from "@/components/contract/contract-status";
 import { DocumentList } from "@/components/contract/document-list";
 import { UploadDialog } from "@/components/contract/upload-dialog";
 import { ActivityTimeline } from "@/components/patterns/activity-timeline";
+import { PROPOSED_NOTE } from "@/components/patterns/page-header";
 import { RecordHeader } from "@/components/patterns/record-layout";
 import { DefinitionList, SectionCard } from "@/components/patterns/section-card";
 import { StatusChip } from "@/components/patterns/status-chip";
@@ -24,8 +25,8 @@ export default async function LaborContractPage({ params }: { params: Promise<{ 
   const target = { type: "labor" as const, id: c.id };
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=lao-dong" className="text-accent-foreground hover:underline">Hợp đồng</Link><span className="text-muted-foreground"> / {c.contractNo}</span></nav>
-      <RecordHeader title={`HĐ ${c.contractNo}`} subtitle={<><Link className={link} href={`/nhan-su/${d.employee.id}?tab=hop-dong-luong`}>{d.employee.code} · {d.employee.name}</Link> · {LABOR_TYPE_LABEL[c.laborType]}</>}
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=lao-dong" className="text-accent-foreground underline">Hợp đồng</Link><span className="text-muted-foreground"> / {c.contractNo}</span></nav>
+      <RecordHeader title={`HĐ ${c.contractNo}`} subtitle={<><Link className={link} href={`/nhan-su/${d.employee.id}?tab=hop-dong-luong`}>{d.employee.code} · {d.employee.name}</Link> · {LABOR_TYPE_LABEL[c.laborType]}<span className="mt-1 block text-[13px]">{PROPOSED_NOTE}</span></>}
         chips={<StatusChip {...CONTRACT_PHASE_META[d.phase]} />}
         stats={[{ id: "hieu-luc", label: "Hiệu lực", value: `${formatDate(c.effectiveFrom)} – ${c.effectiveTo ? formatDate(c.effectiveTo) : "không thời hạn"}` }]} />
       <SectionCard id="tong-quan" title="Tổng quan">

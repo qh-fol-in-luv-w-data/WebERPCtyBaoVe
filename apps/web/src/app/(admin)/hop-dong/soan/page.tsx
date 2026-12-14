@@ -28,8 +28,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   const groups = [{ label: "HĐ dịch vụ", type: "service" as const, items: service }, { label: "HĐ lao động", type: "labor" as const, items: labor }].filter((g) => g.items.length > 0);
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong" className="text-accent-foreground hover:underline">Hợp đồng</Link><span className="text-muted-foreground"> / Soạn từ mẫu</span></nav>
-      <PageHeader title="Soạn từ mẫu" description="Chỉ dùng mẫu pháp chế đã duyệt. Thông tin có trong hệ thống tự điền và không sửa ở đây. Lưu nháp rồi nhờ người khác duyệt." />
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong" className="text-accent-foreground underline">Hợp đồng</Link><span className="text-muted-foreground"> / Soạn từ mẫu</span></nav>
+      <PageHeader proposed title="Soạn từ mẫu" description="Chỉ dùng mẫu pháp chế đã duyệt. Thông tin có trong hệ thống tự điền và không sửa ở đây. Lưu nháp rồi nhờ người khác duyệt." />
       {ready ? (
         <ComposeWizard templateId={tpl.value} templateLabel={tpl.label} contractType={tpl.contractType} contractId={contract.value} contractLabel={contract.label}
           body={guardPage(() => templateBody(ctx, tpl.value))} fields={guardPage(() => prefillValues(ctx, tpl.value, { type: tpl.contractType, id: contract.value }))} />

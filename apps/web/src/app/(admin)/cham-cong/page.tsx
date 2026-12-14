@@ -28,6 +28,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   };
   const rows = listAttendance(ctx, filter);
   const count = (s: AttendanceStatus) => rows.filter((r) => r.status === s).length;
+  const withException = (e: AttendanceException) => rows.filter((r) => r.exceptions.includes(e)).length;
   const canRecord = can(ctx.user, "attendance.record");
   const shifts = canRecord ? ctx.db.shiftAssignments.filter((a) => a.status === "planned" && a.shiftDate >= addDays(today, -3) && a.shiftDate <= today && sites.some((s) => s.id === a.siteId)
     && !ctx.db.attendance.some((r) => r.shiftAssignmentId === a.id && r.status !== "rejected")).map((a) => {
@@ -37,7 +38,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   }) : [];
   return (
     <>
-      <PageHeader title="Chấm công" description="Bảo vệ vào/ra ca trên app. Chỉ huy duyệt công, kế toán duyệt lương. Bấm một dòng để xem chi tiết."
+      <PageHeader proposed title="Chấm công" description="Bảo vệ vào/ra ca trên app. Chỉ huy duyệt công, kế toán duyệt lương. Bấm một dòng để xem chi tiết."
         actions={canRecord ? <ManualDialog options={{
           today, shifts, sites: sites.map((s) => ({ value: s.id, label: s.name })),
           employees: employeesInScope(ctx.db, ctx.scope).filter((e) => e.status !== "terminated").map((e) => ({ value: e.id, label: `${e.fullName} (${e.code})` })),
@@ -52,8 +53,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <KpiStrip label="Bản chấm công trong khoảng" items={[
         { id: "cho-cong", label: "Chờ duyệt công", value: String(count("pending")), primary: true, tone: "pending-sync" },
         { id: "cho-luong", label: "Chờ duyệt lương", value: String(count("time_approved")), tone: "late" },
-        { id: "trong-ca", label: "Đang trong ca", value: String(count("open")) },
-        { id: "ngoai-le", label: "Có ngoại lệ", value: String(rows.filter((r) => r.exceptions.length > 0).length), tone: "missed" },
+        { id: "thieu-gio-ra", label: "Thiếu giờ ra", value: String(withException("missing_checkout")), tone: "missed" },
+        { id: "vao-tre", label: "Vào trễ", value: String(withException("late")), tone: "late" },
       ]} />
       <AttendanceTable rows={rows} can={{ record: canRecord, approveTime: can(ctx.user, "attendance.approve_time"), approvePay: can(ctx.user, "attendance.approve_pay") }} />
     </>

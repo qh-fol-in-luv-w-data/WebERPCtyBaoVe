@@ -9,6 +9,8 @@ import { getCtx } from "@/lib/data/context";
 import { guardPage } from "@/lib/data/page-guard";
 import { getProject } from "@/lib/data/projects";
 import { formatDate } from "@/lib/domain/format";
+import { can } from "@/lib/domain/permissions";
+import { toVnDate, weekStartOf } from "@/lib/domain/time";
 import { EndProjectButton } from "../../../khach-hang/project-form";
 
 export const metadata = { title: "Chi tiết dự án" };
@@ -26,8 +28,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <span key="m" className="font-mono text-xs">{s.code}</span>, <Link key="t" className="font-medium text-accent-foreground hover:underline" href={`/muc-tieu/${s.id}`}>{s.name}</Link>, s.address, s.commanderName ?? "Chưa có", formatDate(s.fromDate), s.toDate ? formatDate(s.toDate) : "Đang áp dụng",
     ] }))} /></SectionCard>
   </>);
+  // Định biên nhập ở Phân ca của từng mục tiêu (luật P9); ở đây chỉ dẫn sang, và chỉ khi người xem mở được Phân ca
+  const week = weekStartOf(toVnDate(ctx.now));
+  const staffing = !can(ctx.user, "shift.read") ? <EmptyState title="Định biên quản lý ở Phân ca" description="Bạn chưa có quyền xem Phân ca." />
+    : d.sites.length === 0 ? <EmptyState title="Dự án chưa có mục tiêu" description="Thêm mục tiêu vào dự án rồi nhập định biên ở Phân ca." />
+    : <EmptyState title="Định biên nhập ở Phân ca" description="Mỗi mục tiêu có định biên riêng, nằm trong lịch trực tuần của mục tiêu đó." action={
+      <ul className="space-y-2 text-sm">{d.sites.map((s) => <li key={s.id}><Link className="text-accent-foreground underline" href={`/phan-ca/${s.id}/${week}#dinh-bien`}>Định biên {s.name}</Link></li>)}</ul>} />;
   return <RecordLayout header={header} tabs={[
     { value: "tong-quan", label: "Tổng quan", content },
-    { value: "dinh-bien", label: "Định biên", content: <EmptyState title="Định biên sắp triển khai" description="Định biên thuộc module Ca và công." /> },
+    { value: "dinh-bien", label: "Định biên", content: staffing },
   ]} activity={d.activity} users={d.userNames} />;
 }

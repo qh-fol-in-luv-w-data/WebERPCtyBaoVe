@@ -22,6 +22,7 @@ test("Phân ca: sửa lỗi nghỉ giữa ca rồi công bố lịch nháp, bả
   await expect(page.locator("td[aria-describedby]")).toHaveCount(0);
   await page.getByRole("button", { name: "Công bố lịch" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("cảnh báo");
+  await expect(page.getByRole("alertdialog")).toContainText(/Thiếu 1 người/);
   await page.getByRole("alertdialog").getByRole("button", { name: "Công bố" }).click();
   await expect(page.getByText("Đã công bố", { exact: true }).first()).toBeVisible();
   await page.goto("/phan-ca?tuan=2026-12-14");

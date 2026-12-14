@@ -25,7 +25,7 @@ export default async function ShiftRequestsPage({ searchParams }: { searchParams
   const status = tt ?? "cho";
   return (
     <>
-      <PageHeader title="Đơn nghỉ và nhường ca" description="Bảo vệ gửi đơn trên app. Duyệt đơn nghỉ biến ca thành ca vắng để chọn người thay." />
+      <PageHeader proposed title="Đơn nghỉ và nhường ca" description="Bảo vệ gửi đơn trên app. Duyệt đơn nghỉ biến ca thành ca vắng để chọn người thay." />
       <LinkTabs label="Loại đơn" tabs={[
         { href: "/phan-ca/don", label: "Đơn nghỉ", active: !onSwap, count: waitLeave },
         { href: "/phan-ca/don?tab=nhuong-ca", label: "Nhường ca", active: onSwap, count: waitSwap },

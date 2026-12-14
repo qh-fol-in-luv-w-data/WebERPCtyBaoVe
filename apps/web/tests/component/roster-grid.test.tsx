@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/phan-ca/s-01/2026-12-14" }));
 import { RosterGrid } from "@/components/shift/roster-grid";
 import { RosterIssues } from "@/components/shift/roster-issues";
 import { getRosterWeek } from "@/lib/data/rosters";
@@ -14,7 +16,7 @@ beforeEach(() => { resetDb({ now: DEMO_NOW }); });
 
 function setup(onAdd = vi.fn(), onOpen = vi.fn()) {
   const d = getRosterWeek(ctxFor(IDS.users.managerHn), IDS.sites.s1, w1);
-  render(<><RosterGrid days={d.days} rows={d.rows} gaps={d.gaps} issues={d.issues} editable={d.editable} today={d.today} onAdd={onAdd} onOpen={onOpen} /><RosterIssues issues={d.issues} /></>);
+  render(<><RosterGrid days={d.days} rows={d.rows} gaps={d.gaps} issues={d.issues} editable={d.editable} today={d.today} onAdd={onAdd} onOpen={onOpen} /><RosterIssues issues={d.issues} days={d.days} shifts={d.assignments} /></>);
   return { d, onAdd, onOpen };
 }
 
@@ -51,4 +53,24 @@ it("bấm ô trống gọi xếp ca; bấm chip mở chi tiết; phím mũi tên
   expect(document.activeElement?.closest("[data-cell]")?.getAttribute("data-cell")).toBe("0-1");
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
   expect(document.activeElement?.closest("[data-cell]")?.getAttribute("data-cell")).toBe("1-1");
+});
+
+it("bấm lỗi đưa focus tới ô của nhân viên và ngày đó; bấm thiếu người tới hàng Ca trống", () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const { d } = setup();
+  const rest = d.issues.find((i) => i.code === "rest")!;
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(rest.message.replace(/[()]/g, "\\$&")) }));
+  expect(document.activeElement?.id).toBe(`o-lich-${rest.employeeId}-${rest.date}`);
+  const short = d.issues.find((i) => i.code === "understaffed")!;
+  fireEvent.click(screen.getAllByRole("button", { name: /Thiếu \d+ người/ })[0]!);
+  expect(document.activeElement?.id).toBe(`o-lich-trong-${short.date}`);
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("đang xem danh sách (không có lưới): bấm lỗi chuyển về lưới kèm mã ô", () => {
+  const d = getRosterWeek(ctxFor(IDS.users.managerHn), IDS.sites.s1, w1);
+  render(<RosterIssues issues={d.issues} days={d.days} shifts={d.assignments} />);
+  const rest = d.issues.find((i) => i.code === "rest")!;
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(rest.message.replace(/[()]/g, "\\$&")) }));
+  expect(push).toHaveBeenCalledWith(`/phan-ca/s-01/2026-12-14#o-lich-${rest.employeeId}-${rest.date}`);
 });

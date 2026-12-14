@@ -23,8 +23,8 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   const t = d.template;
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=mau" className="text-accent-foreground hover:underline">Mẫu hợp đồng</Link><span className="text-muted-foreground"> / {t.code} v{t.version}</span></nav>
-      <PageHeader title={`${t.name} · v${t.version}`} description={`${t.code} · ${CONTRACT_TYPE_LABEL[t.contractType]}`}
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong?tab=mau" className="text-accent-foreground underline">Mẫu hợp đồng</Link><span className="text-muted-foreground"> / {t.code} v{t.version}</span></nav>
+      <PageHeader proposed title={`${t.name} · v${t.version}`} description={`${t.code} · ${CONTRACT_TYPE_LABEL[t.contractType]}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...TEMPLATE_STATUS_META[t.status]} />
           {d.can.compose && <Button asChild variant="outline"><Link href={`/hop-dong/soan?mau=${t.id}`}>Soạn từ mẫu này</Link></Button>}

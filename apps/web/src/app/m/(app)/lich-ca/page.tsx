@@ -47,7 +47,7 @@ export default async function GuardShiftsPage({ searchParams }: { searchParams: 
         <h2 id="ca-tuan" className="sr-only">Ca trong tuần</h2>
         {w.days.map((d) => (
           <div key={d.date} className="space-y-2" data-testid="ngay-ca">
-            <h3 className={cn("text-sm font-semibold", d.date === w.today ? "text-primary" : "text-muted-foreground")}>{dayLabel(d.date)}{d.date === w.today ? " · Hôm nay" : ""}</h3>
+            <h3 className={cn("text-sm font-semibold", d.date === w.today ? "text-accent-foreground" : "text-muted-foreground")}>{dayLabel(d.date)}{d.date === w.today ? " · Hôm nay" : ""}</h3>
             {d.shifts.length === 0 ? <p className="text-sm text-muted-foreground">Nghỉ</p> : d.shifts.map((s) => (
               <div key={s.id} className="surface-frame min-h-12 space-y-2 p-4" data-testid="the-ca">
                 <div className="flex items-start justify-between gap-2">

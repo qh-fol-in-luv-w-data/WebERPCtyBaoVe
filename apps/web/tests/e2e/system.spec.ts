@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { DEMO_TOKENS, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
+import { seedNow } from "./seed-expect";
 
 const U = IDS.users;
+const db = seedNow();
 test.beforeEach(async ({ request }) => { await resetData(request); });
 
 test("phân quyền: admin đổi kế toán thành nhân sự, quyền mới có ở lần tải kế tiếp; ma trận chỉ đọc", async ({ page, browser }) => {
@@ -20,7 +22,8 @@ test("phân quyền: admin đổi kế toán thành nhân sự, quyền mới c�
   await other.goto("/nhan-su");
   await expect(other).toHaveURL(/\/nhan-su$/);
 
-  await page.getByRole("link", { name: "Vai trò" }).click();
+  await page.getByRole("link", { name: "← Danh sách người dùng" }).click();
+  await page.getByRole("navigation", { name: "Người dùng và phân quyền" }).getByRole("link", { name: "Vai trò" }).click();
   const matrix = page.getByTestId("ma-tran-quyen");
   await expect(matrix.getByRole("img", { name: "Có" }).first()).toBeVisible();
   await expect(page.getByText("Quyền cố định trong bản demo.")).toBeVisible();
@@ -44,6 +47,53 @@ test("khóa tài khoản: bảo vệ bị đưa về đăng nhập; admin không
   await page.goto(`/he-thong/nguoi-dung/${U.admin}`);
   await expect(page.getByRole("button", { name: "Khóa tài khoản" })).toBeDisabled();
   await expect(page.getByText("Không tự khóa tài khoản của mình.")).toBeVisible();
+});
+
+test("phân quyền: đổi quanly.hn sang chi nhánh HCM → đăng nhập lại chỉ thấy mục tiêu HCM; audit ghi trước/sau", async ({ page }) => {
+  const hcm = db.sites.filter((s) => s.branchId === IDS.branches.hcm).map((s) => s.name), hn = db.sites.filter((s) => s.branchId === IDS.branches.hn).map((s) => s.name);
+  await loginAs(page, U.admin);
+  await page.goto(`/he-thong/nguoi-dung/${U.managerHn}`);
+  await page.getByRole("button", { name: "Sửa" }).click();
+  await page.getByRole("dialog").getByLabel("Phạm vi").selectOption({ label: "Chi nhánh TP. Hồ Chí Minh" });
+  await page.getByRole("dialog").getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(page.getByText(/Đã lưu tài khoản/)).toBeVisible();
+
+  await page.goto("/dang-nhap");
+  await page.locator(`button[value="${U.managerHn}"]`).click();
+  await expect(page).toHaveURL(/\/tong-quan$/);
+  for (const path of ["/muc-tieu", "/phan-ca"]) {
+    await page.goto(path);
+    for (const name of hcm) await expect(page.getByRole("main").getByRole("link", { name }).first(), `${path} ${name}`).toBeVisible();
+    for (const name of hn) await expect(page.getByRole("main").getByText(name), `${path} ${name}`).toHaveCount(0);
+  }
+  await page.goto(`/muc-tieu/${IDS.sites.s1}`);
+  await expect(page).toHaveURL(/\/khong-co-quyen/);
+
+  await loginAs(page, U.admin);
+  await page.goto("/he-thong/audit-log?module=user");
+  await page.getByRole("link", { name: "Sửa tài khoản quanly.hn" }).click();
+  const changed = page.getByTestId("so-sanh").locator("[data-changed]");
+  await expect(changed).toHaveCount(1);
+  await expect(changed).toContainText("scope");
+  await expect(changed.getByRole("cell").nth(0)).toHaveText(`branch:${IDS.branches.hn}`);
+  await expect(changed.getByRole("cell").nth(1)).toHaveText(`branch:${IDS.branches.hcm}`);
+});
+
+test("khóa tài khoản: baove.s04 đăng nhập không vào được và thấy lý do", async ({ page, browser }) => {
+  await loginAs(page, U.admin);
+  await page.goto(`/he-thong/nguoi-dung/${U.guardS4}`);
+  await page.getByRole("button", { name: "Khóa tài khoản" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Khóa" }).click();
+  await expect(page.getByText("Đã khóa baove.s04")).toBeVisible();
+
+  const guard = await browser.newPage();
+  await guard.goto("/dang-nhap");
+  await guard.locator(`button[value="${U.guardS4}"]`).click();
+  await expect(guard).toHaveURL(/\/dang-nhap/);
+  await expect(guard.getByText(/Tài khoản đã bị khóa/)).toBeVisible();
+  await guard.goto("/m");
+  await expect(guard).toHaveURL(/dang-nhap/);
+  await guard.close();
 });
 
 test("audit log: lọc module lương, mở so sánh trước/sau, không có nút sửa hay xóa", async ({ page }) => {
@@ -91,7 +141,7 @@ test("cài đặt: đổi tên công ty hiện ngay trên trang báo cáo khách
   await page.goto(`/r/${DEMO_TOKENS.s1Yesterday}`);
   await expect(page.getByText("Công ty Bảo vệ Demo Mới").first()).toBeVisible();
 
-  await page.goto("/muc-tieu/s-01");
+  await page.goto("/muc-tieu/s-01?tab=tuan-tra");
   await page.getByRole("button", { name: /Thêm lịch/ }).click();
   await expect(page.getByRole("dialog").getByLabel("Ân hạn (phút)")).toHaveValue("12");
 

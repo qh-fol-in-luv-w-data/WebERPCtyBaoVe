@@ -20,7 +20,8 @@ test("đơn giá giữa kỳ → tính lương → phiếu 2 dòng → CSV có B
   await sheet.getByRole("button", { name: "Lưu đơn giá" }).click();
   await expect(page.getByText("Đã thêm đơn giá")).toBeVisible();
 
-  await page.goto("/cham-cong?tu=2026-12-01&den=2026-12-10");
+  // Bảng phân trang 20 dòng: tìm theo mã để mọi bản của NV0005 nằm trên một trang
+  await page.goto("/cham-cong?tu=2026-12-01&den=2026-12-10&q=NV0005");
   for (const day of ["01", "03", "06", "08"]) await page.getByRole("row", { name: new RegExp(`NV0005.*${day}/12/2026`) }).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Duyệt lương" }).click();
   await expect(page.getByRole("row", { name: /NV0005.*08\/12\/2026/ })).toContainText("Đã duyệt lương");

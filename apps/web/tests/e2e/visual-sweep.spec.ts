@@ -3,11 +3,13 @@ import { expect, test } from "@playwright/test";
 import { can } from "@/lib/domain/permissions";
 import { DEMO_TOKENS, DOT2, DOT3, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
-import { seedNow } from "./seed-expect";
+import { seedNow, swappableShift } from "./seed-expect";
 
 const db = seedNow();
 const nv = (code: string) => db.employees.find((e) => e.code === code)!.id;
 const firstSubmittedSlot = db.submissions.find((s) => s.slotId.includes(":2026-12-09:"))!.slotId;
+const lateRecord = db.attendance.find((r) => r.workDate === "2026-12-10" && r.siteId === IDS.sites.s1 && r.lateMinutes > 5)!.id;
+const laborContract = db.laborContracts.find((c) => c.employeeId === nv("NV0002"))!.id;
 const openIncident = db.incidents.find((i) => i.status === "open")!.id;
 
 const ROUTES: { name: string; path: string; user: string | null; status?: number; heading?: RegExp }[] = [
@@ -63,15 +65,40 @@ const ROUTES: { name: string; path: string; user: string | null; status?: number
   { name: "kh-khao-sat-da-tra-loi", path: `/s/${DEMO_TOKENS.surveyAnswered}`, user: null, heading: /Cảm ơn Quý khách/ },
   { name: "kh-khao-sat-sai-link", path: "/s/link-khao-sat-khong-dung", user: null, status: 404, heading: /^Link không còn hiệu lực$/ },
   { name: "phan-ca", path: "/phan-ca", user: IDS.users.managerHn },
+  { name: "phan-ca-tuan-nhap", path: `/phan-ca/${IDS.sites.s1}/2026-12-14`, user: IDS.users.managerHn },
+  { name: "phan-ca-tuan-cong-bo", path: `/phan-ca/${IDS.sites.s3}/2026-12-07`, user: IDS.users.managerHn },
+  { name: "phan-ca-don-nghi", path: "/phan-ca/don", user: IDS.users.commanderS1 },
+  { name: "phan-ca-nhuong-ca", path: "/phan-ca/don?tab=nhuong-ca", user: IDS.users.managerHn },
   { name: "cham-cong", path: "/cham-cong", user: IDS.users.commanderS1 },
+  { name: "cham-cong-ban-ghi", path: `/cham-cong?tu=2026-12-09&den=2026-12-10&xem=${lateRecord}`, user: IDS.users.managerHn },
+  { name: "bang-cong", path: `/cham-cong/bang-cong/${nv("NV0002")}?ky=2026-12`, user: IDS.users.commanderS1 },
   { name: "luong", path: "/luong", user: IDS.users.accountant },
   { name: "luong-ky", path: "/luong/2026-11", user: IDS.users.accountant },
+  { name: "luong-ky-dang-mo", path: "/luong/2026-12", user: IDS.users.accountant },
+  { name: "luong-ky-dieu-chinh", path: "/luong/2026-12?tab=dieu-chinh", user: IDS.users.accountant },
+  { name: "luong-ky-kiem-tra", path: "/luong/2026-12?tab=kiem-tra", user: IDS.users.accountant },
+  { name: "luong-ky-nhat-ky", path: "/luong/2026-11?tab=nhat-ky", user: IDS.users.accountant },
+  { name: "luong-phieu", path: "/luong/phieu/ps-2026-11-NV0002", user: IDS.users.accountant },
   { name: "luong-cau-hinh", path: "/luong/cau-hinh", user: IDS.users.accountant },
+  { name: "luong-cong-thuc", path: "/luong/cau-hinh?tab=cong-thuc", user: IDS.users.accountant },
+  { name: "luong-khoan", path: "/luong/cau-hinh?tab=khoan", user: IDS.users.accountant },
   { name: "hop-dong", path: "/hop-dong", user: IDS.users.admin },
   { name: "hop-dong-dich-vu", path: `/hop-dong/dich-vu/${DOT3.serviceContracts.c2}`, user: IDS.users.managerHn },
+  { name: "hop-dong-tab-lao-dong", path: "/hop-dong?tab=lao-dong", user: IDS.users.hr },
+  { name: "hop-dong-tab-sap-het-han", path: "/hop-dong?tab=sap-het-han", user: IDS.users.admin },
+  { name: "hop-dong-tab-mau", path: "/hop-dong?tab=mau", user: IDS.users.hr },
+  { name: "hop-dong-lao-dong", path: `/hop-dong/lao-dong/${laborContract}`, user: IDS.users.hr },
+  { name: "hop-dong-van-ban", path: `/hop-dong/van-ban/cd-${DOT3.serviceContracts.c1}-1`, user: IDS.users.managerHn },
+  { name: "hop-dong-ban-in", path: `/hop-dong/van-ban/cd-${DOT3.serviceContracts.c1}-1/in`, user: IDS.users.managerHn },
   { name: "hop-dong-soan", path: "/hop-dong/soan", user: IDS.users.managerHn },
+  { name: "hop-dong-soan-dien", path: `/hop-dong/soan?mau=${DOT3.templates.service}&hd=${DOT3.serviceContracts.draft}`, user: IDS.users.managerHn },
+  { name: "khach-hang-hop-dong", path: "/khach-hang/c-01?tab=hop-dong", user: IDS.users.managerHn },
+  { name: "nhan-su-hop-dong-luong", path: `/nhan-su/${nv("NV0002")}?tab=hop-dong-luong`, user: IDS.users.admin },
   { name: "hop-dong-mau", path: `/hop-dong/mau/${DOT3.templates.service}`, user: IDS.users.admin },
   { name: "m-phieu-luong", path: "/m/phieu-luong", user: IDS.users.guardS1 },
+  { name: "m-phieu-luong-chi-tiet", path: "/m/phieu-luong/ps-2026-11-NV0002", user: IDS.users.guardS1 },
+  { name: "m-xin-nghi", path: "/m/lich-ca/xin-nghi", user: IDS.users.guardS1 },
+  { name: "m-nhuong-ca", path: `/m/lich-ca/doi-ca/${swappableShift(IDS.users.guardS4)}`, user: IDS.users.guardS4 },
   { name: "nguoi-dung", path: "/he-thong/nguoi-dung", user: IDS.users.admin },
   { name: "nguoi-dung-chi-tiet", path: `/he-thong/nguoi-dung/${IDS.users.guardS1}`, user: IDS.users.admin },
   { name: "vai-tro", path: "/he-thong/vai-tro", user: IDS.users.admin },

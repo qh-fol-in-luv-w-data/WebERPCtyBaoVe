@@ -65,7 +65,7 @@ export function PayslipView({ detail: d, variant }: { detail: PayslipDetail; var
       </Block>
       <Block id="can-cu" title="Căn cứ tính">
         <details className="text-sm">
-          <summary className="cursor-pointer text-accent-foreground">Xem đơn giá và công thức đã dùng</summary>
+          <summary className={cn("cursor-pointer text-accent-foreground", variant === "app" && "py-3.5 text-base")}>Xem đơn giá và công thức đã dùng</summary>
           <div className="mt-2 space-y-2">
             <ul className="list-disc space-y-1 pl-5">
               {d.rateSnapshot.map((r) => <li key={r.rateId}>Đơn giá {formatVnd(r.hourlyRateVnd)}/giờ từ {formatDate(r.effectiveFrom)} ({r.source === "employee" ? "riêng của nhân viên" : "theo chức danh"})</li>)}

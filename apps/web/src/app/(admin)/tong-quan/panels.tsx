@@ -5,10 +5,13 @@ import { SectionCard } from "@/components/patterns/section-card";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { complianceBySite, dashboardExceptions, dashboardKpis, expiringCerts } from "@/lib/data/dashboard";
+import { openAbsences } from "@/lib/data/rosters";
 import type { Ctx } from "@/lib/data/types";
 import type { DashboardRange } from "@/lib/domain/dashboard-range";
 import { coverageNote } from "@/lib/domain/patrol";
-import { formatDate, formatNumber, formatPercent } from "@/lib/domain/format";
+import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/domain/format";
+import { weekStartOf } from "@/lib/domain/time";
+import { dayLabel } from "@/components/shift/shift-status";
 import { CERT_STATUS_META } from "../nhan-su/status-meta";
 import { ComplianceChart } from "./compliance-chart";
 import { RangeSelect } from "./range-select";
@@ -69,4 +72,22 @@ export async function CertsPanel({ ctx }: { ctx: Ctx }) {
 
 export function PanelSkeleton({ label, className = "h-48" }: { label: string; className?: string }) {
   return <div role="status" aria-label={`Đang tải ${label}`}><Skeleton className={`w-full rounded-xl ${className}`} /></div>;
+}
+
+/** Ca vắng quá 24 giờ chưa có người thay (luật P8). Không có ca nào thì ẩn hẳn. */
+export async function OverdueAbsencesPanel({ ctx }: { ctx: Ctx }) {
+  const list = openAbsences(ctx).filter((a) => a.overdue);
+  if (list.length === 0) return null;
+  return (
+    <SectionCard id="ca-vang-qua-han" title={`Ca vắng chưa có người thay (${list.length})`} description="Công ty cam kết có người thay trong 24 giờ.">
+      <ul className="divide-y text-sm">{list.map(({ assignment: a, siteName }) => (
+        <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+          <span className="min-w-0"><Link className="font-medium text-accent-foreground underline" href={`/phan-ca/${a.siteId}/${weekStartOf(a.shiftDate)}`}>{siteName}</Link>
+            {` · ${dayLabel(a.shiftDate)} · ${a.templateCode} ${a.timeLabel} · ${a.employeeName}`}
+            <span className="block text-[13px] text-muted-foreground">Đánh vắng lúc {a.absentAt ? formatDateTime(a.absentAt) : "—"}</span></span>
+          <StatusChip tone="missed" label="Quá 24 giờ" />
+        </li>
+      ))}</ul>
+    </SectionCard>
+  );
 }

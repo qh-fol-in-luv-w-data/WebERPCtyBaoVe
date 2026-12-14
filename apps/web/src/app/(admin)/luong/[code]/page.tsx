@@ -49,8 +49,8 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
   const reason = lockReason(c);
   return (
     <>
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground hover:underline">Kỳ lương</Link><span className="text-muted-foreground"> / {p.code}</span></nav>
-      <PageHeader title={`Kỳ lương ${periodLabel(p.code)}`}
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground underline">Kỳ lương</Link><span className="text-muted-foreground"> / {p.code}</span></nav>
+      <PageHeader proposed title={`Kỳ lương ${periodLabel(p.code)}`}
         description={`${PERIOD_RANGE(p)} · chốt công ${formatDate(p.cutoffDate)}${p.calculatedAt ? ` · tính lúc ${formatDateTime(p.calculatedAt)}` : ""}${p.lockedAt ? ` · khóa lúc ${formatDateTime(p.lockedAt)}` : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...PAYROLL_STATUS_META[p.status]} />
@@ -99,11 +99,11 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
         <SectionCard id="kiem-tra" title="Kiểm tra trước khi khóa" description="Khóa kỳ khi cả ba mục đạt.">
           <ul className="space-y-3 text-sm" data-testid="kiem-tra">
             <CheckItem ok={c.pendingTotal === 0}>
-              {c.pendingTotal === 0 ? "Mọi bản chấm công trong kỳ đã duyệt lương hoặc bị từ chối." : <>Còn {c.pendingTotal} bản chấm công chưa duyệt lương: {c.pending.map((x) => `${x.count} ${ATTENDANCE_STATUS_META[x.status].label.toLowerCase()}`).join(", ")}. <Link href={`/cham-cong?tu=${p.startDate}&den=${p.endDate}`} className="text-accent-foreground hover:underline">Mở chấm công</Link></>}
+              {c.pendingTotal === 0 ? "Mọi bản chấm công trong kỳ đã duyệt lương hoặc bị từ chối." : <>Còn {c.pendingTotal} bản chấm công chưa duyệt lương: {c.pending.map((x) => `${x.count} ${ATTENDANCE_STATUS_META[x.status].label.toLowerCase()}`).join(", ")}. <Link href={`/cham-cong?tu=${p.startDate}&den=${p.endDate}`} className="text-accent-foreground underline">Mở chấm công</Link></>}
             </CheckItem>
             <CheckItem ok={c.missingRates.length === 0}>
               {c.missingRates.length === 0 ? "Mọi nhân viên có công đều có đơn giá." : <>
-                {c.missingRates.length} nhân viên thiếu đơn giá: {c.missingRates.map((m) => `${m.code} ${m.name}`).join(", ")}. <Link href="/luong/cau-hinh" className="text-accent-foreground hover:underline">Thêm đơn giá</Link>
+                {c.missingRates.length} nhân viên thiếu đơn giá: {c.missingRates.map((m) => `${m.code} ${m.name}`).join(", ")}. <Link href="/luong/cau-hinh" className="text-accent-foreground underline">Thêm đơn giá</Link>
               </>}
             </CheckItem>
             <CheckItem ok={c.calculated && !c.stale}>

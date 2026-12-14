@@ -18,7 +18,7 @@ export default async function PayrollPage() {
   const manage = can(ctx.user, "payroll.manage");
   return (
     <>
-      <PageHeader title="Kỳ lương" description="Kỳ theo tháng, chốt công ngày 3 tháng sau. Tính lương lấy bản chấm công đã duyệt lương; khóa kỳ thì không sửa được nữa."
+      <PageHeader proposed title="Kỳ lương" description="Kỳ theo tháng, chốt công ngày 3 tháng sau. Tính lương lấy bản chấm công đã duyệt lương; khóa kỳ thì không sửa được nữa."
         actions={<div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/luong/cau-hinh">Cấu hình lương</Link></Button>
           {manage && <CreatePeriodButton />}

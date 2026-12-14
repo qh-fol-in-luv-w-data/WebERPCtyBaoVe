@@ -18,8 +18,9 @@ export const metadata = { title: "Lịch trực tuần" };
 
 const daysText = (days: number[]) => (days.length === 7 ? "Mọi ngày" : DOW_OPTIONS.filter((d) => days.includes(d.value)).map((d) => d.label).join(", "));
 
-export default async function RosterWeekPage({ params }: { params: Promise<{ siteId: string; weekStart: string }> }) {
-  const { siteId, weekStart } = await params;
+export default async function RosterWeekPage({ params, searchParams }: { params: Promise<{ siteId: string; weekStart: string }>; searchParams: Promise<{ dang?: string }> }) {
+  const [{ siteId, weekStart }, { dang }] = await Promise.all([params, searchParams]);
+  const view = dang === "danh-sach" ? "danh-sach" : "luoi";
   const ctx = await getCtx("shift.read");
   const d = guardPage(() => getRosterWeek(ctx, decodeURIComponent(siteId), decodeURIComponent(weekStart)));
   const errors = d.issues.filter((i) => i.severity === "error").length;
@@ -29,8 +30,8 @@ export default async function RosterWeekPage({ params }: { params: Promise<{ sit
   const weekHref = (n: number) => `/phan-ca/${d.siteId}/${addDays(d.weekStart, 7 * n)}`;
   return (
     <>
-      <nav aria-label="Đường dẫn" className="text-sm"><Link href={`/phan-ca?tuan=${d.weekStart}`} className="text-accent-foreground hover:underline">Phân ca</Link><span className="text-muted-foreground"> / {d.siteName}</span></nav>
-      <PageHeader title={`Lịch trực ${d.siteName}`} description={`Tuần ${weekRangeLabel(d.weekStart)}`}
+      <nav aria-label="Đường dẫn" className="text-sm"><Link href={`/phan-ca?tuan=${d.weekStart}`} className="text-accent-foreground underline">Phân ca</Link><span className="text-muted-foreground"> / {d.siteName}</span></nav>
+      <PageHeader proposed title={`Lịch trực ${d.siteName}`} description={`Tuần ${weekRangeLabel(d.weekStart)}`}
         actions={<>
           <Button asChild variant="ghost" size="icon" aria-label="Tuần trước"><Link href={weekHref(-1)}><ChevronLeft aria-hidden className="size-4" /></Link></Button>
           <Button asChild variant="ghost" size="icon" aria-label="Tuần sau"><Link href={weekHref(1)}><ChevronRight aria-hidden className="size-4" /></Link></Button>
@@ -42,12 +43,12 @@ export default async function RosterWeekPage({ params }: { params: Promise<{ sit
         {d.roster?.publishedAt && <span className="text-muted-foreground">Công bố lúc {formatDateTime(d.roster.publishedAt)}</span>}
         <span className="text-muted-foreground">{d.assignments.filter((a) => a.status !== "replaced").length} ca · {errors} lỗi · {warnings.length} cảnh báo</span>
       </div>
-      <SectionCard id="lich" title="Lịch" description={d.editable ? "Bấm ô trống để xếp ca, bấm ca để xem hoặc bỏ. Dùng phím mũi tên để đi giữa các ô." : d.status === "published" ? "Lịch đã công bố. Bấm ca để đánh vắng và chọn người thay." : undefined}>
-        <RosterEditor detail={d} now={toIsoVn(ctx.now)} />
+      <SectionCard id="lich" title="Lịch" action={<ViewSwitch view={view} path={`/phan-ca/${d.siteId}/${d.weekStart}`} />} description={view === "danh-sach" ? "Bấm tên nhân viên để mở ca. Xếp ca mới ở dạng lưới." : d.editable ? "Bấm ô trống để xếp ca, bấm ca để xem hoặc bỏ. Dùng phím mũi tên để đi giữa các ô." : d.status === "published" ? "Lịch đã công bố. Bấm ca để đánh vắng và chọn người thay." : undefined}>
+        <RosterEditor detail={d} now={toIsoVn(ctx.now)} view={view} />
       </SectionCard>
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard id="loi" title="Lỗi và cảnh báo" description="Lỗi phải sửa trước khi công bố. Cảnh báo cần xác nhận khi công bố.">
-          <RosterIssues issues={d.issues} />
+        <SectionCard id="loi" title="Lỗi và cảnh báo" description="Lỗi phải sửa trước khi công bố. Cảnh báo cần xác nhận khi công bố. Bấm một dòng để tới ô lịch.">
+          <RosterIssues issues={d.issues} days={d.days} shifts={d.assignments} />
         </SectionCard>
         <SectionCard id="dinh-bien" title="Định biên" action={d.can.manage ? <StaffingDialog siteId={d.siteId} templates={d.templates} today={d.today} /> : undefined}>
           <SimpleTable caption="Định biên của mục tiêu" columns={["Ca", "Ngày", "Số người", "Hiệu lực"]} empty="Chưa có định biên. Lịch sẽ không báo thiếu người."
@@ -55,5 +56,15 @@ export default async function RosterWeekPage({ params }: { params: Promise<{ sit
         </SectionCard>
       </div>
     </>
+  );
+}
+
+function ViewSwitch({ view, path }: { view: "luoi" | "danh-sach"; path: string }) {
+  return (
+    <nav aria-label="Dạng xem lịch" className="flex shrink-0 gap-1">
+      {([["luoi", "Lưới", path], ["danh-sach", "Danh sách", `${path}?dang=danh-sach`]] as const).map(([key, label, href]) => (
+        <Button key={key} asChild size="sm" variant={view === key ? "secondary" : "ghost"}><Link href={href} aria-current={view === key ? "page" : undefined} scroll={false}>{label}</Link></Button>
+      ))}
+    </nav>
   );
 }
