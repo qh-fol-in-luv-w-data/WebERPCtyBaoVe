@@ -339,7 +339,7 @@ Sửa theo diff dưới đây (neo theo nội dung, bỏ qua số dòng trong `@
 -export interface AccessLink { id: ID; tokenHash: string; purpose: "daily_report"; customerContactId: ID; projectId: ID; siteId: ID; reportDate: ISODate; expiresAt: ISODateTime; revokedAt: ISODateTime | null }
 +export interface AccessLink { id: ID; tokenHash: string; purpose: "daily_report" | "survey"; customerContactId: ID; projectId: ID; siteId: ID | null; reportDate: ISODate | null; expiresAt: ISODateTime; revokedAt: ISODateTime | null }
  export interface AppUser { id: ID; username: string; displayName: string; role: RoleCode; scope: Scope; employeeId: ID | null }
-@@ -66 +75,76 @@
+@@ -66 +75,78 @@
  export interface ProfileExport { id: ID; exportedBy: ID; customerId: ID; projectId: ID | null; employeeIds: ID[]; hiddenGroups: string[]; exportedAt: ISODateTime }
 +
 +// ===== Đợt 2: việc cần xử lý (dùng chung cho sự cố, báo cáo tuần, khảo sát) =====
