@@ -11,6 +11,8 @@ import { toVnDate } from "@/lib/domain/time";
 import { EmployeeHeader } from "./employee-header";
 import { PayRateSection } from "@/components/employee/pay-rate-section";
 import { ratesForEmployee } from "@/lib/data/payroll-config";
+import { LaborContractSection } from "@/components/employee/labor-contract-section";
+import { laborContractsOf } from "@/lib/data/contracts";
 import { ComplianceTab, ConductTab, ContractTab, PersonalTab, TrainingTab, WorkTab } from "./tabs";
 
 export const metadata: Metadata = { title: "Hồ sơ nhân viên" };
@@ -25,12 +27,13 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
   const shifts = can(ctx.user, "attendance.read") ? recentShiftsOf(ctx, d.employee.id) : null;
   const shiftSection = <ShiftSection employeeId={d.employee.id} data={shifts} period={toVnDate(ctx.now).slice(0, 7)} />;
   const payRateSection = d.can.sensitive ? <PayRateSection data={can(ctx.user, "payroll.read") ? ratesForEmployee(ctx, d.employee.id) : null} /> : null;
+  const laborSection = d.can.sensitive ? <LaborContractSection data={laborContractsOf(ctx, d.employee.id)} /> : null;
   const tabs = [
     { value: "cong-tac", label: "Công tác", content: <WorkTab d={d} branches={branches} shiftSection={shiftSection} /> },
     { value: "ca-nhan", label: "Cá nhân", content: <PersonalTab d={d} /> },
     { value: "dao-tao", label: "Đào tạo & chứng chỉ", content: <TrainingTab d={d} /> },
     { value: "khen-thuong-ky-luat", label: "Khen thưởng & kỷ luật", content: <ConductTab d={d} sites={sites} /> },
-    ...(d.can.sensitive ? [{ value: "hop-dong-luong", label: "Hợp đồng & lương", content: <ContractTab d={d} payRateSection={payRateSection} /> }] : []),
+    ...(d.can.sensitive ? [{ value: "hop-dong-luong", label: "Hợp đồng & lương", content: <ContractTab d={d} laborSection={laborSection} payRateSection={payRateSection} /> }] : []),
     { value: "ho-so-tuan-thu", label: "Hồ sơ & tuân thủ", content: <ComplianceTab d={d} /> },
   ];
   return <RecordLayout header={<EmployeeHeader d={d} />} tabs={tabs} activity={d.activity} users={d.userNames} />;

@@ -42,11 +42,13 @@ test("Ctrl+K mở tìm nhanh và điều hướng", async ({ page }) => {
   await expect(page).toHaveURL(/\/nhan-su$/);
 });
 
-test("trang module chưa làm hiển thị đợt dự kiến", async ({ page }) => {
+test("module Đợt 3 đã có màn, không còn trang đang xây dựng", async ({ page }) => {
   await loginAs(page, IDS.users.admin);
-  await page.goto("/phan-ca");
-  await expect(page.getByRole("heading", { name: "Phân ca" })).toBeVisible();
-  await expect(page.getByText("Màn này thuộc đợt 3")).toBeVisible();
+  for (const path of ["/phan-ca", "/luong", "/hop-dong"]) {
+    await page.goto(path);
+    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(page.getByText(/Màn này thuộc đợt/)).toHaveCount(0);
+  }
 });
 
 test("chuyển giao diện tối", async ({ page }) => {

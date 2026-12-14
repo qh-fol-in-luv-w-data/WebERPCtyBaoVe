@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { can } from "@/lib/domain/permissions";
-import { DEMO_TOKENS, DOT2, IDS } from "@/lib/mock/fixtures";
+import { DEMO_TOKENS, DOT2, DOT3, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
 import { seedNow } from "./seed-expect";
 
@@ -62,7 +62,16 @@ const ROUTES: { name: string; path: string; user: string | null; status?: number
   { name: "kh-khao-sat", path: `/s/${DEMO_TOKENS.surveyOpen}`, user: null, heading: /Đánh giá dịch vụ bảo vệ/ },
   { name: "kh-khao-sat-da-tra-loi", path: `/s/${DEMO_TOKENS.surveyAnswered}`, user: null, heading: /Cảm ơn Quý khách/ },
   { name: "kh-khao-sat-sai-link", path: "/s/link-khao-sat-khong-dung", user: null, status: 404, heading: /^Link không còn hiệu lực$/ },
-  { name: "dang-xay-dung", path: "/hop-dong", user: IDS.users.admin },
+  { name: "phan-ca", path: "/phan-ca", user: IDS.users.managerHn },
+  { name: "cham-cong", path: "/cham-cong", user: IDS.users.commanderS1 },
+  { name: "luong", path: "/luong", user: IDS.users.accountant },
+  { name: "luong-ky", path: "/luong/2026-11", user: IDS.users.accountant },
+  { name: "luong-cau-hinh", path: "/luong/cau-hinh", user: IDS.users.accountant },
+  { name: "hop-dong", path: "/hop-dong", user: IDS.users.admin },
+  { name: "hop-dong-dich-vu", path: `/hop-dong/dich-vu/${DOT3.serviceContracts.c2}`, user: IDS.users.managerHn },
+  { name: "hop-dong-soan", path: "/hop-dong/soan", user: IDS.users.managerHn },
+  { name: "hop-dong-mau", path: `/hop-dong/mau/${DOT3.templates.service}`, user: IDS.users.admin },
+  { name: "m-phieu-luong", path: "/m/phieu-luong", user: IDS.users.guardS1 },
   { name: "m-dang-nhap", path: "/m/dang-nhap", user: null, heading: /App tuần tra/ },
   { name: "m-hom-nay", path: "/m", user: IDS.users.guardS1 },
   { name: "m-tuan-tra", path: "/m/tuan-tra", user: IDS.users.guardS1 },

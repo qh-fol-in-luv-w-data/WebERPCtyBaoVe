@@ -5,6 +5,11 @@ import { PanelBoundary } from "@/components/patterns/panel-boundary";
 import { getCtx } from "@/lib/data/context";
 import { DASHBOARD_RANGES, DEFAULT_DASHBOARD_RANGE } from "@/lib/domain/dashboard-range";
 import { can } from "@/lib/domain/permissions";
+import Link from "next/link";
+import { CONTRACT_TYPE_LABEL } from "@/components/contract/contract-status";
+import { SectionCard } from "@/components/patterns/section-card";
+import { ensureContractReminders, myReminders } from "@/lib/data/contract-reminders";
+import { formatDate } from "@/lib/domain/format";
 import { CertsPanel, CompliancePanel, ExceptionsPanel, KpiPanel, PanelSkeleton } from "./panels";
 
 export const metadata = { title: "Tổng quan" };
@@ -15,9 +20,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const ctx = await getCtx("dashboard.read");
   const { khoang } = loadParams(await searchParams);
   const patrol = can(ctx.user, "patrol.read");
+  if (can(ctx.user, "contract.read")) ensureContractReminders(ctx);
+  const reminders = myReminders(ctx);
   return (
     <>
       <PageHeader title="Tổng quan" description="Tình hình vận hành theo phạm vi đang chọn." />
+      {reminders.length > 0 && (
+        <SectionCard title={`Hợp đồng sắp hết hạn cần bạn xử lý (${reminders.length})`}>
+          <ul className="divide-y text-sm">{reminders.map((r) => (
+            <li key={r.id} className="py-2"><Link className="font-mono font-medium text-accent-foreground hover:underline" href={r.href}>{r.contractNo}</Link> · {r.partyName}
+              <span className="block text-[13px] text-muted-foreground">{CONTRACT_TYPE_LABEL[r.contractType]} · hết hạn {r.effectiveTo ? formatDate(r.effectiveTo) : "—"}</span></li>
+          ))}</ul>
+        </SectionCard>
+      )}
       <PanelBoundary title="Chỉ số chính">
         <Suspense fallback={<PanelSkeleton label="chỉ số chính" className="h-28" />}><KpiPanel ctx={ctx} /></Suspense>
       </PanelBoundary>

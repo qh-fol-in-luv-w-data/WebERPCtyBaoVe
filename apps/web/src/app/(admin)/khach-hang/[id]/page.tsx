@@ -12,7 +12,9 @@ import { getCtx } from "@/lib/data/context";
 import { branchOptions, getCustomer } from "@/lib/data/customers";
 import { guardPage } from "@/lib/data/page-guard";
 import { freeSiteOptions } from "@/lib/data/projects";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, formatVnd } from "@/lib/domain/format";
+import { CONTRACT_PHASE_META } from "@/components/contract/contract-status";
+import { contractsOfCustomer } from "@/lib/data/contracts";
 import { toVnDate } from "@/lib/domain/time";
 import { addContactAction, createSiteAction, updateCustomerLegalAction } from "../actions";
 import { ContactFlag } from "../contact-flag";
@@ -77,7 +79,19 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       <SimpleTable caption="Mục tiêu của khách hàng" columns={["Mã", "Mục tiêu", "Địa chỉ"]} empty="Chưa có mục tiêu." rows={d.sites.map((s) => ({ key: s.id, cells: [<span key="m" className="font-mono text-xs">{s.code}</span>, <Link key="t" className={link} href={`/muc-tieu/${s.id}`}>{s.name}</Link>, s.address] }))} />
     </SectionCard>
   );
-  const contracts = <EmptyState title="Hợp đồng dịch vụ sắp triển khai" description="Thời hạn từng dịch vụ hiện xem ở tab Dự án." />;
+  const contractRows = contractsOfCustomer(ctx, c.id);
+  const contracts = contractRows === null
+    ? <EmptyState title="Bạn chưa có quyền xem hợp đồng dịch vụ" description="Thời hạn từng dịch vụ xem ở tab Dự án." />
+    : (
+      <SectionCard title="Hợp đồng dịch vụ" action={<Link className={link} href={`/hop-dong?tab=dich-vu&q=${encodeURIComponent(c.name)}`}>Mở kho hợp đồng</Link>}>
+        <SimpleTable caption="Hợp đồng dịch vụ" columns={["Số HĐ", "Tên", "Hiệu lực", "Giá trị", "Trạng thái"]} empty="Khách hàng chưa có hợp đồng dịch vụ."
+          rows={contractRows.map((r) => ({ key: r.id, cells: [
+            <Link key="n" className={`${link} font-mono`} href={r.href}>{r.contractNo}</Link>, r.title,
+            `${formatDate(r.effectiveFrom)} – ${r.effectiveTo ? formatDate(r.effectiveTo) : "không thời hạn"}`, r.valueVnd !== null ? formatVnd(r.valueVnd) : "—",
+            <StatusChip key="s" {...CONTRACT_PHASE_META[r.phase]} />,
+          ] }))} />
+      </SectionCard>
+    );
   const surveys = (
     <SectionCard id="khao-sat" title="Khảo sát và phản hồi">
       <SimpleTable caption="Khảo sát của khách hàng" columns={["Kỳ", "Dự án", "Người nhận", "Gửi ngày", "Kết quả", "Ý kiến chung"]} empty="Chưa gửi khảo sát nào." rows={(d.surveys ?? []).map((s) => ({ key: s.invitationId, cells: [

@@ -1,0 +1,380 @@
+import { contractPhase, LABOR_NOTICE_DAYS, reminderDate, type ContractPhase } from "@/lib/domain/contract";
+import { serviceContractSchema } from "@/lib/domain/dot3-schemas";
+import { docxToMarkdown, DocxError, DOCX_MAX_BYTES } from "@/lib/domain/docx-markdown";
+import { searchKey } from "@/lib/domain/markdown";
+import { can, inScope } from "@/lib/domain/permissions";
+import { toIsoVn, toVnDate } from "@/lib/domain/time";
+import type { AuditEntry, ContractDocKind, ContractDocument, ContractFileMeta, ID, ISODate, ISODateTime, LaborContract, ServiceContract } from "@/lib/domain/types";
+import { sha256Hex } from "@/lib/mock/photo";
+import { nextId, type Db } from "@/lib/mock/store";
+import { auditFor, recordAudit } from "./audit";
+import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
+import { requirePerm } from "./guards";
+import { customerTarget, employeeTarget } from "./scope";
+import type { Ctx } from "./types";
+import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
+
+export type ContractType = "service" | "labor";
+export type ContractTab = "dich-vu" | "lao-dong" | "sap-het-han";
+export interface ContractTarget { type: ContractType; id: ID }
+
+export const SCAN_MAX_BYTES = 10 * 1024 * 1024;
+export const SCAN_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"] as const;
+export const LABOR_TYPE_LABEL: Record<LaborContract["laborType"], string> = { indefinite: "Không xác định thời hạn", definite: "Xác định thời hạn", probation: "Thử việc" };
+export const SELF_APPROVE_MESSAGE = "Người soạn không tự duyệt được. Nhờ người khác duyệt.";
+
+export interface ContractRow {
+  id: ID; type: ContractType; contractNo: string; title: string; partyName: string; effectiveFrom: ISODate; effectiveTo: ISODate | null;
+  valueVnd: number | null; phase: ContractPhase; remindOn: ISODate | null; href: string; match: string | null;
+}
+export interface DocumentRow {
+  id: ID; kind: ContractDocKind; source: ContractDocument["source"]; version: number; title: string; file: ContractFileMeta | null; status: ContractDocument["status"];
+  hasContent: boolean; warningCount: number; createdByName: string; createdAt: ISODateTime; approvedByName: string | null; approvedAt: ISODateTime | null;
+}
+export interface ReminderRow { id: ID; remindOn: ISODate; recipientName: string; sentAt: ISODateTime | null; acknowledgedAt: ISODateTime | null; mine: boolean }
+export interface ServiceContractDetail {
+  contract: ServiceContract; phase: ContractPhase; remindOn: ISODate | null;
+  customer: { id: ID; code: string; name: string; address: string; taxCode: string }; branchName: string; companyName: string;
+  projects: { id: ID; code: string; name: string; sites: { id: ID; code: string; name: string }[] }[];
+  documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>;
+  can: { manage: boolean; activate: boolean; terminate: boolean };
+}
+export interface LaborContractDetail {
+  contract: LaborContract; phase: ContractPhase; remindOn: ISODate | null;
+  employee: { id: ID; code: string; name: string; jobTitle: string; status: string }; companyName: string;
+  documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>; can: { manage: boolean };
+}
+export interface DocumentDetail {
+  doc: ContractDocument; contract: { type: ContractType; id: ID; contractNo: string; partyName: string; href: string };
+  templateName: string | null; missing: string[]; createdByName: string; approvedByName: string | null; activity: AuditEntry[]; userNames: Record<ID, string>;
+  can: { approve: boolean; approveBlock: string | null; print: boolean };
+}
+export interface LaborContractRow { id: ID; contractNo: string; laborType: LaborContract["laborType"]; signedDate: ISODate; effectiveFrom: ISODate; effectiveTo: ISODate | null; phase: ContractPhase; documentCount: number }
+
+const userName = (db: Db, id: ID | null) => (id ? db.users.find((u) => u.id === id)?.displayName ?? "" : "");
+const userNames = (db: Db) => Object.fromEntries(db.users.map((u) => [u.id, u.displayName]));
+
+/** Trạng thái hiển thị của HĐ lao động: kho dùng "expired" cũ, quy về luật Q-H3 tính theo ngày */
+export function laborPhase(c: LaborContract, today: ISODate): ContractPhase {
+  return contractPhase({ status: c.status === "terminated" ? "terminated" : "active", effectiveTo: c.effectiveTo, noticeDays: c.noticeDays || LABOR_NOTICE_DAYS }, today);
+}
+export const servicePhase = (c: ServiceContract, today: ISODate) => contractPhase(c, today);
+export const contractHref = (t: ContractTarget) => `/hop-dong/${t.type === "service" ? "dich-vu" : "lao-dong"}/${t.id}`;
+const managePerm = (t: ContractType): "contract.service.manage" | "contract.labor.manage" => (t === "service" ? "contract.service.manage" : "contract.labor.manage");
+
+function serviceVisible(ctx: Ctx, c: ServiceContract): boolean {
+  return inScope(ctx.user.scope, customerTarget(ctx.db, c.customerId));
+}
+function laborVisible(ctx: Ctx, c: LaborContract): boolean {
+  return inScope(ctx.user.scope, employeeTarget(ctx.db, c.employeeId));
+}
+
+function findService(ctx: Ctx, id: ID): ServiceContract {
+  requirePerm(ctx, "contract.service.read");
+  const c = ctx.db.serviceContracts.find((x) => x.id === id);
+  if (!c) throw new NotFoundError("Không tìm thấy hợp đồng dịch vụ.");
+  if (!serviceVisible(ctx, c)) throw new ForbiddenError();
+  return c;
+}
+function findLabor(ctx: Ctx, id: ID): LaborContract {
+  requirePerm(ctx, "contract.labor.read");
+  const c = ctx.db.laborContracts.find((x) => x.id === id);
+  if (!c) throw new NotFoundError("Không tìm thấy hợp đồng lao động.");
+  if (!laborVisible(ctx, c)) throw new ForbiddenError();
+  return c;
+}
+/** Kiểm quyền đọc đối tượng của văn bản; trả số HĐ và tên bên kia */
+function targetInfo(ctx: Ctx, t: ContractTarget): { contractNo: string; partyName: string } {
+  if (t.type === "service") {
+    const c = findService(ctx, t.id);
+    return { contractNo: c.contractNo, partyName: ctx.db.customers.find((x) => x.id === c.customerId)?.name ?? "" };
+  }
+  const c = findLabor(ctx, t.id);
+  const e = ctx.db.employees.find((x) => x.id === c.employeeId);
+  return { contractNo: c.contractNo, partyName: e ? `${e.code} · ${e.fullName}` : "" };
+}
+
+function docsOf(db: Db, t: ContractTarget): ContractDocument[] {
+  return db.contractDocuments.filter((d) => d.contractType === t.type && d.contractId === t.id);
+}
+function documentRow(db: Db, d: ContractDocument): DocumentRow {
+  return {
+    id: d.id, kind: d.kind, source: d.source, version: d.version, title: d.title, file: d.file, status: d.status, hasContent: d.contentMarkdown !== null,
+    warningCount: d.warnings.length, createdByName: userName(db, d.createdBy), createdAt: d.createdAt, approvedByName: d.approvedBy ? userName(db, d.approvedBy) : null, approvedAt: d.approvedAt,
+  };
+}
+function documentRows(db: Db, t: ContractTarget): DocumentRow[] {
+  return docsOf(db, t).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "main" ? -1 : 1) || a.title.localeCompare(b.title, "vi") || b.version - a.version).map((d) => documentRow(db, d));
+}
+function reminderRows(ctx: Ctx, t: ContractTarget): ReminderRow[] {
+  const { db } = ctx;
+  return db.contractReminders.filter((r) => r.contractType === t.type && r.contractId === t.id).sort((a, b) => b.remindOn.localeCompare(a.remindOn)).map((r) => ({
+    id: r.id, remindOn: r.remindOn, recipientName: userName(db, r.recipientUserId), sentAt: db.outbox.find((m) => m.id === r.outboxId)?.createdAt ?? null,
+    acknowledgedAt: r.acknowledgedAt, mine: r.recipientUserId === ctx.user.id,
+  }));
+}
+
+/** Dòng trùng câu tìm trong nội dung (đã bỏ ký hiệu Markdown) để hiện ngữ cảnh */
+function matchLine(content: string, key: string): string | null {
+  for (const raw of content.split("\n")) {
+    const line = raw.replace(/^[#>\s-]*|\*|\\|\|/g, " ").replace(/\s+/g, " ").trim();
+    if (line && searchKey(line).includes(key)) return line.length > 140 ? `${line.slice(0, 137)}…` : line;
+  }
+  return null;
+}
+function search(db: Db, t: ContractTarget, haystack: string[], key: string): { hit: boolean; match: string | null } {
+  if (!key) return { hit: true, match: null };
+  if (haystack.some((s) => searchKey(s).includes(key))) return { hit: true, match: null };
+  for (const d of docsOf(db, t)) {
+    if (!d.contentMarkdown) continue;
+    const m = matchLine(d.contentMarkdown, key);
+    if (m) return { hit: true, match: m };
+  }
+  return { hit: false, match: null };
+}
+
+/**
+ * Kho hợp đồng (H6, H8). Dòng HĐ lao động chỉ có khi người dùng có contract.labor.read, kể cả khi tìm kiếm.
+ * Tìm không phân biệt dấu theo số HĐ, tên bên kia và nội dung Markdown của văn bản.
+ */
+export function listContracts(ctx: Ctx, { tab, q = "" }: { tab: ContractTab; q?: string }): ContractRow[] {
+  requirePerm(ctx, "contract.read");
+  const { db } = ctx;
+  const today = toVnDate(ctx.now), key = searchKey(q.trim()).replace(/\s+/g, " ");
+  const canService = can(ctx.user, "contract.service.read"), canLabor = can(ctx.user, "contract.labor.read");
+  if (tab === "lao-dong" && !canLabor) throw new ForbiddenError();
+  if (tab === "dich-vu" && !canService) throw new ForbiddenError();
+  const rows: ContractRow[] = [];
+  if (canService && tab !== "lao-dong") {
+    for (const c of db.serviceContracts) {
+      if (!serviceVisible(ctx, c)) continue;
+      const customer = db.customers.find((x) => x.id === c.customerId);
+      const t: ContractTarget = { type: "service", id: c.id };
+      const s = search(db, t, [c.contractNo, c.title, customer?.name ?? "", customer?.code ?? ""], key);
+      if (!s.hit) continue;
+      rows.push({ id: c.id, type: "service", contractNo: c.contractNo, title: c.title, partyName: customer?.name ?? "", effectiveFrom: c.effectiveFrom, effectiveTo: c.effectiveTo,
+        valueVnd: c.valueVnd, phase: servicePhase(c, today), remindOn: reminderDate(c.effectiveTo, c.noticeDays), href: contractHref(t), match: s.match });
+    }
+  }
+  if (canLabor && tab !== "dich-vu") {
+    for (const c of db.laborContracts) {
+      if (!laborVisible(ctx, c)) continue;
+      const e = db.employees.find((x) => x.id === c.employeeId);
+      const t: ContractTarget = { type: "labor", id: c.id };
+      const s = search(db, t, [c.contractNo, e?.fullName ?? "", e?.code ?? ""], key);
+      if (!s.hit) continue;
+      rows.push({ id: c.id, type: "labor", contractNo: c.contractNo, title: `HĐLĐ ${LABOR_TYPE_LABEL[c.laborType].toLowerCase()}`, partyName: e ? `${e.code} · ${e.fullName}` : "",
+        effectiveFrom: c.effectiveFrom, effectiveTo: c.effectiveTo, valueVnd: null, phase: laborPhase(c, today), remindOn: reminderDate(c.effectiveTo, c.noticeDays || LABOR_NOTICE_DAYS), href: contractHref(t), match: s.match });
+    }
+  }
+  const out = tab === "sap-het-han" ? rows.filter((r) => r.phase === "expiring") : rows;
+  return tab === "sap-het-han"
+    ? out.sort((a, b) => (a.effectiveTo ?? "").localeCompare(b.effectiveTo ?? ""))
+    : out.sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || a.contractNo.localeCompare(b.contractNo));
+}
+
+export function getServiceContract(ctx: Ctx, id: ID): ServiceContractDetail {
+  const c = findService(ctx, id);
+  const { db } = ctx;
+  const customer = db.customers.find((x) => x.id === c.customerId)!;
+  const t: ContractTarget = { type: "service", id };
+  const manage = can(ctx.user, "contract.service.manage");
+  const hasApprovedMain = docsOf(db, t).some((d) => d.kind === "main" && d.status === "approved");
+  return {
+    contract: c, phase: servicePhase(c, toVnDate(ctx.now)), remindOn: reminderDate(c.effectiveTo, c.noticeDays),
+    customer: { id: customer.id, code: customer.code, name: customer.name, address: customer.address, taxCode: customer.taxCode },
+    branchName: db.branches.find((b) => b.id === customer.branchId)?.name ?? "", companyName: db.settings.company.name,
+    projects: db.projects.filter((p) => c.projectIds.includes(p.id)).map((p) => ({
+      id: p.id, code: p.code, name: p.name, sites: db.sites.filter((s) => s.customerId === customer.id && db.assignments.some((a) => a.siteId === s.id && a.projectId === p.id)).map((s) => ({ id: s.id, code: s.code, name: s.name })),
+    })),
+    documents: documentRows(db, t), reminders: reminderRows(ctx, t), activity: auditFor(db, "service_contract", id), userNames: userNames(db),
+    can: { manage, activate: manage && c.status === "draft" && hasApprovedMain, terminate: manage && c.status === "active" },
+  };
+}
+
+export function getLaborContract(ctx: Ctx, id: ID): LaborContractDetail {
+  const c = findLabor(ctx, id);
+  const { db } = ctx;
+  const e = db.employees.find((x) => x.id === c.employeeId)!;
+  const t: ContractTarget = { type: "labor", id };
+  return {
+    contract: c, phase: laborPhase(c, toVnDate(ctx.now)), remindOn: reminderDate(c.effectiveTo, c.noticeDays || LABOR_NOTICE_DAYS),
+    employee: { id: e.id, code: e.code, name: e.fullName, jobTitle: e.jobTitle, status: e.status }, companyName: db.settings.company.name,
+    documents: documentRows(db, t), reminders: reminderRows(ctx, t), activity: auditFor(db, "labor_contract", id), userNames: userNames(db),
+    can: { manage: can(ctx.user, "contract.labor.manage") },
+  };
+}
+
+/** Thêm hoặc sửa HĐ dịch vụ. HĐ mới ở trạng thái Nháp; bỏ trống dự án thì gắn mọi dự án của khách hàng */
+export function saveServiceContract(ctx: Ctx, raw: unknown, id?: ID): ActionResult<{ id: ID }> {
+  requirePerm(ctx, "contract.service.manage");
+  const { db } = ctx;
+  const existing = id ? findService(ctx, id) : null;
+  const parsed = serviceContractSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  const v = parsed.data;
+  const customer = db.customers.find((x) => x.id === v.customerId);
+  if (!customer || !inScope(ctx.user.scope, customerTarget(db, customer.id))) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { customerId: "Chọn khách hàng trong phạm vi của bạn" } };
+  if (existing && existing.customerId !== v.customerId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { customerId: "Không đổi khách hàng của hợp đồng đã tạo" } };
+  if (db.serviceContracts.some((c) => c.contractNo.toLowerCase() === v.contractNo.toLowerCase() && c.id !== existing?.id)) {
+    return { ok: false, error: INVALID_MESSAGE, fieldErrors: { contractNo: "Số hợp đồng đã có" } };
+  }
+  const own = db.projects.filter((p) => p.customerId === customer.id).map((p) => p.id);
+  if (v.projectIds.some((p) => !own.includes(p))) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { projectIds: "Dự án không thuộc khách hàng này" } };
+  const fields = { contractNo: v.contractNo, title: v.title, customerId: v.customerId, projectIds: v.projectIds.length ? v.projectIds : own, signedDate: v.signedDate,
+    effectiveFrom: v.effectiveFrom, effectiveTo: v.effectiveTo, valueVnd: v.valueVnd, autoRenew: v.autoRenew, noticeDays: v.noticeDays };
+  if (existing) {
+    const before = { ...existing };
+    Object.assign(existing, fields);
+    recordAudit(db, { userId: ctx.user.id, action: "contract.service.update", entityType: "service_contract", entityId: existing.id, summary: `Sửa HĐ dịch vụ ${existing.contractNo}`, before, after: { ...existing } });
+    return { ok: true, data: { id: existing.id } };
+  }
+  const sc: ServiceContract = { id: nextId("sc"), status: "draft", ...fields };
+  db.serviceContracts.push(sc);
+  recordAudit(db, { userId: ctx.user.id, action: "contract.service.create", entityType: "service_contract", entityId: sc.id, summary: `Thêm HĐ dịch vụ ${sc.contractNo} (nháp)`, before: null, after: sc });
+  return { ok: true, data: { id: sc.id } };
+}
+
+/** Đưa HĐ nháp vào hiệu lực (cần văn bản chính đã duyệt) hoặc chấm dứt HĐ đang hiệu lực */
+export function setServiceContractStatus(ctx: Ctx, id: ID, status: "active" | "terminated"): ActionResult {
+  requirePerm(ctx, "contract.service.manage");
+  const c = findService(ctx, id);
+  if (status === "active") {
+    if (c.status !== "draft") return { ok: false, error: "Chỉ hợp đồng nháp mới đưa vào hiệu lực." };
+    if (!docsOf(ctx.db, { type: "service", id }).some((d) => d.kind === "main" && d.status === "approved")) return { ok: false, error: "Cần văn bản hợp đồng chính đã duyệt trước khi đưa vào hiệu lực." };
+  } else if (c.status !== "active") return { ok: false, error: "Chỉ chấm dứt được hợp đồng đang hiệu lực." };
+  const before = c.status;
+  c.status = status;
+  recordAudit(ctx.db, { userId: ctx.user.id, action: status === "active" ? "contract.service.activate" : "contract.service.terminate", entityType: "service_contract", entityId: id,
+    summary: `${status === "active" ? "Đưa vào hiệu lực" : "Chấm dứt"} HĐ ${c.contractNo}`, before: { status: before }, after: { status } });
+  return { ok: true, data: undefined };
+}
+
+export interface UploadMeta { title: string; kind: ContractDocKind }
+function checkMeta(meta: UploadMeta): string | null {
+  const t = meta.title.trim();
+  if (t.length < 3 || t.length > 150) return "Tên văn bản từ 3 đến 150 ký tự.";
+  if (meta.kind !== "main" && meta.kind !== "annex") return "Chọn loại văn bản.";
+  return null;
+}
+function nextVersion(db: Db, t: ContractTarget, title: string): number {
+  return Math.max(0, ...docsOf(db, t).filter((d) => d.title === title).map((d) => d.version)) + 1;
+}
+function pushUpload(ctx: Ctx, t: ContractTarget, info: { contractNo: string }, d: Omit<ContractDocument, "id" | "contractType" | "contractId" | "version" | "createdBy" | "createdAt" | "approvedBy" | "approvedAt" | "status" | "templateId" | "filledValues">): ContractDocument {
+  const now = toIsoVn(ctx.now);
+  const doc: ContractDocument = { ...d, id: nextId("cd"), contractType: t.type, contractId: t.id, version: nextVersion(ctx.db, t, d.title), templateId: null, filledValues: {},
+    status: "approved", createdBy: ctx.user.id, createdAt: now, approvedBy: ctx.user.id, approvedAt: now };
+  ctx.db.contractDocuments.push(doc);
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "contract.document.upload", entityType: t.type === "service" ? "service_contract" : "labor_contract", entityId: t.id,
+    summary: `Tải lên "${doc.title}" v${doc.version} cho HĐ ${info.contractNo}`, before: null, after: { id: doc.id, source: doc.source, file: doc.file } });
+  return doc;
+}
+const lowerExt = (name: string) => { const i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i).toLowerCase(); };
+
+/** H1: tải Word lên → chuyển sang Markdown để xem và tìm. Văn bản tải lên là bản đã ký nên ghi nhận ngay. */
+export function uploadWord(ctx: Ctx, t: ContractTarget, file: { name: string; bytes: Buffer }, meta: UploadMeta): ActionResult<{ id: ID; warnings: string[] }> {
+  requirePerm(ctx, managePerm(t.type));
+  const info = targetInfo(ctx, t);
+  const bad = checkMeta(meta);
+  if (bad) return { ok: false, error: bad };
+  if (lowerExt(file.name) !== ".docx") return { ok: false, error: "Chỉ nhận tệp Word dạng .docx. Tệp .doc cũ cần lưu lại thành .docx trước." };
+  if (file.bytes.length > DOCX_MAX_BYTES) return { ok: false, error: "Tệp Word tối đa 5 MB." };
+  let converted: { markdown: string; warnings: string[] };
+  try { converted = docxToMarkdown(file.bytes); } catch (e) {
+    if (e instanceof DocxError) return { ok: false, error: e.message };
+    return { ok: false, error: "Không đọc được tệp Word. Kiểm tra tệp có mở được trong Word không." };
+  }
+  const doc = pushUpload(ctx, t, info, { kind: meta.kind, source: "upload_word", title: meta.title.trim(), file: { name: file.name, sizeBytes: file.bytes.length, sha256: sha256Hex(file.bytes) },
+    contentMarkdown: converted.markdown, warnings: converted.warnings });
+  return { ok: true, data: { id: doc.id, warnings: doc.warnings } };
+}
+
+/** H2: bản scan chỉ lưu tên, cỡ, SHA-256; không đọc nội dung */
+export function uploadScan(ctx: Ctx, t: ContractTarget, file: { name: string; bytes: Buffer }, meta: UploadMeta): ActionResult<{ id: ID }> {
+  requirePerm(ctx, managePerm(t.type));
+  const info = targetInfo(ctx, t);
+  const bad = checkMeta(meta);
+  if (bad) return { ok: false, error: bad };
+  if (!(SCAN_EXTENSIONS as readonly string[]).includes(lowerExt(file.name))) return { ok: false, error: "Bản scan nhận PDF, JPG hoặc PNG." };
+  if (file.bytes.length === 0) return { ok: false, error: "Tệp rỗng." };
+  if (file.bytes.length > SCAN_MAX_BYTES) return { ok: false, error: "Bản scan tối đa 10 MB." };
+  const doc = pushUpload(ctx, t, info, { kind: meta.kind, source: "upload_scan", title: meta.title.trim(), file: { name: file.name, sizeBytes: file.bytes.length, sha256: sha256Hex(file.bytes) },
+    contentMarkdown: null, warnings: [] });
+  return { ok: true, data: { id: doc.id } };
+}
+
+/** Chỗ điền còn trống trong nội dung đã điền */
+export function missingPlaceholders(content: string | null): string[] {
+  return content ? [...new Set([...content.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/g)].map((m) => m[1]!))] : [];
+}
+
+export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
+  requirePerm(ctx, "contract.read");
+  const { db } = ctx;
+  const doc = db.contractDocuments.find((d) => d.id === id);
+  if (!doc) throw new NotFoundError("Không tìm thấy văn bản.");
+  const t: ContractTarget = { type: doc.contractType, id: doc.contractId };
+  const info = targetInfo(ctx, t);
+  const missing = missingPlaceholders(doc.contentMarkdown);
+  const manage = can(ctx.user, managePerm(t.type));
+  const approveBlock = doc.status !== "draft" ? null
+    : !manage ? "Bạn không có quyền duyệt văn bản này."
+    : doc.createdBy === ctx.user.id ? SELF_APPROVE_MESSAGE
+    : missing.length ? missingMessage(missing) : null;
+  const tpl = doc.templateId ? db.contractTemplates.find((x) => x.id === doc.templateId) : undefined;
+  return {
+    doc, contract: { type: t.type, id: t.id, ...info, href: contractHref(t) }, templateName: tpl ? `${tpl.name} (v${tpl.version})` : null, missing,
+    createdByName: userName(db, doc.createdBy), approvedByName: doc.approvedBy ? userName(db, doc.approvedBy) : null,
+    activity: auditFor(db, "contract_document", id), userNames: userNames(db),
+    can: { approve: doc.status === "draft" && manage, approveBlock, print: doc.contentMarkdown !== null && missing.length === 0 },
+  };
+}
+
+export const missingMessage = (keys: string[]) => `Còn ${keys.length} chỗ chưa điền: ${keys.map((k) => `{{${k}}}`).join(", ")}`;
+
+/** H5: duyệt văn bản soạn từ mẫu. Người duyệt khác người soạn, không còn chỗ trống */
+export function approveDocument(ctx: Ctx, id: ID): ActionResult {
+  const d = getDocument(ctx, id);
+  requirePerm(ctx, managePerm(d.contract.type));
+  if (d.doc.status !== "draft") return { ok: false, error: "Văn bản đã duyệt." };
+  if (d.doc.createdBy === ctx.user.id) return { ok: false, error: SELF_APPROVE_MESSAGE };
+  if (d.missing.length) return { ok: false, error: missingMessage(d.missing) };
+  const doc = d.doc;
+  doc.status = "approved"; doc.approvedBy = ctx.user.id; doc.approvedAt = toIsoVn(ctx.now);
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "contract.document.approve", entityType: "contract_document", entityId: id, summary: `Duyệt "${doc.title}" v${doc.version} của HĐ ${d.contract.contractNo}`, before: { status: "draft" }, after: { status: "approved" } });
+  return { ok: true, data: undefined };
+}
+
+/** Tab "Hợp đồng dịch vụ" của trang khách hàng (H9). null khi không có quyền xem HĐ dịch vụ */
+export function contractsOfCustomer(ctx: Ctx, customerId: ID): ContractRow[] | null {
+  if (!can(ctx.user, "contract.service.read")) return null;
+  return listContracts(ctx, { tab: "dich-vu" }).filter((r) => ctx.db.serviceContracts.find((c) => c.id === r.id)?.customerId === customerId);
+}
+
+/** Phần Hợp đồng lao động trong hồ sơ nhân viên. Cần quyền xem thông tin nhạy cảm hoặc HĐ lao động */
+export function laborContractsOf(ctx: Ctx, employeeId: ID): { rows: LaborContractRow[]; linkable: boolean } {
+  if (!can(ctx.user, "employee.read_sensitive") && !can(ctx.user, "contract.labor.read")) throw new ForbiddenError();
+  const today = toVnDate(ctx.now);
+  return {
+    linkable: can(ctx.user, "contract.labor.read"),
+    rows: ctx.db.laborContracts.filter((c) => c.employeeId === employeeId).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)).map((c) => ({
+      id: c.id, contractNo: c.contractNo, laborType: c.laborType, signedDate: c.signedDate, effectiveFrom: c.effectiveFrom, effectiveTo: c.effectiveTo,
+      phase: laborPhase(c, today), documentCount: docsOf(ctx.db, { type: "labor", id: c.id }).length,
+    })),
+  };
+}
+
+/** Lựa chọn HĐ cho trang soạn từ mẫu: chỉ HĐ trong phạm vi và quyền */
+export function contractOptions(ctx: Ctx, type: ContractType): { value: ID; label: string }[] {
+  if (!can(ctx.user, managePerm(type))) return [];
+  const rows = listContracts(ctx, { tab: type === "service" ? "dich-vu" : "lao-dong" }).filter((r) => r.phase !== "terminated" && r.phase !== "expired");
+  return rows.map((r) => ({ value: r.id, label: `${r.contractNo} · ${r.partyName}` }));
+}
+
+/** Khách hàng trong phạm vi để gắn HĐ dịch vụ */
+export function customerOptions(ctx: Ctx): { value: ID; label: string }[] {
+  requirePerm(ctx, "contract.service.manage");
+  return ctx.db.customers.filter((c) => c.status === "active" && inScope(ctx.user.scope, customerTarget(ctx.db, c.id))).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }));
+}
+
+export { targetInfo as contractTargetInfo, docsOf as contractDocuments };
