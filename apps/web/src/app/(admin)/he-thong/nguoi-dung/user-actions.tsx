@@ -94,7 +94,7 @@ function UserForm({ id, defaults, opts }: { id?: string; defaults: UserDefaults;
 export function UserDialog({ id, defaults, opts }: { id?: string; defaults?: UserDefaults; opts: UserFormProps }) {
   return (
     <FormDialog title={id ? "Sửa tài khoản" : "Thêm người dùng"} size="sheet"
-      description={id ? "Đổi vai trò hoặc phạm vi có hiệu lực ở lần tải trang kế tiếp của người đó." : "Bản demo đăng nhập bằng cách chọn tài khoản, không có mật khẩu."}
+      description={id ? "Đổi vai trò hoặc phạm vi có hiệu lực ở lần tải trang kế tiếp của người đó." : "Tài khoản mới dùng mật khẩu khởi tạo mặc định Baove@2026."}
       trigger={id ? <Button variant="outline"><Pencil aria-hidden className="size-4" />Sửa</Button> : <Button><Plus aria-hidden className="size-4" />Thêm người dùng</Button>}>
       <UserForm id={id} opts={opts} defaults={defaults ?? { username: "", displayName: "", role: "", scopeKey: "", employeeId: "" }} />
     </FormDialog>

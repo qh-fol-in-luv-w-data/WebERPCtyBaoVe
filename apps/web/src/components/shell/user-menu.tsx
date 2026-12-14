@@ -19,7 +19,7 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="font-normal"><span className="block font-medium">{name}</span><span className="text-xs text-muted-foreground">{roleLabel}</span></DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link href="/dang-nhap"><Repeat aria-hidden />Đổi vai trò demo</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href="/dang-nhap"><Repeat aria-hidden />Đổi tài khoản</Link></DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}><SunMoon aria-hidden />Đổi giao diện sáng/tối</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => { void logout(); }}><LogOut aria-hidden />Đăng xuất</DropdownMenuItem>
       </DropdownMenuContent>

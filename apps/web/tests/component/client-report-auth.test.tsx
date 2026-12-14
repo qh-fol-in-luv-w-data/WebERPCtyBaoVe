@@ -3,7 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DailyReportView } from "@/components/reports/daily-report-view";
 import { dailyReportDataFor, resolveAccessToken } from "@/lib/data/reports";
-import { can } from "@/lib/domain/permissions";
 import { DEMO_TOKENS } from "@/lib/mock/fixtures";
 import { getDb, getNow, resetDb } from "@/lib/mock/store";
 
@@ -65,27 +64,32 @@ describe("DailyReportView (spec 6.2)", () => {
 
 describe("Đăng nhập và Không có quyền (spec 6.3)", () => {
   it.each([
-    ["/dang-nhap", async () => (await import("@/app/dang-nhap/page")).default, "Đăng nhập bản demo", () => getDb().users.length],
-    ["/m/dang-nhap", async () => (await import("@/app/m/dang-nhap/page")).default, "App tuần tra",
-      () => getDb().users.filter((u) => can(u, "patrol.submit") && u.scope.type === "site").length],
-  ])("%s: khung 400px, h1 text-title giữ chữ, hàng tài khoản ≥48px là nút submit", async (_p, load, title, count) => {
+    ["/dang-nhap", async () => (await import("@/app/dang-nhap/page")).default, "Đăng nhập"],
+    ["/m/dang-nhap", async () => (await import("@/app/m/dang-nhap/page")).default, "App tuần tra"],
+  ])("%s: khung 400px, h1 text-title, form tên đăng nhập + mật khẩu, nút ≥48px trên mobile", async (path, load, title) => {
     const Page = await load();
-    // Trang đăng nhập là async (đọc ?loi=khoa, H-3)
+    // Trang đăng nhập là async (đọc ?loi=..., H-3)
     const { container } = render(await Page({ searchParams: Promise.resolve({}) }));
     expect(container.querySelector(".bg-sidebar")).toBeNull();
     const frame = container.querySelector(".surface-frame")!;
     expect(frame).toHaveClass("max-w-[400px]", "mx-auto", "w-full");
     expect(within(frame as HTMLElement).getByRole("heading", { level: 1 })).toHaveClass("text-title");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
-    const buttons = container.querySelectorAll<HTMLButtonElement>("form button[type=submit]");
-    expect(buttons).toHaveLength(count());
-    for (const b of buttons) {
-      expect(b).toHaveAttribute("name", "userId");
-      expect(b.value).not.toBe("");
-      expect(b).toHaveClass("min-h-12", "w-full", "rounded-md", "border");
-      expect(b.querySelector(".text-sm.font-semibold")?.textContent).toBeTruthy();
-      expect(b.querySelector(".text-xs.text-muted-foreground")?.textContent).toBeTruthy();
+
+    expect(container.querySelectorAll('form button[name="userId"]')).toHaveLength(0);
+    const usernameInput = container.querySelector('form input[name="username"]');
+    const passwordInput = container.querySelector('form input[name="password"][type="password"]');
+    expect(usernameInput).not.toBeNull();
+    expect(passwordInput).not.toBeNull();
+    if (path === "/m/dang-nhap") {
+      expect(usernameInput).toHaveClass("h-12");
+      expect(passwordInput).toHaveClass("h-12");
     }
+
+    const buttons = container.querySelectorAll<HTMLButtonElement>("form button[type=submit]");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent("Đăng nhập");
+    if (path === "/m/dang-nhap") expect(buttons[0]).toHaveClass("min-h-12");
   });
 
   it("/khong-co-quyen dùng cùng khung, giữ chữ và nút về trang chính", async () => {

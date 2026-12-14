@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { can } from "@/lib/domain/permissions";
 import { DEMO_TOKENS, DOT2, DOT3, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
 import { seedNow, swappableShift } from "./seed-expect";
@@ -13,7 +12,7 @@ const laborContract = db.laborContracts.find((c) => c.employeeId === nv("NV0002"
 const openIncident = db.incidents.find((i) => i.status === "open")!.id;
 
 const ROUTES: { name: string; path: string; user: string | null; status?: number; heading?: RegExp }[] = [
-  { name: "dang-nhap", path: "/dang-nhap", user: null, heading: /Đăng nhập bản demo/ },
+  { name: "dang-nhap", path: "/dang-nhap", user: null, heading: /^Đăng nhập$/ },
   { name: "khong-co-quyen", path: "/khong-co-quyen", user: IDS.users.commanderS1, heading: /Bạn không có quyền xem trang này/ },
   { name: "tong-quan", path: "/tong-quan", user: IDS.users.admin, heading: /Tổng quan/ },
   { name: "tuan-tra", path: "/tuan-tra", user: IDS.users.admin },
@@ -150,10 +149,10 @@ for (const r of ROUTES) {
         if (r.heading) await expect(h1, `${r.name} tiêu đề`).toHaveText(r.heading);
         if (r.name === "khong-co-quyen") await expect(page.getByText("Trang này nằm ngoài vai trò hoặc phạm vi dữ liệu của tài khoản")).toBeVisible();
         if (r.name === "dang-nhap" || r.name === "m-dang-nhap") {
-          // Trang chọn tài khoản demo: không có ô nhập, mỗi tài khoản là một nút gửi có tên
-          const buttons = page.locator("form button[type=submit]");
-          await expect(buttons).toHaveCount(r.name === "dang-nhap" ? db.users.length : db.users.filter((u) => can(u, "patrol.submit") && u.scope.type === "site").length);
-          for (const b of await buttons.all()) expect((await b.innerText()).trim().length).toBeGreaterThan(0);
+          await expect(page.locator('form input[name="username"]')).toHaveCount(1);
+          await expect(page.locator('form input[name="password"][type="password"]')).toHaveCount(1);
+          await expect(page.locator('form button[type="submit"]')).toHaveCount(1);
+          await expect(page.locator('form button[name="userId"]')).toHaveCount(0);
         }
         if (r.status === 404) {
           await expect(page.getByText(/Link đã hết hạn, đã bị thu hồi hoặc không đúng/)).toBeVisible();

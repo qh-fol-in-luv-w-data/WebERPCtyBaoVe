@@ -59,7 +59,9 @@ test("phân quyền: đổi quanly.hn sang chi nhánh HCM → đăng nhập lạ
   await expect(page.getByText(/Đã lưu tài khoản/)).toBeVisible();
 
   await page.goto("/dang-nhap");
-  await page.locator(`button[value="${U.managerHn}"]`).click();
+  await page.getByLabel("Tên đăng nhập").fill("quanly.hn");
+  await page.getByLabel("Mật khẩu").fill("Quanly@2026");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL(/\/tong-quan$/);
   for (const path of ["/muc-tieu", "/phan-ca"]) {
     await page.goto(path);
@@ -88,7 +90,9 @@ test("khóa tài khoản: baove.s04 đăng nhập không vào được và thấ
 
   const guard = await browser.newPage();
   await guard.goto("/dang-nhap");
-  await guard.locator(`button[value="${U.guardS4}"]`).click();
+  await guard.getByLabel("Tên đăng nhập").fill("baove.s04");
+  await guard.getByLabel("Mật khẩu").fill("Baove@2026");
+  await guard.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(guard).toHaveURL(/\/dang-nhap/);
   await expect(guard.getByText(/Tài khoản đã bị khóa/)).toBeVisible();
   await guard.goto("/m");
