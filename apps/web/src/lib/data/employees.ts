@@ -30,7 +30,7 @@ export interface EmployeeDetail {
   account: { username: string; roleLabel: string } | null;
   tenure: string; certStatus: CertStatus; idNumberDisplay: string;
   activity: AuditEntry[]; userNames: Record<ID, string>;
-  can: { write: boolean; sensitive: boolean; export: boolean };
+  can: { write: boolean; sensitive: boolean; laborContracts: boolean; export: boolean };
 }
 
 const pad4 = (n: number) => String(n).padStart(4, "0");
@@ -115,6 +115,8 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
   const guardCert = latestGuardCert(db, id);
   const conduct = db.conduct.filter((c) => c.employeeId === id).sort((a, b) => b.eventDate.localeCompare(a.eventDate));
   const sensitive = can(ctx.user, "employee.read_sensitive");
+  // HĐ lao động cần thêm contract.labor.read (spec Đợt 3 mục 4): kế toán xem được mục nhạy cảm nhưng không thấy HĐ
+  const laborContracts = sensitive && can(ctx.user, "contract.labor.read");
   const account = e.userId ? db.users.find((u) => u.id === e.userId) : undefined;
   const names = userNames(db);
   return {
@@ -127,8 +129,8 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
     guardCert, otherQualifications: quals.filter((q) => q.id !== guardCert?.id).sort((a, b) => b.issueDate.localeCompare(a.issueDate)),
     courses: courseResultsOf(db, id),
     rewards: conduct.filter((c) => c.kind === "reward"), disciplines: conduct.filter((c) => c.kind === "discipline"),
-    contracts: sensitive ? db.laborContracts.filter((c) => c.employeeId === id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)) : null,
-    compliance: complianceOf(db, e, today, !sensitive), isGuard: isGuardEmployee(db, e),
+    contracts: laborContracts ? db.laborContracts.filter((c) => c.employeeId === id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)) : null,
+    compliance: complianceOf(db, e, today, !laborContracts), isGuard: isGuardEmployee(db, e),
     documents: db.documents.filter((d) => d.employeeId === id).map((d) => (sensitive ? d : maskDocument(d))),
     exports: db.exports.filter((x) => x.employeeIds.includes(id)).sort((a, b) => b.exportedAt.localeCompare(a.exportedAt)).map((x) => ({
       id: x.id, exportedAt: x.exportedAt, exportedByName: names[x.exportedBy] ?? x.exportedBy,
@@ -138,7 +140,7 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
     tenure: formatTenure(e.hireDate, e.terminationDate ?? today), certStatus: certStatus(guardCert?.expiryDate, today),
     idNumberDisplay: sensitive ? e.idNumber : maskIdNumber(e.idNumber),
     activity: auditFor(db, "employee", id), userNames: names,
-    can: { write: can(ctx.user, "employee.write"), sensitive, export: can(ctx.user, "profile.export") },
+    can: { write: can(ctx.user, "employee.write"), sensitive, laborContracts, export: can(ctx.user, "profile.export") },
   };
 }
 

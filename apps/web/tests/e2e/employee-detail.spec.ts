@@ -36,6 +36,18 @@ test("chỉ huy không có tab Hợp đồng & lương trong DOM; gõ URL tab đ
   await expect(page).toHaveURL(/\/khong-co-quyen$/);
 });
 
+test("tab Hợp đồng & lương: kế toán chỉ thấy đơn giá, nhân sự chỉ thấy HĐ lao động", async ({ page }) => {
+  const url = `/nhan-su/${idOf("NV0002")}?tab=hop-dong-luong`;
+  await loginAs(page, IDS.users.accountant);
+  await page.goto(url);
+  await expect(page.locator("#don-gia")).toBeVisible();
+  await expect(page.locator("#hdld")).toHaveCount(0);
+  await loginAs(page, IDS.users.hr);
+  await page.goto(url);
+  await expect(page.locator("#hdld")).toBeVisible();
+  await expect(page.locator("#don-gia")).toHaveCount(0);
+});
+
 test("khóa đào tạo nội bộ chỉ đọc, có liên kết về module Đào tạo", async ({ page }) => {
   await loginAs(page, IDS.users.hr);
   await page.goto(`/nhan-su/${idOf("NV0002")}?tab=dao-tao`);

@@ -6,14 +6,7 @@ import type { ratesForEmployee } from "@/lib/data/payroll-config";
 import { formatDate, formatVnd } from "@/lib/domain/format";
 
 /** Hồ sơ nhân viên, tab Hợp đồng & lương: đơn giá hiện hành và lịch sử (riêng người và theo chức danh) */
-export function PayRateSection({ data }: { data: ReturnType<typeof ratesForEmployee> | null }) {
-  if (!data) {
-    return (
-      <SectionCard id="don-gia" title="Đơn giá theo giờ">
-        <p className="text-sm text-muted-foreground">Kế toán quản lý đơn giá. Bạn không có quyền xem.</p>
-      </SectionCard>
-    );
-  }
+export function PayRateSection({ data }: { data: ReturnType<typeof ratesForEmployee> }) {
   const c = data.current;
   return (
     <SectionCard id="don-gia" title="Đơn giá theo giờ" action={<Link className="text-sm text-accent-foreground hover:underline" href="/luong/cau-hinh">Sửa ở Cấu hình lương</Link>}>
