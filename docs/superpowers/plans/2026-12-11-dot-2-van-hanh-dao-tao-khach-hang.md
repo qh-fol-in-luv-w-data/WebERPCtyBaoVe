@@ -46,7 +46,7 @@
 - Worktree tích hợp: `$ROOT/.superpowers/wt/d2`, nhánh `feat/dot-2`. Worktree task: `$ROOT/.superpowers/wt/d2-<N>`, nhánh `feat/dot-2-t<N>`.
 - Worktree mới phải cài gói: `CI=true corepack pnpm install --frozen-lockfile --prefer-offline` (ở gốc worktree).
 - `git worktree add/remove`, `git commit`, `git merge` chạy **ngoài sandbox** (`.git/worktrees` chỉ đọc trong sandbox).
-- e2e chạy **ngoài sandbox**, có `PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright`. Thư mục này nằm trong `/tmp` nên có thể đã bị dọn: nếu không còn, controller cài lại một lần trước Task 1 (trong `apps/web`): `PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm exec playwright install chromium`.
+- e2e chạy **ngoài sandbox**, có `PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright` (thư mục mặc định của Playwright trên macOS, đang có đúng bản trình duyệt của `@playwright/test` trong lockfile). Lệnh trong các khối bên dưới còn ghi `/tmp/claude-501/ms-playwright`: thay bằng thư mục này.
 - Cổng e2e (Playwright đọc `E2E_PORT`): Task 1 = **3141**, Task 2 = **3142**, Task 3 = **3143**, Task 4 = **3144**, Task 5 = **3145**, Task 6 = **3146**, Task 7 = **3147**, Task 8 = **3148**, gate tích hợp của controller sau mỗi lần gộp = **3149**.
 - Mọi lệnh `corepack pnpm …` chạy trong `apps/web` của worktree đang làm.
 - **Gate** (mỗi task, thay `<cổng>`; ghi số test qua/trượt vào báo cáo task):
@@ -168,16 +168,41 @@ apps/web/src/app/s/**                              # T7
 
 Kiểm chứng không trùng: mỗi file chỉ có một chủ trong 2–7. File không có trong bảng (vd. `src/components/patterns/*` của 1.5, `src/components/patrol/*`, `src/lib/data/{patrol,submissions,dashboard,guard}.ts`) **không ai sửa** trong Đợt 2. Task 2–7 chỉ **thêm** route/file trong thư mục của mình.
 
+## Sửa sau review (2026-12-14)
+
+Code của Đợt 2 đã gộp từ bản plan trước review. Các sửa dưới đây làm thẳng vào code trên nhánh `feat/dot-2-fix`. **Từ đây code là nguồn đúng; các khối code trong plan giữ nguyên như lúc viết và không cập nhật theo.** Bảng "Quyết định" ở dưới đã sửa khớp với code.
+
+| Mục | Đã sửa trong code | Test chính |
+|---|---|---|
+| Việc từ khảo sát (Q4) | Báo xong → Chờ xác nhận → Xác nhận hoặc Trả lại; board 4 cột; người báo không tự xác nhận, trừ quản trị | `action-items.test.ts`, `weekly-data.test.ts`, `survey.spec.ts` |
+| Sự cố tự sinh việc (Q5) | `ensureIncidentAction` gọi từ `submitPatrol` và `reportIncident`; mở lại việc thì sự cố mở lại; quản lý có nút Giao lại | `submissions.test.ts`, `action-items.test.ts`, `incidents.spec.ts` |
+| Người nhận mặc định (Q20) | Bỏ chi nhánh của khách hàng | `action-item-domain.test.ts`, `action-items.test.ts` (S04) |
+| Form báo sự cố | Thứ tự bước và chi tiết theo spec 6.5, bước cuối hiện đủ thông tin | `incidents.spec.ts` |
+| Nợ báo cáo tuần (Q2) | `weekly-due.ts`: `owedWeeks` dùng chung cho Việc cần làm, thư nhắc, danh sách tuần; tối đa 12 tuần | `todos.test.ts`, `weekly-data.test.ts` |
+| Báo cáo bị trả lại (Q32) | Trạng thái Trả lại; nộp trễ tính từ `firstSubmittedAt`; không nhắc quá hạn | `weekly-data.test.ts`, `m/weekly-report-app.spec.ts` |
+| Mẫu báo cáo tuần (Q28) | Nháp và báo cáo bị trả lại đã có nội dung giữ mẫu của nó | `weekly-data.test.ts` |
+| Chi tiết báo cáo tuần | Thêm mục Sự cố trong tuần | `weekly-data.test.ts`, `weekly-report.spec.ts` |
+| Phiên bản khóa học (Q15) | Nhân bản khi khóa đã có người học; sửa được khóa, bài học, câu hỏi; bài hình ảnh; loại bài Trắc nghiệm/Checklist; tab Tiến độ học viên ở lộ trình | `training-admin.test.ts`, `training-admin.spec.ts` |
+| Khảo sát theo mục tiêu (Q34) | Kết quả và phản hồi theo phạm vi của mục tiêu | `surveys-data.test.ts` |
+| Dự án chưa chạy (Q16) | Kết thúc trước ngày bắt đầu thì không gửi khảo sát cuối dự án | `survey-domain.test.ts`, `projects-data.test.ts` |
+| Nhật ký khách hàng (Q23) | Chỉ người có `customer.write`; `RecordLayout` nhận `activity: null` | `customers-data.test.ts`, `customers.spec.ts` |
+
+Test cũ phải đổi vì luật đổi: `seed-dot2.test.ts` (sự cố còn mở nay có việc), `incidents-data.test.ts` (thêm việc tự sinh), `training-admin.test.ts` (bỏ ca "đang có người làm bài", vì sửa không còn đụng đề họ đang làm), `m/dot2-flows.spec.ts` (dùng việc tự sinh). Test Đợt 1 không đổi; `submissions.test.ts` chỉ thêm ca.
+
+File mới so với bảng sở hữu: `src/lib/data/weekly-due.ts`, `src/app/(admin)/dao-tao/khoa-hoc/[id]/course-edit.tsx`. File Đợt 1 bị sửa thêm: `src/lib/data/submissions.ts`, `src/components/patterns/record-layout.tsx`.
+
+Vẫn là giả định, chờ khách: Q8, Q9, Q12 và hạn xử lý theo mức độ ở Q5.
+
 ## Quyết định khi spec chưa rõ
 
 | # | Chỗ chưa rõ hoặc mâu thuẫn | Quyết định | Vì sao | Giá phải trả nếu sai |
 |---|---|---|---|---|
-| Q1 | Tuần báo cáo, hạn nộp (R7, câu G1 chưa trả lời) | Tuần = thứ Hai → Chủ nhật (giờ VN). Mở nộp từ 00:00 thứ Sáu của tuần đó; hạn 12:00 thứ Hai tuần sau. | Chỉ huy tổng kết cuối tuần; sáng thứ Hai quản lý cần số liệu. | Đổi 2 hằng số trong `weekly-report.ts` + test tuần; seed tự theo. |
-| Q2 | "Quá hạn" lưu hay tính (ERD có `status=overdue`, "job đánh overdue") | **Tính**, không lưu: `weeklyState(report, weekStart, now)`. Lưu chỉ `draft/submitted/reviewed`. Nhắc quá hạn = (a) việc cần làm trên app, (b) một `OutboxMessage` "Nhắc nộp báo cáo tuần" gửi chỉ huy, tạo **một lần** cho mỗi (mục tiêu, tuần) ở lần đọc đầu tiên sau hạn. | Không có job nền trong demo; tính khi đọc nhất quán với tua đồng hồ trong e2e. | Khi có API thật phải thêm job; dữ liệu cũ không cần chuyển. |
+| Q1 | Tuần báo cáo, hạn nộp (R7, câu G1) | **Chủ sản phẩm chốt 2026-12-14.** Tuần = thứ Hai → Chủ nhật (giờ VN). Mở nộp từ 00:00 thứ Sáu của tuần đó; hạn 12:00 thứ Hai tuần sau. Tuần đầu tiên phải nộp là tuần tạo mẫu báo cáo đầu tiên. | Chỉ huy tổng kết cuối tuần; sáng thứ Hai quản lý cần số liệu. | Đổi 2 hằng số trong `weekly-report.ts` + test tuần; seed tự theo. |
+| Q2 | "Quá hạn" lưu hay tính (ERD có `status=overdue`, "job đánh overdue"); nợ báo cáo nhiều tuần | **Tính**, không lưu: `weeklyState(report, weekStart, now)`. Lưu chỉ `draft/submitted/reviewed`. Một hàm `owedWeeks(db, siteId, now)` liệt kê **mọi** tuần chưa nộp hoặc bị trả lại, từ tuần đầu tiên dùng hệ thống, chỉ các tuần mục tiêu có dự án, tối đa 12 tuần trước tuần này. Ba nơi dùng chung: "Việc cần làm", thư nhắc, danh sách tuần của chỉ huy. Thư "Nhắc nộp báo cáo tuần" tạo **một lần** cho mỗi (mục tiêu, tuần) quá hạn; báo cáo bị trả lại không bị nhắc là quá hạn. | Không cần tiến trình nền; tuần bỏ lỡ không biến mất. | API thật có thể vẫn tính; đổi `WEEKLY_LOOKBACK` nếu cần dài hơn. |
 | Q3 | Tồn đọng chuyển tuần thế nào; ERD có `carried_from_id` | Tồn đọng của báo cáo tuần W = **mọi việc cần xử lý còn mở** (mọi nguồn) của mục tiêu lúc nộp. Lúc nộp, mỗi việc được chụp lại vào `report.backlog` với quyết định "Đã xử lý xong" (đóng việc) hoặc "Chuyển tuần sau" (giữ mở). Việc còn mở tự xuất hiện ở báo cáo tuần sau; số tuần tồn = số báo cáo đã nộp có chứa việc đó (`carriedWeeks`). Không tạo bản ghi mới mỗi tuần; `carriedFromId` giữ trong kiểu theo ERD nhưng luôn `null`. | Một việc một bản ghi → board, khảo sát, sự cố không thấy bản trùng; "tránh ém giấu" vì việc không biến mất. | Nếu khách muốn mỗi tuần một dòng riêng: thêm bước nhân bản lúc nộp, `carriedFromId` đã sẵn. |
-| Q4 | Ai được đóng việc cần xử lý | Người được giao (quyền `action.update`) đổi Mở → Đang xử lý → Xong. Người có `action.manage` trong phạm vi (quản lý chi nhánh, quản trị) làm mọi chuyển đổi, kể cả Hủy và Mở lại. Đóng (Xong) **bắt buộc** ghi kết quả ≥ 5 ký tự; Hủy bắt buộc lý do. | Ghi rõ người chịu trách nhiệm, tránh đóng việc không bằng chứng (R6 "ém, giấu"). | Đổi bảng `allowedTransitions` và một dòng trong `rights()`. |
-| Q5 | Sự cố sinh `action_item` tự động? (ERD: "Sinh action_item để xử lý") | **Không tự sinh.** Quản lý bấm "Giao việc khắc phục" trên sự cố (bước "giao" của kịch bản 8.2). Việc đầu tiên được giao chuyển sự cố Mới → Đang xử lý. "Đóng sự cố" chỉ được khi mọi việc của sự cố đã Xong/Hủy, kèm kết quả xử lý. | Sự cố "không an toàn" từ tuần tra có thể nhiều; giao tự động cho ai là chưa rõ (câu D4). | Thêm một lời gọi `insertActionItem` trong `submitPatrol` sau khi khách trả lời D4. |
-| Q6 | Board của việc cần xử lý | 3 cột: Mở · Đang xử lý · Xong (7 ngày gần nhất). Đã hủy chỉ hiện ở dạng bảng. **Không kéo thả**: mỗi thẻ có nút chuyển trạng thái (bàn phím dùng được, không thêm thư viện). | WCAG + không thêm gói. | Kéo thả là cải tiến thuần UI, không đổi dữ liệu. |
+| Q4 | Ai được đóng việc cần xử lý | **Chủ sản phẩm chốt 2026-12-14.** **Việc từ câu "Không đạt" của khảo sát:** người được giao bấm "Báo xong" kèm kết quả (≥ 5 ký tự) → trạng thái **Chờ xác nhận**, vẫn tính là còn mở (kể cả trong tồn đọng tuần). Người có `action.manage` trong phạm vi bấm "Xác nhận" → Xong, hoặc "Trả lại" kèm lý do → Đang xử lý. Người đã báo xong không tự xác nhận được, trừ quản trị. "Đã xử lý xong" trong báo cáo tuần cũng chỉ đưa việc khảo sát tới Chờ xác nhận. Cả hai bước ghi audit. **Việc nguồn khác:** người được giao (quyền `action.update`) đổi Mở → Đang xử lý → Xong; người có `action.manage` làm mọi chuyển đổi, kể cả Hủy và Mở lại. Xong bắt buộc ghi kết quả ≥ 5 ký tự; Hủy bắt buộc lý do. | Chống "ém, giấu" phản hồi của khách (R6). | Đổi hai bảng `TRANSITIONS` trong `action-item.ts`. |
+| Q5 | Sự cố sinh `action_item` tự động? (ERD: "Sinh action_item để xử lý") | **Chủ sản phẩm chốt 2026-12-14.** **Có.** Mỗi sự cố mới sinh đúng một việc "Khắc phục: <loại>", từ cả lượt tuần tra Không an toàn lẫn báo trên web, qua `ensureIncidentAction` (gọi lại không tạo thêm; gửi lại cùng `clientId` cũng vậy). Người nhận theo `pickDefaultAssignee`. Hạn từ ngày ghi nhận: mức Cao 1 ngày, Trung bình 3 ngày, Thấp 7 ngày. Sự cố giữ "Mới" tới khi có người bắt đầu việc hoặc quản lý giao thêm việc → "Đang xử lý". Đóng sự cố chỉ được khi mọi việc của nó đã Xong/Hủy, kèm kết quả. Mở lại việc của sự cố đã đóng thì sự cố mở lại. Seed: sự cố còn mở có một việc Mở, sự cố đã xử lý có một việc Xong. | Không sự cố nào bị bỏ quên. | Hạn theo mức độ là giả định: đổi `INCIDENT_DUE_DAYS`. |
+| Q6 | Board của việc cần xử lý | 4 cột: Mở · Đang xử lý · Chờ xác nhận (chỉ việc từ khảo sát) · Xong (7 ngày gần nhất). Đã hủy chỉ hiện ở dạng bảng. **Không kéo thả**: mỗi thẻ có nút chuyển trạng thái; quản lý có thêm "Giao lại" (bàn phím dùng được, không thêm thư viện). | WCAG + không thêm gói. | Kéo thả là cải tiến thuần UI, không đổi dữ liệu. |
 | Q7 | Báo sự cố trên app? | Báo sự cố theo bước (IA-7) chỉ làm trên **web** (`/su-co/moi`). App giữ luồng "Không an toàn" của Đợt 1 (đã sinh sự cố). Đính kèm chỉ lưu tên tệp (tối đa 5). | Spec 7 liệt kê màn app Đợt 2 chỉ có Học tập + Báo cáo tuần. | Thêm màn app ở Đợt 3. |
 | Q8 | Quy tắc chấm điểm (câu C2 chưa trả lời) | Mỗi câu có `points`; đúng/sai cả câu (không điểm từng phần). `single`/`true_false`: đúng khi chọn đúng 1 phương án đúng. `multi`: đúng khi tập chọn **bằng đúng** tập đáp án. `checklist`: đúng khi đã tích mọi mục `isCorrect` (tích thêm mục khác không trừ). Điểm = `round(100 × điểm đạt / tổng điểm)`; đạt khi ≥ `passScore`. Câu tự luận (`text`) **không** có ở Đợt 2. | Đơn giản, giải thích được cho bảo vệ; không cần chấm tay. | Thêm điểm từng phần hoặc câu tự luận cần thêm trạng thái "chờ chấm" và màn chấm. |
 | Q9 | Số lần làm bài, làm lại | Tối đa `maxAttempts` lượt; đạt rồi thì không làm nữa; hết lượt chưa đạt → ghi danh `failed`. Muốn học lại thì nhân sự giao lại khóa (ghi danh mới; chỉ được khi không còn ghi danh đang mở). Bài kiểm tra mở khi đã học xong mọi bài. Lượt chưa nộp được làm tiếp (không tính lượt mới). | Theo Moodle; "học hết bài → làm bài" đúng kịch bản 8.2. | Đổi `canStartAttempt`. |
@@ -185,28 +210,28 @@ Kiểm chứng không trùng: mỗi file chỉ có một chủ trong 2–7. File
 | Q11 | `min_read_seconds` | Server kiểm `now − openedAt ≥ minReadSeconds` khi bấm "Hoàn thành bài". Video/PDF là khung giữ chỗ ("Bản demo không phát video/không lưu tệp"). | ERD: "chống bấm qua"; không có lưu trữ tệp (NFR-10 hoãn). | Khi có storage: thay khung giữ chỗ bằng trình phát, logic không đổi. |
 | Q12 | Giới hạn thời gian làm bài | Hạn = `startedAt + timeLimitMin`. App tự nộp khi đồng hồ về 0. Server nhận tới hạn + 60 giây; nộp sau đó → lượt bị chấm **0 điểm**, `late=true`. | Chống sửa đồng hồ máy; có ân hạn cho mạng chậm. | Đổi `SUBMIT_GRACE_MS` hoặc cách xử lý trễ. |
 | Q13 | Xáo trộn câu hỏi | Thứ tự câu xáo trộn **cố định theo id lượt làm** (lưu `questionOrder`), phương án giữ thứ tự. | Tải lại trang không đổi thứ tự; test được. | — |
-| Q14 | `CourseResult` (Đợt 1) và một nguồn sự thật (IA-5) | Bỏ `db.courseResults`. Seed chuyển từng kết quả cũ thành `CourseEnrollment` (giữ nguyên số lần gọi RNG nên dữ liệu Đợt 1 không đổi). Hồ sơ, lý lịch, sổ lao động đọc qua `courseResultsOf(db, employeeId)`. | R3: "Kết quả đào tạo đổ vào hồ sơ… cho R2" từ một nguồn. | Nếu cần nhập kết quả khóa học trực tiếp: tạo enrollment `source: "offline"`. |
-| Q15 | Sửa khóa đã phát hành (ERD: "tạo version mới") | Sửa nội dung khóa đã phát hành **tăng `version` tại chỗ** + audit. Không nhân bản khóa. | Demo chưa có quy trình duyệt nội dung. | Lượt làm cũ không còn khớp câu hỏi đã sửa; phải nhân bản khi có dữ liệu thật. |
-| Q16 | Lịch gửi khảo sát (R6, F1) | Định kỳ: ngày `dayOfMonth` (1–28) lúc 08:00 VN, mỗi tháng một kỳ `yyyy-MM`. Chỉ gửi **kỳ hiện tại**, khi `now ≥ giờ gửi` và **ngày** gửi ≥ ngày tạo lịch (tạo lịch đúng ngày thì gửi luôn trong ngày); không gửi bù kỳ trước. Kết thúc dự án: dự án `ended`, `endDate` ≥ ngày tạo lịch, kỳ `END`. Người nhận = liên hệ `receiveSurvey` của KH dự án. Một lời mời cho mỗi (lịch, dự án, người liên hệ, kỳ). Hạn trả lời mặc định 14 ngày (3–30). | Giữ ý khách "mùng 1, mùng 5"; không spam khi bật lịch giữa tháng. | Đổi `dueSurveyPeriods`; dữ liệu cũ không ảnh hưởng. |
+| Q14 | `CourseResult` (Đợt 1) và một nguồn sự thật (IA-5) | Bỏ `db.courseResults`. Seed chuyển từng kết quả cũ thành `CourseEnrollment` (giữ nguyên số lần gọi RNG nên dữ liệu Đợt 1 không đổi). Hồ sơ, lý lịch, sổ lao động đọc qua `courseResultsOf(db, employeeId)`: mỗi khóa một dòng (lượt đạt mới nhất, chưa đạt thì lượt giao mới nhất), tên và điểm theo phiên bản đã học. | R3: "Kết quả đào tạo đổ vào hồ sơ… cho R2" từ một nguồn. | Nếu cần nhập kết quả khóa học trực tiếp: tạo enrollment `source: "offline"`. |
+| Q15 | Sửa khóa đã phát hành (ERD: "tạo version mới") | **Chủ sản phẩm chốt 2026-12-14.** Khóa **đã có người được giao**: lưu thay đổi tạo phiên bản mới (`version + 1`), gồm bản sao khóa, bài học, bài kiểm tra; các phiên bản chung `familyId`. Ghi danh và lượt làm cũ ở lại phiên bản cũ, kể cả số lượt làm và điểm đạt; giao mới và lộ trình dùng phiên bản mới nhất. Phiên bản cũ chỉ để xem. Khóa đang soạn hoặc chưa giao ai: sửa tại chỗ, không tăng phiên bản. Người đang học dở phiên bản cũ không được giao thêm phiên bản mới cho tới khi xong. | Kết quả luôn khớp đề đã làm; giảm số lượt làm không làm ai kẹt khóa. | Gom nhiều lần sửa vào một bản nháp phiên bản mới nếu khách cần duyệt nội dung trước. |
+| Q16 | Lịch gửi khảo sát (R6, F1) | Định kỳ: ngày `dayOfMonth` (1–28) lúc 08:00 VN, mỗi tháng một kỳ `yyyy-MM`. Chỉ gửi **kỳ hiện tại**, khi `now ≥ giờ gửi` và **ngày** gửi ≥ ngày tạo lịch (tạo lịch đúng ngày thì gửi luôn trong ngày); không gửi bù kỳ trước. Kết thúc dự án: dự án `ended`, `endDate` ≥ ngày tạo lịch và `startDate` ≤ `endDate` (dự án chưa chạy ngày nào thì không hỏi), kỳ `END`. Người nhận = liên hệ `receiveSurvey` của KH dự án. Một lời mời cho mỗi (lịch, dự án, người liên hệ, kỳ). Hạn trả lời mặc định 14 ngày (3–30). | Giữ ý khách "mùng 1, mùng 5"; không spam khi bật lịch giữa tháng. | Đổi `dueSurveyPeriods`; dữ liệu cũ không ảnh hưởng. |
 | Q17 | "Job" gửi khảo sát chạy lúc nào | Chạy **khi đọc** (giống `ensureDailyReports`): mọi trang `/khao-sat/**` gọi `runSurveySchedules` trước khi lấy dữ liệu; có nút "Chạy lịch gửi ngay" (quản trị). | Không có tiến trình nền trong demo. | API thật cần cron; hàm thuần dùng lại được. |
 | Q18 | Hộp thư đi chứa token gốc? | Có: `OutboxMessage.linkPath = "/s/<token>"` mô phỏng hộp thư đã gửi; chỉ người có `survey.manage` xem được. Kho link vẫn chỉ lưu hash. | Không có email thật nên đây là cách duy nhất demo được luồng KH. | Khi có email thật: không lưu link trong hộp thư nữa. |
 | Q19 | Câu cấp dự án "Không đạt" sinh việc cho mục tiêu nào (`action_item.site_id` bắt buộc) | Câu `perSite` → việc cho đúng mục tiêu đó. Câu cấp dự án → **một** việc gắn mục tiêu đầu tiên (theo mã) của dự án, `projectId` có giá trị, tiêu đề ghi "(toàn dự án)". "Không đạt" bắt buộc nêu vấn đề. Mỗi câu không đạt một việc; hạn 7 ngày. | ERD bắt buộc `site_id`; tránh nhân bản việc. | Nếu khách muốn việc theo từng mục tiêu: vòng lặp trong `submitPublicSurvey`. |
-| Q20 | Giao việc khắc phục cho ai (R6 "giao xuống cấp dưới") | `pickDefaultAssignee`: tài khoản chỉ huy của mục tiêu → quản lý chi nhánh của mục tiêu → quản lý chi nhánh của KH → quản trị. Dùng cho khảo sát và seed. | Seed chỉ có 1 tài khoản chỉ huy; luôn có người nhận. | Đổi thứ tự trong một hàm. |
+| Q20 | Giao việc khắc phục cho ai (R6 "giao xuống cấp dưới") | `pickDefaultAssignee`: tài khoản chỉ huy của mục tiêu → quản lý chi nhánh **của mục tiêu** → quản trị. Không dùng chi nhánh của khách hàng: quản lý chi nhánh khác không xem được mục tiêu nên không đóng được việc. Danh sách người nhận (`assigneeOptions`) theo cùng luật. | Người nhận luôn thấy và làm được việc của mình. | Đổi thứ tự trong một hàm. |
 | Q21 | Link khảo sát đã trả lời | Mở lại hiện "Khảo sát đã được trả lời lúc …", **không** hiện câu trả lời. Hết hạn/thu hồi/sai → trang 404 chung. | NFR-5; người khác cầm link không xem được ý kiến. | — |
 | Q22 | Chế độ tối ở `/s` | Luôn sáng như `/r` (spec 3.2 "Trang KH luôn sáng"). | Đồng bộ trang KH. | — |
-| Q23 | Phạm vi màn Khách hàng | Danh sách + chi tiết (6 tab theo spec 6.4) + tạo KH + sửa thông tin pháp lý + thêm liên hệ + thêm mục tiêu (KH mới không có mục tiêu thì không lập được dự án) + bật/tắt nhận báo cáo/khảo sát. Không xóa KH. Tab "Hợp đồng dịch vụ" là `EmptyState` "Hợp đồng dịch vụ sắp triển khai" (R9 đề xuất). | R9 chưa được yêu cầu. | — |
+| Q23 | Phạm vi màn Khách hàng | Danh sách + chi tiết (6 tab theo spec 6.4) + tạo KH + sửa thông tin pháp lý + thêm liên hệ + thêm mục tiêu (KH mới không có mục tiêu thì không lập được dự án) + bật/tắt nhận báo cáo/khảo sát. Không xóa KH. Nhật ký hoạt động chỉ người có `customer.write` xem được. Tab "Hợp đồng dịch vụ" là `EmptyState` "Hợp đồng dịch vụ sắp triển khai" (R9 đề xuất). | R9 chưa được yêu cầu. | — |
 | Q24 | Route dự án | `/muc-tieu/du-an` (danh sách) và `/muc-tieu/du-an/[id]` (chi tiết): menu "Dự án & mục tiêu" sáng đúng mục; `/muc-tieu` thêm `LinkTabs` Mục tiêu · Dự án. Đoạn tĩnh `du-an` được Next ưu tiên hơn `[id]`. | Không thêm mục menu mới. | Đổi đường dẫn ở `LinkTabs` và link. |
 | Q25 | Kết thúc dự án | "Kết thúc dự án" (quyền `customer.write`): `status=ended`, `endDate=hôm nay`, các dòng `project_site` đang mở nhận `toDate=hôm nay`, lịch tuần tra của dự án dừng từ ngày mai (ô tới hết hôm nay giữ làm bằng chứng). Mục tiêu không còn dự án hiện hành thì không thêm được lịch tuần tra (hành vi Đợt 1 sẵn có). Lời mời khảo sát cuối dự án sinh ở lần chạy lịch kế tiếp. | Đúng ERD (`end_date` + `status=ended` kích hoạt khảo sát). | — |
 | Q26 | Tab "Định biên" (staffing, R8 đề xuất) | `EmptyState` "Định biên sắp triển khai". | R8 chưa được yêu cầu. | — |
 | Q27 | Quyền mới | Xem bảng trong Task 1 Step 3. Tóm tắt: quản lý chi nhánh quản lý sự cố/việc/duyệt báo cáo tuần/KH-dự án/xem khảo sát; chỉ huy báo sự cố, cập nhật việc của mình, nộp báo cáo tuần, học; bảo vệ chỉ học; nhân sự quản lý đào tạo; cấu hình mẫu báo cáo tuần và khảo sát chỉ quản trị. | Bám ERD mục 12. | Sửa một bảng `ROLE_PERMISSIONS`. |
-| Q28 | Phiên bản mẫu (báo cáo tuần, khảo sát) | Sửa mẫu **chưa dùng**: sửa tại chỗ. Mẫu **đã có báo cáo/lời mời**: tạo phiên bản mới (`version+1`, `active=true`), bản cũ `active=false`; báo cáo/lời mời cũ giữ `templateId` cũ. | ERD "Có version"; câu trả lời cũ luôn hiển thị đúng câu hỏi. | — |
+| Q28 | Phiên bản mẫu (báo cáo tuần, khảo sát) | Sửa mẫu **chưa dùng**: sửa tại chỗ. Mẫu **đã có báo cáo/lời mời**: tạo phiên bản mới (`version+1`, `active=true`), bản cũ `active=false`; báo cáo/lời mời cũ giữ `templateId` cũ. Nháp và báo cáo bị trả lại đã có nội dung cũng giữ mẫu của nó tới khi nộp; báo cáo chưa có nội dung dùng mẫu mới. | ERD "Có version"; câu trả lời cũ luôn hiển thị đúng câu hỏi, câu trả lời nháp không biến mất. | — |
 | Q29 | Số liệu "Tổng hợp tuần" | Tính lúc mở form, **chốt** vào `report.summary` lúc nộp (như báo cáo ngày). Tuần trước ngày seed không có ô tuần tra (seed chỉ có 2 ngày, Ruling F-4) → hiện "Chưa có số liệu tuần tra". | Báo cáo đã nộp không đổi số khi dữ liệu sống đổi. | — |
 | Q30 | Mã hiển thị | Sự cố `SC-` + phần số của id (`inc-12` → `SC-12`); việc `VX-0001` (đánh theo thứ tự tạo). | Dễ đọc qua điện thoại. | — |
 | Q31 | Seed Đợt 2 có làm đổi dữ liệu Đợt 1? | `seedDot2` **không dùng RNG**, chạy sau seed Đợt 1, chỉ thêm bảng mới; không đổi trạng thái sự cố hay báo cáo ngày có sẵn. | Test Đợt 1 bám dữ liệu seed. | — |
-| Q32 | Duyệt báo cáo tuần | Quản lý chọn "Duyệt" (ghi chú tùy chọn) hoặc "Trả lại" (ghi chú bắt buộc) → báo cáo về `draft`, `returnedAt`; chỉ huy sửa và nộp lại. | Câu G1 (người duyệt) chưa trả lời; cần vòng sửa. | — |
+| Q32 | Duyệt báo cáo tuần | Quản lý chọn "Duyệt" (ghi chú tùy chọn) hoặc "Trả lại" (ghi chú bắt buộc) → báo cáo về `draft`, `returnedAt`, hiện là **Trả lại** (không phải Quá hạn, không bị nhắc); chỉ huy sửa và nộp lại. Nộp trễ tính từ **lần nộp đầu tiên** (`firstSubmittedAt`), nên sửa theo yêu cầu không thành trễ. | Câu G1 (người duyệt) chưa trả lời; cần vòng sửa. | — |
 | Q33 | Chỉ huy nộp báo cáo tuần ở web? | Không: nộp chỉ trên app (`/m/bao-cao-tuan`); web cho chỉ huy xem danh sách và chi tiết mục tiêu mình. | Spec 7: "App: … Báo cáo tuần của chỉ huy". | Thêm form web dùng lại `WeeklyForm`. |
-| Q34 | Ai thấy "Khảo sát" | `survey.read`: quản trị, quản lý chi nhánh (trong phạm vi dự án). Mẫu, lịch, hộp thư: chỉ `survey.manage` (quản trị). | Cấu hình là việc công ty; quản lý cần thấy kết quả để giao việc. | — |
-| Q35 | Ai đóng được sự cố | Chỉ người có `action.manage` (quản lý chi nhánh, quản trị). Chỉ huy báo sự cố và cập nhật việc của mình. Sự cố nhẹ đóng thẳng được khi chưa giao việc nào. | Người báo không tự đóng vụ việc của mình (R6 "ém, giấu"). | Đổi một dòng `requirePerm` trong `resolveIncident`. |
+| Q34 | Ai thấy "Khảo sát" | `survey.read`: quản trị, quản lý chi nhánh. Lần gửi theo phạm vi dự án; **kết quả theo mục tiêu và phản hồi theo phạm vi mục tiêu**: chi nhánh quản lý mục tiêu thấy được dù dự án thuộc chi nhánh khác, và chỉ thấy câu của mục tiêu mình cùng câu chung của dự án. Mẫu, lịch, hộp thư: chỉ `survey.manage` (quản trị). | Cấu hình là việc công ty; quản lý cần thấy kết quả để giao việc. | — |
+| Q35 | Ai đóng được sự cố | Chỉ người có `action.manage` (quản lý chi nhánh, quản trị). Chỉ huy báo sự cố và cập nhật việc của mình. Sự cố nhẹ: quản lý hoàn thành luôn việc tự sinh rồi đóng sự cố. | Người báo không tự đóng vụ việc của mình (R6 "ém, giấu"). | Đổi một dòng `requirePerm` trong `resolveIncident`. |
 
 ---
 
@@ -3181,7 +3206,7 @@ test("link sự cố từ ô tuần tra mở đúng chi tiết; thêm việc tr�
 });
 ```
 
-Chạy: `E2E_PORT=3142 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/incidents.spec.ts`. Kỳ vọng: 3 PASS.
+Chạy: `E2E_PORT=3142 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/incidents.spec.ts`. Kỳ vọng: 3 PASS.
 
 - [ ] **Step 6: Gate và commit**
 
@@ -4366,7 +4391,7 @@ test("lưu nháp giữ nội dung; bảo vệ không vào được báo cáo tu�
 });
 ```
 
-Chạy: `E2E_PORT=3143 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop --project=mobile tests/e2e/weekly-report.spec.ts tests/e2e/m/weekly-report-app.spec.ts`. Kỳ vọng: 4 PASS.
+Chạy: `E2E_PORT=3143 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop --project=mobile tests/e2e/weekly-report.spec.ts tests/e2e/m/weekly-report-app.spec.ts`. Kỳ vọng: 4 PASS.
 
 - [ ] **Step 6: Gate và commit**
 
@@ -5288,7 +5313,7 @@ test("không mở được khóa của người khác và bài còn khóa", asyn
 });
 ```
 
-Chạy: `E2E_PORT=3144 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=mobile tests/e2e/m/training-app.spec.ts tests/e2e/m/guard-today.spec.ts`. Kỳ vọng: 7 PASS.
+Chạy: `E2E_PORT=3144 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=mobile tests/e2e/m/training-app.spec.ts tests/e2e/m/guard-today.spec.ts`. Kỳ vọng: 7 PASS.
 
 - [ ] **Step 6: Gate và commit**
 
@@ -5308,12 +5333,12 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `src/lib/data/training-admin.ts`
-- Create: `src/app/(admin)/dao-tao/{actions.ts,training-tabs.tsx,tables.tsx,assign-dialog.tsx,lo-trinh/[id]/page.tsx,khoa-hoc/page.tsx,khoa-hoc/[id]/page.tsx,khoa-hoc/[id]/question-form.tsx,hoc-vien/page.tsx}`
+- Create: `src/app/(admin)/dao-tao/{actions.ts,training-tabs.tsx,tables.tsx,assign-dialog.tsx,lo-trinh/[id]/page.tsx,khoa-hoc/page.tsx,khoa-hoc/[id]/page.tsx,khoa-hoc/[id]/question-form.tsx,khoa-hoc/[id]/question-label.ts,khoa-hoc/[id]/course-edit.tsx,hoc-vien/page.tsx}`
 - Modify: `src/app/(admin)/dao-tao/page.tsx` (thay trang tạm)
 - Test: `tests/unit/training-admin.test.ts`, `tests/e2e/training-admin.spec.ts`
 
 **Interfaces:**
-- Consumes (Task 1): các schema trong `training-schema.ts`, `LinkTabs`, `COURSE_STATUS_META`, `ENROLLMENT_STATUS_META`, `OVERDUE_META`, kiểu `TrainingPath`, `TrainingPathCourse`, `Quiz`. Nhãn loại câu hỏi khai lại tại `question-form.tsx` để không phụ thuộc Task 4.
+- Consumes (Task 1): các schema trong `training-schema.ts`, `LinkTabs`, `COURSE_STATUS_META`, `ENROLLMENT_STATUS_META`, `OVERDUE_META`, kiểu `TrainingPath` (khóa trong lộ trình là `TrainingPath["courses"]`), `Quiz`. Nhãn loại câu hỏi khai lại tại `question-label.ts` để không phụ thuộc Task 4.
 - Produces: `assignCourse(ctx, courseId, raw): ActionResult<{ assigned: number; skipped: number }>` và màn giao khóa (Task 8 dùng qua giao diện).
 
 - [ ] **Step 1: Lớp data (test trước)**
@@ -6275,7 +6300,7 @@ test("thêm khóa vào lộ trình; quản lý chỉ xem", async ({ page }) => {
 
 Test đầu kết thúc ở màn Học tập trên app. Nếu nhánh chưa có Task 4, màn đó còn là trang tạm: thay 3 dòng cuối của test đầu bằng kiểm tra hàng "Chưa học" (đã có ngay trên), và để Task 8 kiểm màn app sau khi gộp.
 
-Chạy: `E2E_PORT=3145 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/training-admin.spec.ts`. Kỳ vọng: 2 PASS.
+Chạy: `E2E_PORT=3145 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/training-admin.spec.ts`. Kỳ vọng: 2 PASS.
 
 - [ ] **Step 6: Gate và commit**
 
@@ -7218,7 +7243,7 @@ test("tab Báo cáo của mục tiêu có báo cáo tuần và sự cố", async
 });
 ```
 
-Chạy: `E2E_PORT=3146 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/customers.spec.ts tests/e2e/site-config.spec.ts`. Kỳ vọng: 7 PASS.
+Chạy: `E2E_PORT=3146 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/customers.spec.ts tests/e2e/site-config.spec.ts`. Kỳ vọng: 7 PASS.
 
 - [ ] **Step 6: Gate và commit**
 
@@ -8583,7 +8608,7 @@ test("sửa mẫu tạo phiên bản 2; quản lý không vào được mẫu v�
 });
 ```
 
-Chạy: `E2E_PORT=3147 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/survey.spec.ts`. Kỳ vọng: 3 PASS.
+Chạy: `E2E_PORT=3147 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop tests/e2e/survey.spec.ts`. Kỳ vọng: 3 PASS.
 
 - [ ] **Step 7: Gate và commit**
 
@@ -8718,7 +8743,7 @@ Bộ quét desktop chạy mỗi route ở 1440 và 390, sáng và tối: mã tr�
    test(`quét mobile màn chụp ${scheme}`, async ({ page, request }) => {
 ```
 
-Chạy: `E2E_PORT=3148 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=desktop --project=mobile tests/e2e/visual-sweep.spec.ts tests/e2e/m/visual-sweep-m.spec.ts`. Kỳ vọng: tất cả PASS. Nếu trượt, sửa ở component gây lỗi, không nới điều kiện quét.
+Chạy: `E2E_PORT=3148 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=desktop --project=mobile tests/e2e/visual-sweep.spec.ts tests/e2e/m/visual-sweep-m.spec.ts`. Kỳ vọng: tất cả PASS. Nếu trượt, sửa ở component gây lỗi, không nới điều kiện quét.
 
 - [ ] **Step 2: Luồng xuyên module**
 
@@ -8867,7 +8892,7 @@ test("ranh giới quyền: chỉ huy và bảo vệ không vào màn của ngư�
 });
 ```
 
-Chạy: `E2E_PORT=3148 PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-501/ms-playwright corepack pnpm e2e --project=mobile tests/e2e/m/dot2-flows.spec.ts`. Kỳ vọng: 4 PASS.
+Chạy: `E2E_PORT=3148 PLAYWRIGHT_BROWSERS_PATH=$HOME/Library/Caches/ms-playwright corepack pnpm e2e --project=mobile tests/e2e/m/dot2-flows.spec.ts`. Kỳ vọng: 4 PASS.
 
 - [ ] **Step 3: Xem ảnh bằng mắt**
 
@@ -8923,11 +8948,11 @@ Dừng ở đây. Không merge vào `main`, không push, không deploy khi chưa
 | 8.2 Khảo sát: gửi theo lịch → "Không đạt" → sinh việc | 7 | `survey.spec.ts` |
 | 8.3, 8.4: ảnh 1440/390, sáng/tối, axe, không cuộn ngang | 8 | hai bộ quét |
 | R3: kết quả đào tạo một nguồn cho R2 | 1 (Step 6) | `profiles.test.ts`, `seed-dot2.test.ts` |
-| R6: gửi định kỳ và khi dự án kết thúc; xem theo dự án, mục tiêu, chi nhánh | 7 | `surveys-data.test.ts` (chi nhánh lọc bằng ô phạm vi ở đầu menu) |
+| R6: gửi định kỳ và khi dự án kết thúc; xem theo dự án, mục tiêu, chi nhánh | 7 | `surveys-data.test.ts` (kết quả theo mục tiêu lọc theo phạm vi của mục tiêu, có test với mục tiêu ở TP.HCM của dự án Hà Nội) |
 | R7: mẫu cấu hình được; tồn đọng theo tới khi đóng | 3 | `weekly-data.test.ts` |
 | NFR-4 audit, NFR-5 cách ly khách hàng, NFR-9 dữ liệu giả | 1–7 | test data của từng module; `m/dot2-flows.spec.ts` (ranh giới quyền) |
 
-Phần spec **không** làm trong đợt này, có chủ ý: gửi email thật, phát video và lưu tệp thật (Q11, Q18); tab Định biên và Hợp đồng dịch vụ (Q23, Q26); nhân bản khóa học khi sửa (Q15); báo sự cố nhiều bước trên app (Q7).
+Phần spec **không** làm trong đợt này, có chủ ý: gửi email thật, phát video và lưu tệp thật (Q11, Q18); tab Định biên và Hợp đồng dịch vụ (Q23, Q26); báo sự cố nhiều bước trên app (Q7).
 
 **2. Quét chỗ trống.** Đã tìm `TBD`, `TODO`, "tương tự Task", "điền sau": không có. Trang tạm của Task 1 Step 10 là bước có chủ ý, Task 8 Step 4 kiểm không còn sót.
 
