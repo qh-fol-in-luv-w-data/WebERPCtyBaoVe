@@ -58,10 +58,24 @@ function parseVndAmount(line: string): number | null {
   return null;
 }
 
+const GENERIC_PARTY_LABELS = new Set([
+  "khách hàng",
+  "bên thuê",
+  "bên thuê dịch vụ",
+  "bên thuê dịch vụ bảo vệ",
+  "người lao động",
+  "người sử dụng lao động",
+  "công ty dịch vụ bảo vệ",
+  "bên cung cấp dịch vụ",
+  "bên cung cấp dịch vụ bảo vệ",
+  "bên cung cấp dịch vụ bảo vệ chuyên nghiệp",
+]);
+
 function cleanPartyName(raw: string): string | null {
-  let s = raw.replace(/\s*\(gọi tắt[^)]*\)\s*/gi, "").replace(/\s*[-–,;:]\s*Mã số thuế.*/i, "").replace(/\s*[-–,;:]\s*MST.*/i, "").trim();
+  let s = raw.replace(/\s*\(gọi tắt[^)]*\)\s*/gi, "").replace(/\s*[-–,;:]\s*Mã số thuế.*/i, "").replace(/\s*[-–,;:]\s*MST.*/i, "").replace(/\s*[-–,;:]\s*CCCD.*/i, "").trim();
   s = s.replace(/[.:;,]+$/, "").trim();
   if (!s || s.length < 3 || hasPlaceholder(s)) return null;
+  if (GENERIC_PARTY_LABELS.has(s.toLowerCase())) return null;
   return s.length > 140 ? `${s.slice(0, 137)}…` : s;
 }
 
@@ -140,18 +154,18 @@ export function extractContractMetadata(markdown: string, fileName?: string): Ex
   }
 
   let valueVnd: number | null = null;
-  const valueKeyword = /tổng giá trị|giá trị hợp đồng|giá trị hđ|tổng cộng|phí dịch vụ|giá trị thanh toán|thành tiền/i;
-  for (const l of plainLines) {
-    if (!valueKeyword.test(l)) continue;
-    const amt = parseVndAmount(l);
-    if (amt !== null) { valueVnd = amt; break; }
-  }
-  if (valueVnd === null) {
+  const valuePatterns = [
+    /tổng giá trị|giá trị hợp đồng|giá trị hđ|tổng cộng/i,
+    /phí dịch vụ|giá trị thanh toán|thành tiền/i,
+    /giá trị/i,
+  ];
+  for (const pat of valuePatterns) {
     for (const l of plainLines) {
-      if (!/giá trị/i.test(l)) continue;
+      if (!pat.test(l)) continue;
       const amt = parseVndAmount(l);
       if (amt !== null) { valueVnd = amt; break; }
     }
+    if (valueVnd !== null) break;
   }
 
   let taxCode: string | null = null;
@@ -163,10 +177,18 @@ export function extractContractMetadata(markdown: string, fileName?: string): Ex
   if (idMatch && !hasPlaceholder(idMatch[1]!)) idNumber = idMatch[1]!;
 
   let partyName: string | null = null;
-  for (const l of plainLines) {
+  let section: "party_a" | "party_b" | "other" = "other";
+  for (const rawLine of plainLines) {
+    const l = rawLine.replace(/^[-•*]\s+/, "").trim();
+    if (/^Bên A\b/i.test(l) || /^Người sử dụng lao động\b/i.test(l)) section = "party_a";
+    else if (/^Bên B\b/i.test(l) || /^Người lao động\b/i.test(l)) section = "party_b";
+    else if (/^Điều\s+\d+/i.test(l)) section = "other";
+
     const m = contractTypeHint === "labor"
-      ? /(?:Người lao động|Họ và tên|Ông\/Bà|Ông|Bà)\s*[:.]\s*(.+)$/i.exec(l)
-      : /(?:Bên A|Bên thuê(?:\s+dịch vụ)?|Khách hàng)\s*[:.]\s*(.+)$/i.exec(l);
+      ? (/(?:Người lao động|Họ và tên|Họ tên|Ông\/Bà|Ông|Bà)\s*[:.]\s*(.+)$/i.exec(l)
+        ?? (section === "party_b" ? /(?:Tên)\s*[:.]\s*(.+)$/i.exec(l) : null))
+      : (/(?:Bên A|Bên thuê(?:\s+dịch vụ)?|Khách hàng)\s*[:.]\s*(.+)$/i.exec(l)
+        ?? (section === "party_a" ? /(?:Tên doanh nghiệp\/Tổ chức|Tên doanh nghiệp|Tên đơn vị|Tên)\s*[:.]\s*(.+)$/i.exec(l) : null));
     if (m) {
       const cleaned = cleanPartyName(m[1]!);
       if (cleaned) { partyName = cleaned; break; }

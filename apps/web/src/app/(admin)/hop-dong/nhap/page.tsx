@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { getCtx } from "@/lib/data/context";
 import { customerOptions, employeeContractOptions } from "@/lib/data/contracts";
 import { can } from "@/lib/domain/permissions";
+import { SAMPLE_IMPORT_FILES } from "@/lib/mock/contract-real-data";
 import { ImportContractWizard } from "./import-wizard";
 
 export const metadata = { title: "Nhập hợp đồng cũ từ Word" };
@@ -16,6 +17,9 @@ export default async function ImportContractPage() {
 
   const customers = canService ? customerOptions(ctx) : [];
   const employees = canLabor ? employeeContractOptions(ctx) : [];
+  const samples = SAMPLE_IMPORT_FILES.filter(
+    (s) => (s.type === "service" && canService) || (s.type === "labor" && canLabor),
+  );
 
   return (
     <div className="space-y-6">
@@ -28,7 +32,7 @@ export default async function ImportContractPage() {
         title="Nhập hợp đồng cũ từ Word"
         description="Tải tệp .docx để chuyển sang văn bản đọc đẹp, tự trích xuất số hợp đồng, ngày hiệu lực, giá trị và đính kèm bản scan đối chiếu."
       />
-      <ImportContractWizard canService={canService} canLabor={canLabor} customers={customers} employees={employees} />
+      <ImportContractWizard canService={canService} canLabor={canLabor} customers={customers} employees={employees} samples={samples} />
     </div>
   );
 }

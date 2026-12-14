@@ -65,7 +65,11 @@ function Block({ b, index }: { b: MdBlock; index: number }) {
     }
     case "p": {
       const txt = plain(b.content);
+      const isNation = /^CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM$/i.test(txt);
+      const isMotto = /^Độc lập\s*[-–]\s*Tự do\s*[-–]\s*Hạnh phúc$/i.test(txt);
       const isContractNo = /^Số(?:\s+hợp\s+đồng|\s+HĐ)?\s*[:.]/i.test(txt) && txt.length <= 60;
+      if (isNation) return <p className="text-center text-[13px] font-bold tracking-wide uppercase"><InlineView items={b.content} /></p>;
+      if (isMotto) return <p className="mx-auto w-fit border-b border-foreground/60 pb-0.5 text-center text-[13px] font-semibold"><InlineView items={b.content} /></p>;
       return <p className={cn("text-[15px] leading-7", isContractNo && "text-center font-medium text-muted-foreground")}><InlineView items={b.content} /></p>;
     }
     case "ul":

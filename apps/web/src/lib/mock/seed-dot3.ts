@@ -1,5 +1,6 @@
 import { splitMinutes } from "@/lib/domain/attendance";
 import { fillTemplate, placeholdersOf } from "@/lib/domain/contract";
+import { docxToMarkdown } from "@/lib/domain/docx-markdown";
 import { formatDate, formatVnd } from "@/lib/domain/format";
 import { DEFAULT_FORMULA } from "@/lib/domain/formula";
 import { canPublish, rosterIssues } from "@/lib/domain/shift";
@@ -8,6 +9,10 @@ import { addDays, addMinutes, diffDays, monthKey, toIsoVn, toVnDate, weekStartOf
 import type {
   AttendanceRecord, ContractTemplate, Employee, ID, ISODate, LeaveRequest, PayrollAdjustment, ServiceContract, ShiftAssignment, ShiftSwapRequest,
 } from "@/lib/domain/types";
+import {
+  buildLegacyLaborDocx, buildLegacyServiceDocx, LABOR_CONTRACT_TEMPLATE_BODY, loadScanPdf,
+  SERVICE_CONTRACT_TEMPLATE_BODY, SERVICE_CONTRACT_TEMPLATE_V2_BODY,
+} from "./contract-real-data";
 import { DOT3, IDS } from "./fixtures";
 import { formulaForPeriod, payrollInputHash } from "./payroll-input";
 import { sha256Hex } from "./photo";
@@ -289,80 +294,7 @@ export function calcPayslips(db: Db, periodId: ID, calculatedAt: string): import
 }
 
 // ===== Hợp đồng =====
-const SERVICE_BODY = `# HỢP ĐỒNG DỊCH VỤ BẢO VỆ
-
-Số: {{so_hop_dong}}
-
-Hôm nay, ngày {{ngay_ky}}, chúng tôi gồm:
-
-## Bên A: Khách hàng
-
-- Tên: **{{ten_khach_hang}}**
-- Địa chỉ: {{dia_chi_khach_hang}}
-- Mã số thuế: {{ma_so_thue}}
-
-## Bên B: Công ty dịch vụ bảo vệ
-
-- Tên: **{{ten_cong_ty}}**
-
-## Điều 1. Phạm vi dịch vụ
-
-Bên B cung cấp dịch vụ bảo vệ tại các mục tiêu sau:
-
-{{danh_sach_muc_tieu}}
-
-## Điều 2. Giá trị và điều khoản thanh toán
-
-| Hạng mục | Giá trị |
-| --- | --- |
-| Tổng giá trị hợp đồng | {{gia_tri_hop_dong}} |
-| Kỳ thanh toán | Hằng tháng, trước ngày 10 |
-
-## Điều 3. Thời hạn
-
-Hợp đồng có hiệu lực từ ngày {{ngay_hieu_luc}} đến ngày {{ngay_het_han}}.
-
-## Điều 4. Trách nhiệm các bên
-
-- Bên B bố trí đủ quân số theo định biên đã thống nhất.
-- Bên B thay người trong vòng *24 giờ* khi có nhân viên vắng.
-- Bên A thông báo cho Bên B mọi thay đổi về giờ hoạt động của mục tiêu.
-
-_Văn bản demo, chưa qua pháp chế._
-`;
-
-const LABOR_BODY = `# HỢP ĐỒNG LAO ĐỘNG
-
-Số: {{so_hop_dong}}
-
-## Người sử dụng lao động
-
-- Tên: **{{ten_cong_ty}}**
-
-## Người lao động
-
-- Họ tên: **{{ho_ten}}**
-- Ngày sinh: {{ngay_sinh}}
-- Số CCCD: {{so_cccd}}
-
-## Điều 1. Công việc
-
-- Chức danh: {{chuc_danh}}
-- Địa điểm làm việc: theo phân công của Công ty
-
-## Điều 2. Tiền lương
-
-| Khoản | Mức |
-| --- | --- |
-| Đơn giá theo giờ | {{muc_luong}} |
-| Hình thức trả | Chuyển khoản hằng tháng |
-
-## Điều 3. Thời hạn hợp đồng
-
-Từ ngày {{ngay_hieu_luc}} đến ngày {{ngay_het_han}}.
-
-_Văn bản demo, chưa qua pháp chế._
-`;
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 function seedContracts(db: Db, nowIso: string, today: ISODate): void {
   const SC = DOT3.serviceContracts, TP = DOT3.templates;
@@ -371,12 +303,46 @@ function seedContracts(db: Db, nowIso: string, today: ISODate): void {
     approvedBy: status === "legal_approved" ? IDS.users.admin : null, approvedAt: status === "legal_approved" ? "2026-06-05T09:00:00+07:00" : null,
   });
   db.contractTemplates.push(
-    tpl(TP.service, "TPL-HDDV", "service", "Hợp đồng dịch vụ bảo vệ", 1, SERVICE_BODY, "legal_approved"),
-    tpl(TP.labor, "TPL-HDLD", "labor", "Hợp đồng lao động bảo vệ", 1, LABOR_BODY, "legal_approved"),
-    tpl(TP.serviceDraft, "TPL-HDDV", "service", "Hợp đồng dịch vụ bảo vệ", 2, SERVICE_BODY.replace("## Điều 4.", "## Điều 4. Bảo hiểm trách nhiệm\n\nBên B mua bảo hiểm trách nhiệm nghề nghiệp.\n\n## Điều 5."), "draft"),
+    tpl(TP.service, "TPL-HDDV", "service", "Hợp đồng dịch vụ bảo vệ (Nghị định 96/2016)", 1, SERVICE_CONTRACT_TEMPLATE_BODY, "legal_approved"),
+    tpl(TP.labor, "TPL-HDLD", "labor", "Hợp đồng lao động bảo vệ (BLLĐ 2019)", 1, LABOR_CONTRACT_TEMPLATE_BODY, "legal_approved"),
+    tpl(TP.serviceDraft, "TPL-HDDV", "service", "Hợp đồng dịch vụ bảo vệ (Nghị định 96/2016)", 2, SERVICE_CONTRACT_TEMPLATE_V2_BODY, "draft"),
   );
 
+  const pushScanDoc = (
+    docId: ID, contractType: "service" | "labor", contractId: ID, kind: "main" | "annex",
+    title: string, fileName: string, createdBy: ID, createdAt: string, fallbackText: string,
+  ) => {
+    const bytes = loadScanPdf(fileName, fallbackText);
+    db.contractDocuments.push({
+      id: docId, contractType, contractId, kind, source: "upload_scan", version: 1, title,
+      file: { name: fileName, sizeBytes: bytes.length, sha256: sha256Hex(bytes) },
+      contentMarkdown: null, warnings: [], templateId: null, filledValues: {}, status: "approved",
+      createdBy, createdAt, approvedBy: createdBy, approvedAt: createdAt,
+    });
+    db.contractFiles[docId] = { name: fileName, mime: "application/pdf", bytes };
+  };
+
+  const pushWordDoc = (
+    docId: ID, contractType: "service" | "labor", contractId: ID,
+    title: string, fileName: string, bytes: Buffer, createdBy: ID, createdAt: string,
+  ) => {
+    const conv = docxToMarkdown(bytes);
+    db.contractDocuments.push({
+      id: docId, contractType, contractId, kind: "main", source: "upload_word", version: 1, title,
+      file: { name: fileName, sizeBytes: bytes.length, sha256: sha256Hex(bytes) },
+      contentMarkdown: conv.markdown, warnings: conv.warnings, templateId: null, filledValues: {}, status: "approved",
+      createdBy, createdAt, approvedBy: IDS.users.admin, approvedAt: createdAt,
+    });
+    db.contractFiles[docId] = { name: fileName, mime: DOCX_MIME, bytes };
+  };
+
   const ids = [SC.c1, SC.c2, SC.c3];
+  const scanConfigs = [
+    { docId: `cd-${SC.c1}-scan`, kind: "main" as const, title: "Bản scan HĐ đã ký đóng dấu", file: "sc-01-hop-dong-dich-vu-2026-scan.pdf", at: "2025-12-22T09:30:00+07:00" },
+    { docId: `cd-${SC.c2}-scan`, kind: "annex" as const, title: "Phụ lục 01 (bản scan có chữ ký)", file: "phu-luc-01-bo-sung-muc-tieu-scan.pdf", at: "2026-09-02T10:00:00+07:00" },
+    { docId: `cd-${SC.c3}-scan`, kind: "main" as const, title: "Bản scan HĐ đã ký đóng dấu", file: "sc-03-hop-dong-dich-vu-2026-scan.pdf", at: "2026-06-25T14:15:00+07:00" },
+  ];
+
   db.customers.forEach((c, i) => {
     const projectIds = db.projects.filter((p) => p.customerId === c.id).map((p) => p.id);
     const from = i === 0 ? addDays(today, 20 - 365) : "2026-07-01";
@@ -392,51 +358,130 @@ function seedContracts(db: Db, nowIso: string, today: ISODate): void {
       ten_cong_ty: db.settings.company.name, danh_sach_muc_tieu: db.sites.filter((s) => s.customerId === c.id).map((s) => `- ${s.code} – ${s.name}`).join("\n"),
       gia_tri_hop_dong: formatVnd(value), ngay_hieu_luc: formatDate(from), ngay_het_han: formatDate(to),
     };
-    const filled = fillTemplate(SERVICE_BODY, values);
+    const filled = fillTemplate(SERVICE_CONTRACT_TEMPLATE_BODY, values);
     db.contractDocuments.push({
       id: `cd-${sc.id}-1`, contractType: "service", contractId: sc.id, kind: "main", source: "generated", version: 1, title: "Hợp đồng chính",
       file: null, contentMarkdown: filled.text, warnings: [], templateId: TP.service, filledValues: values, status: "approved",
       createdBy: IDS.users.managerHn, createdAt: `${addDays(from, -15)}T09:00:00+07:00`, approvedBy: IDS.users.admin, approvedAt: `${addDays(from, -12)}T09:00:00+07:00`,
     });
-    if (i === 1) {
-      const name = "phu-luc-01-bo-sung-muc-tieu-scan.pdf";
-      const docId = `cd-${sc.id}-scan`;
-      db.contractDocuments.push({
-        id: docId, contractType: "service", contractId: sc.id, kind: "annex", source: "upload_scan", version: 1, title: "Phụ lục 01 (bản scan có chữ ký)",
-        file: { name, sizeBytes: 2_480_000, sha256: sha256Hex(name) }, contentMarkdown: null, warnings: [], templateId: null, filledValues: {}, status: "approved",
-        createdBy: IDS.users.managerHn, createdAt: "2026-09-02T10:00:00+07:00", approvedBy: IDS.users.managerHn, approvedAt: "2026-09-02T10:05:00+07:00",
-      });
-      db.contractFiles[docId] = { name, mime: "application/pdf", bytes: minimalDemoPdf(`${sc.contractNo} - Phu luc 01 (ban scan demo)`) };
+    const scanCfg = scanConfigs[i];
+    if (scanCfg) {
+      pushScanDoc(scanCfg.docId, "service", sc.id, scanCfg.kind, scanCfg.title, scanCfg.file, IDS.users.managerHn, scanCfg.at, `${sc.contractNo} - Ban scan hop dong`);
     }
   });
+
   const c1 = db.customers[0]!;
+  const c2 = db.customers[1]!;
   db.serviceContracts.push({
     id: SC.draft, contractNo: "05/2026/HĐDV", title: `Mở rộng mục tiêu ${c1.name}`, customerId: c1.id, projectIds: [], signedDate: null,
     effectiveFrom: addDays(today, 21), effectiveTo: addDays(today, 21 + 364), valueVnd: null, autoRenew: true, noticeDays: 30, status: "draft",
   });
-  void nowIso;
-}
 
-/** Tạo tệp PDF 1 trang hợp lệ (ASCII) để bản scan mẫu mở xem trực tiếp được trong trình duyệt */
-function minimalDemoPdf(text: string): Buffer {
-  const safe = text.replace(/[()\\]/g, "").replace(/[^\x20-\x7e]/g, " ");
-  const stream = `BT /F1 14 Tf 56 760 Td (${safe}) Tj 0 -24 Td (Ban scan demo luu trong he thong ERP Bao ve.) Tj ET`;
-  const objs = [
-    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
-    "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
-    `5 0 obj << /Length ${Buffer.byteLength(stream)} >> stream\n${stream}\nendstream endobj\n`,
+  // 2 hợp đồng dịch vụ cũ (đã thanh lý) nhập sẵn từ Word + đính kèm bản scan PDF để đối chiếu
+  const legacyServiceSeeds = [
+    {
+      id: "sc-old-01",
+      contractNo: "12/2024/HĐDV",
+      customer: c1,
+      title: `Dịch vụ bảo vệ tòa nhà ${c1.name} (2024–2025)`,
+      signedDate: "2024-06-20" as ISODate,
+      signedText: "20 tháng 06 năm 2024",
+      from: "2024-07-01" as ISODate,
+      to: "2025-06-30" as ISODate,
+      valueVnd: 1_080_000_000,
+      monthlyTotalText: "90.000.000 VNĐ/tháng",
+      totalValueText: "1.080.000.000 VNĐ",
+      customerRep: "Ông Trần Minh Khôi – Trưởng BQL",
+      wordName: "hd-12-2024-an-phu.docx",
+      scanName: "hd-cu-12-2024-an-phu-scan.pdf",
+      createdAt: "2024-06-25T10:00:00+07:00",
+      sites: [
+        { code: "S01", name: "An Phú Tower (demo)", address: "Cầu Giấy, Hà Nội", posts: 3, monthlyFeeVnd: 18_000_000 },
+        { code: "S02", name: "An Phú Riverside (demo)", address: "Long Biên, Hà Nội", posts: 2, monthlyFeeVnd: 18_000_000 },
+      ],
+    },
+    {
+      id: "sc-old-02",
+      contractNo: "08/2025/HĐDV",
+      customer: c2,
+      title: `Dịch vụ bảo vệ hệ thống ${c2.name} (2025–2026)`,
+      signedDate: "2025-06-18" as ISODate,
+      signedText: "18 tháng 06 năm 2025",
+      from: "2025-07-01" as ISODate,
+      to: "2026-06-30" as ISODate,
+      valueVnd: 888_000_000,
+      monthlyTotalText: "74.000.000 VNĐ/tháng",
+      totalValueText: "888.000.000 VNĐ",
+      customerRep: "Bà Lê Thu Hà – Giám đốc vận hành",
+      wordName: "hd-08-2025-hoa-binh.docx",
+      scanName: "hd-cu-08-2025-hoa-binh-scan.pdf",
+      createdAt: "2025-06-20T14:00:00+07:00",
+      sites: [
+        { code: "S03", name: "Hòa Bình Mart Cầu Giấy (demo)", address: "Cầu Giấy, Hà Nội", posts: 2, monthlyFeeVnd: 18_500_000 },
+        { code: "S04", name: "Hòa Bình Mart Quận 7 (demo)", address: "Quận 7, TP. Hồ Chí Minh", posts: 2, monthlyFeeVnd: 18_500_000 },
+      ],
+    },
   ];
-  let out = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  for (const obj of objs) {
-    offsets.push(Buffer.byteLength(out));
-    out += obj;
+  for (const old of legacyServiceSeeds) {
+    db.serviceContracts.push({
+      id: old.id, contractNo: old.contractNo, title: old.title, customerId: old.customer.id,
+      projectIds: db.projects.filter((p) => p.customerId === old.customer.id).map((p) => p.id),
+      signedDate: old.signedDate, effectiveFrom: old.from, effectiveTo: old.to,
+      valueVnd: old.valueVnd, autoRenew: false, noticeDays: 30, status: "terminated",
+    });
+    const docxBytes = buildLegacyServiceDocx({
+      contractNo: old.contractNo,
+      signedDateText: old.signedText,
+      customerName: old.customer.name,
+      customerAddress: old.customer.address,
+      customerTaxCode: old.customer.taxCode,
+      customerRep: old.customerRep,
+      companyName: db.settings.company.name,
+      companyRep: "Ông Nguyễn Minh Đức – Giám đốc",
+      companyLicenseNo: "118/GCN-PC06",
+      sites: old.sites,
+      effectiveFromText: formatDate(old.from),
+      effectiveToText: formatDate(old.to),
+      monthlyTotalText: old.monthlyTotalText,
+      totalValueText: old.totalValueText,
+      durationMonths: 12,
+    });
+    pushWordDoc(`cd-${old.id}-word`, "service", old.id, "Hợp đồng gốc (Word)", old.wordName, docxBytes, IDS.users.managerHn, old.createdAt);
+    pushScanDoc(`cd-${old.id}-scan`, "service", old.id, "main", "Bản scan HĐ đã ký đóng dấu", old.scanName, IDS.users.managerHn, old.createdAt, `${old.contractNo} - Ban scan hop dong cu`);
   }
-  const xrefPos = Buffer.byteLength(out);
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  for (const off of offsets) out += `${String(off).padStart(10, "0")} 00000 n \n`;
-  out += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
-  return Buffer.from(out, "ascii");
+
+  // Gắn bản Word + bản scan thật cho 3 HĐ lao động đang hiệu lực đầu tiên
+  const laborTypeTextMap = {
+    definite: "Hợp đồng lao động xác định thời hạn",
+    indefinite: "Hợp đồng lao động không xác định thời hạn",
+    probation: "Hợp đồng thử việc",
+  } as const;
+  for (const lc of db.laborContracts.filter((c) => c.status === "active").slice(0, 3)) {
+    const emp = db.employees.find((e) => e.id === lc.employeeId);
+    if (!emp) continue;
+    const docxBytes = buildLegacyLaborDocx({
+      contractNo: lc.contractNo,
+      signedDateText: formatDate(lc.signedDate),
+      companyName: db.settings.company.name,
+      companyTaxCode: "0108899001",
+      companyAddress: "Cầu Giấy, Hà Nội",
+      companyRep: "Bà Lê Thị Thu Hằng – Trưởng phòng Nhân sự",
+      employeeName: emp.fullName,
+      employeeDobText: formatDate(emp.dob),
+      employeeIdNumber: emp.idNumber,
+      employeeAddress: emp.permanentAddress,
+      jobTitle: emp.jobTitle,
+      laborTypeText: laborTypeTextMap[lc.laborType],
+      effectiveFromText: formatDate(lc.effectiveFrom),
+      effectiveToText: lc.effectiveTo ? formatDate(lc.effectiveTo) : null,
+      hourlyRateText: "42.000 đ/giờ",
+      monthlyBaseText: "9.800.000 đ/tháng",
+      allowanceText: "850.000 đ/tháng",
+    });
+    const createdAt = `${lc.signedDate}T09:30:00+07:00`;
+    pushWordDoc(`cd-${lc.id}-word`, "labor", lc.id, "Hợp đồng lao động gốc (Word)", `hdld-${emp.code.toLowerCase()}.docx`, docxBytes, IDS.users.hr, createdAt);
+    pushScanDoc(`cd-${lc.id}-scan`, "labor", lc.id, "main", "Bản scan HĐLĐ đã ký đóng dấu", "hd-lao-dong-mau-scan.pdf", IDS.users.hr, createdAt, `${lc.contractNo} - Ban scan HDLD`);
+  }
+
+  void nowIso;
 }

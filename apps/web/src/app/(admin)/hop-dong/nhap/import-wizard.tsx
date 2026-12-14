@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import type { ExtractedContract } from "@/lib/domain/contract-extract";
+import type { SampleImportFile } from "@/lib/mock/contract-real-data";
 
 type Opt = { value: string; label: string };
 
@@ -44,17 +45,20 @@ export function ImportContractWizard({
   canLabor,
   customers,
   employees,
+  samples,
 }: {
   canService: boolean;
   canLabor: boolean;
   customers: Opt[];
   employees: Opt[];
+  samples: SampleImportFile[];
 }) {
   const id = useId();
   const router = useRouter();
   const [parsed, setParsed] = useState<ParsedWord | null>(null);
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -145,6 +149,29 @@ export function ImportContractWizard({
     }
   }
 
+  async function loadSamplePair(sample: SampleImportFile) {
+    setLoadingSampleId(sample.id);
+    setParseError(null);
+    try {
+      const [docxRes, scanRes] = await Promise.all([fetch(sample.docxUrl), fetch(sample.scanUrl)]);
+      if (!docxRes.ok || !scanRes.ok) {
+        setParseError("Không tải được tệp mẫu từ hệ thống. Thử lại.");
+        return;
+      }
+      const [docxBlob, scanBlob] = await Promise.all([docxRes.blob(), scanRes.blob()]);
+      const wordFile = new File([docxBlob], sample.docxName, {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      const pdfFile = new File([scanBlob], sample.scanName, { type: "application/pdf" });
+      setScanFile(pdfFile);
+      await analyzeWord(wordFile);
+    } catch {
+      setParseError("Mất kết nối khi nạp tệp mẫu. Thử lại.");
+    } finally {
+      setLoadingSampleId(null);
+    }
+  }
+
   async function submitImport(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!parsed) return;
@@ -209,6 +236,40 @@ export function ImportContractWizard({
             </p>
           )}
         </div>
+
+        {samples.length > 0 && (
+          <div className="mt-4 rounded-md border bg-muted/30 p-3" data-testid="tep-mau-nhap-nhanh">
+            <p className="text-xs font-medium text-muted-foreground">Tệp hợp đồng mẫu thực tế để thử ngay</p>
+            <div className="mt-2 grid gap-2.5 md:grid-cols-2">
+              {samples.map((s) => (
+                <div key={s.id} className="flex flex-col justify-between gap-2 rounded-md border bg-card p-3">
+                  <div>
+                    <p className="text-sm font-medium">{s.label}</p>
+                    <p className="text-xs text-muted-foreground">{s.description}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={analyzing || submitting || loadingSampleId !== null}
+                      onClick={() => void loadSamplePair(s)}
+                    >
+                      {loadingSampleId === s.id && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+                      Nạp thử Word + scan
+                    </Button>
+                    <a href={s.docxUrl} download={s.docxName} className="text-xs font-medium text-accent-foreground underline">
+                      Tải .docx
+                    </a>
+                    <a href={s.scanUrl} download={s.scanName} className="text-xs font-medium text-accent-foreground underline">
+                      Tải PDF scan
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </SectionCard>
 
       {parsed && (
@@ -359,6 +420,14 @@ export function ImportContractWizard({
                   accept=".pdf,.jpg,.jpeg,.png"
                   onChange={(e) => setScanFile(e.currentTarget.files?.[0] ?? null)}
                 />
+                {scanFile && (
+                  <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>Đang đính kèm: <span className="font-mono text-foreground">{scanFile.name}</span></span>
+                    <button type="button" className="underline hover:text-foreground" onClick={() => setScanFile(null)}>
+                      Bỏ tệp scan
+                    </button>
+                  </p>
+                )}
               </Field>
 
               {submitError && (
