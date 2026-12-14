@@ -16,7 +16,7 @@ export default async function EmployeesPage() {
   return (
     <>
       <PageHeader title="Hồ sơ nhân sự" description="Danh sách nhân viên trong phạm vi đang chọn."
-        actions={canWrite ? <Button asChild><Link href="/nhan-su/moi"><Plus aria-hidden className="size-4" />Tạo hồ sơ</Link></Button> : undefined} />
+        actions={canWrite ? <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href="/nhan-su/nhap-excel">Nhập từ Excel</Link></Button><Button asChild><Link href="/nhan-su/moi"><Plus aria-hidden className="size-4" />Tạo hồ sơ</Link></Button></div> : undefined} />
       <EmployeeTable rows={rows} canExport={can(ctx.user, "profile.export")} canWrite={canWrite} />
     </>
   );

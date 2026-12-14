@@ -1,6 +1,6 @@
 import { can, inScope } from "@/lib/domain/permissions";
 import { staffingSchema, shiftAssignmentSchema } from "@/lib/domain/dot3-schemas";
-import { canPublish, employeeScheduleErrors, rankReplacements, replacementOverdue, rosterIssues, type PlannedShift, type ReplacementCandidate, type RosterIssue } from "@/lib/domain/shift";
+import { canPublish, employeeScheduleErrors, NORMAL_WEEK_HOURS, rankReplacements, replacementOverdue, rosterIssues, type PlannedShift, type ReplacementCandidate, type RosterIssue } from "@/lib/domain/shift";
 import { addDays, isRealDate, toIsoVn, toVnDate, vnDateTime, weekStartOf } from "@/lib/domain/time";
 import type { ID, ISODate, Roster, RosterStatus, ShiftAssignment, ShiftTemplate } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
@@ -257,6 +257,78 @@ export function copyPreviousWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
   }
   recordAudit(db, { userId: ctx.user.id, action: "roster.copy", entityType: "roster", entityId: roster.data.id, summary: `Sao chép ${copied} ca từ tuần trước`, before: null, after: { copied, skipped } });
   return { ok: true, data: { copied, skipped } };
+}
+
+/** Xếp ca tự động toàn tuần (R8): điền các ô còn thiếu theo định biên, ưu tiên nhân viên thuộc mục tiêu, tôn trọng giờ nghỉ và cân bằng giờ tuần */
+export function autoScheduleWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): ActionResult<{ assigned: number; unfilled: number }> {
+  requirePerm(ctx, "shift.manage");
+  assertWeekStart(weekStart);
+  const site = assertSiteInScope(ctx, siteId);
+  const roster = editableRoster(ctx, siteId, weekStart);
+  if (!roster.ok) return roster;
+
+  const { db } = ctx;
+  const today = toVnDate(ctx.now);
+  const days = Array.from({ length: 7 }, (_, d) => addDays(weekStart, d));
+  const current = db.shiftAssignments.filter((a) => a.rosterId === roster.data.id && a.status === "planned");
+  const gaps = computeWeekGaps(db, siteId, days, current)
+    .filter((g) => g.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || (templateOf(db, a.templateId)?.startTime ?? "").localeCompare(templateOf(db, b.templateId)?.startTime ?? ""));
+
+  if (gaps.length === 0) return { ok: false, error: "Tuần này đã đủ quân số theo định biên." };
+
+  const members = new Set(db.assignments.filter((a) => a.siteId === siteId && a.startDate <= days[6]! && (a.endDate === null || a.endDate >= weekStart)).map((a) => a.employeeId));
+  const candidates = db.employees.filter((e) => e.branchId === site.branchId && e.status === "active");
+  const weekMinutesOf = (empId: ID) =>
+    db.shiftAssignments
+      .filter((a) => a.employeeId === empId && a.status === "planned" && a.shiftDate >= weekStart && a.shiftDate <= days[6]!)
+      .reduce((n, a) => n + (Date.parse(a.plannedEnd) - Date.parse(a.plannedStart)) / 60_000 - a.breakMinutes, 0);
+
+  let assigned = 0;
+  let unfilled = 0;
+  let seq = 0;
+  for (const g of gaps) {
+    const times = plannedTimes(db, g.templateId, g.date);
+    const shiftMin = (times.end.getTime() - times.start.getTime()) / 60_000 - times.breakMinutes;
+    for (let k = 0; k < g.missing; k++) {
+      const ranked = [...candidates].sort((a, b) => {
+        const minA = weekMinutesOf(a.id);
+        const minB = weekMinutesOf(b.id);
+        const underA = Number(minA + shiftMin <= NORMAL_WEEK_HOURS * 60);
+        const underB = Number(minB + shiftMin <= NORMAL_WEEK_HOURS * 60);
+        return underB - underA || Number(members.has(b.id)) - Number(members.has(a.id)) || minA - minB || a.code.localeCompare(b.code);
+      });
+      let picked: (typeof candidates)[number] | null = null;
+      for (const emp of ranked) {
+        if (db.shiftAssignments.some((a) => a.rosterId === roster.data.id && a.employeeId === emp.id && a.shiftDate === g.date && a.shiftTemplateId === g.templateId && a.status === "planned")) {
+          continue;
+        }
+        const trial: PlannedShift = { id: `auto-${++seq}`, employeeId: emp.id, siteId, shiftDate: g.date, templateId: g.templateId, start: times.start, end: times.end, breakMinutes: times.breakMinutes };
+        if (blockingIssuesForTrial(db, trial).length > 0) continue;
+        picked = emp;
+        break;
+      }
+      if (!picked) {
+        unfilled++;
+        continue;
+      }
+      db.shiftAssignments.push(newAssignment(db, roster.data, { employeeId: picked.id, shiftTemplateId: g.templateId, shiftDate: g.date, note: "Xếp tự động", source: "auto" }));
+      assigned++;
+    }
+  }
+
+  if (assigned > 0) {
+    recordAudit(db, {
+      userId: ctx.user.id,
+      action: "roster.auto_schedule",
+      entityType: "roster",
+      entityId: roster.data.id,
+      summary: `Xếp ca tự động tuần ${weekStart}: ${assigned} ca${unfilled ? `, còn thiếu ${unfilled}` : ""}`,
+      before: null,
+      after: { assigned, unfilled },
+    });
+  }
+  return { ok: true, data: { assigned, unfilled } };
 }
 
 export function publishRoster(ctx: Ctx, rosterId: ID, opts: { acceptWarnings: boolean }): ActionResult<Roster> {

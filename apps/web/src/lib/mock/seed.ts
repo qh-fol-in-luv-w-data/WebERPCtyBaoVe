@@ -68,7 +68,7 @@ export function createSeedData(opts: { seed?: number; now: Date }): Db {
     outbox: [],
     shiftTemplates: [], staffing: [], rosters: [], shiftAssignments: [], leaveRequests: [], swapRequests: [], holidays: [], attendance: [],
     payRates: [], payFormulas: [], payComponents: [], payrollPeriods: [], payrollAdjustments: [], payslips: [],
-    serviceContracts: [], contractDocuments: [], contractTemplates: [], contractReminders: [], contractFiles: {},
+    serviceContracts: [], contractDocuments: [], contractTemplates: [], contractReminders: [], contractFiles: {}, userPasswords: {},
     settings: { company: { ...COMPANY, defaultGraceMinutes: 10 } },
   };
   // Kết quả khóa học của Đợt 1: vẫn sinh ở đây (giữ nguyên thứ tự gọi RNG), seedDot2 chuyển thành CourseEnrollment (Q14)

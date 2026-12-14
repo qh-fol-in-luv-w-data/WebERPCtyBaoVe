@@ -166,8 +166,14 @@ ${p(r("Tổng giá trị hợp đồng: 850.000.000 đ."))}
   await expect(page.getByTestId("trinh-xem-scan")).toBeVisible();
   await page.goBack();
 
-  // Mở văn bản Word → bật đối chiếu song song với bản scan
+  // Mở văn bản Word → kiểm nút Tải Word (.docx) → bật đối chiếu song song với bản scan
   await page.getByRole("link", { name: "Hợp đồng chính · v1" }).click();
+  const docxHref = await page.getByRole("link", { name: "Tải Word (.docx)" }).getAttribute("href");
+  expect(docxHref).toMatch(/^\/api\/hop-dong\/van-ban\/.*\/docx$/);
+  const resDocx = await page.request.get(docxHref!);
+  expect(resDocx.status()).toBe(200);
+  expect((await resDocx.body()).subarray(0, 2).toString("ascii")).toBe("PK");
+
   await expect(page.getByTestId("thong-tin-trich-xuat")).toContainText("88/2025/HĐDV");
   await page.getByRole("button", { name: "Đối chiếu bản scan" }).click();
   await expect(page.getByTestId("khung-doi-chieu")).toBeVisible();
@@ -177,4 +183,14 @@ ${p(r("Tổng giá trị hợp đồng: 850.000.000 đ."))}
   await loginAs(page, U.hr);
   const denied = await page.request.get(scanHref!);
   expect(denied.status()).toBe(403);
+});
+
+test("nạp thử 1 chạm mẫu Word + scan trên /hop-dong/nhap tự điền thông tin HĐ 19/2025/HĐDV", async ({ page }) => {
+  await loginAs(page, U.managerHn);
+  await page.goto("/hop-dong/nhap");
+  await page.getByTestId("tep-mau-nhap-nhanh").getByRole("button", { name: "Nạp thử Word + scan" }).first().click();
+  await expect(page.getByTestId("tom-tat-trich-xuat")).toContainText("19/2025/HĐDV");
+  await expect(page.getByLabel("Số hợp đồng")).toHaveValue("19/2025/HĐDV");
+  await expect(page.getByLabel("Giá trị (đồng)")).toHaveValue("1140000000");
+  await expect(page.getByText("hd-dich-vu-bao-ve-an-phu-2025-scan.pdf")).toBeVisible();
 });

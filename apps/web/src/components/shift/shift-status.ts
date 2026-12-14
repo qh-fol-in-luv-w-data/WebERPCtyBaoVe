@@ -15,7 +15,7 @@ export const SWAP_STATUS_META: Record<SwapStatus, ChipMeta> = {
   pending: { label: "Chờ người nhận", tone: "late" }, accepted: { label: "Chờ duyệt", tone: "pending-sync" }, approved: { label: "Đã duyệt", tone: "on-time" },
   rejected: { label: "Từ chối", tone: "missed" }, cancelled: { label: "Đã hủy", tone: "upcoming" },
 };
-export const SOURCE_LABEL = { manual: "", copied: "", replacement: "Thay ca", swap: "Đổi ca" } as const;
+export const SOURCE_LABEL = { manual: "", copied: "", replacement: "Thay ca", swap: "Đổi ca", auto: "Tự động" } as const;
 
 const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 /** "T2 14/12" */

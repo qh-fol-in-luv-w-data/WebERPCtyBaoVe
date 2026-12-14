@@ -12,7 +12,7 @@ import { guardPage } from "@/lib/data/page-guard";
 import { getRosterWeek } from "@/lib/data/rosters";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
 import { addDays, toIsoVn } from "@/lib/domain/time";
-import { CopyWeekButton, PublishButton, RosterEditor, StaffingDialog, StaffingRowActions } from "./roster-editor";
+import { AutoScheduleButton, CopyWeekButton, PublishButton, RosterEditor, StaffingDialog, StaffingRowActions } from "./roster-editor";
 
 export const metadata = { title: "Lịch trực tuần" };
 
@@ -27,6 +27,7 @@ export default async function RosterWeekPage({ params, searchParams }: { params:
   const warnings = d.issues.filter((i) => i.severity === "warning").map((i) => i.message);
   const canPublish = d.editable && d.roster !== null && d.assignments.length > 0;
   const canCopy = d.editable && d.assignments.length === 0 && d.previousWeekShifts > 0;
+  const futureGaps = d.gaps.filter((g) => g.date >= d.today).reduce((n, g) => n + g.missing, 0);
   const weekHref = (n: number) => `/phan-ca/${d.siteId}/${addDays(d.weekStart, 7 * n)}${view === "danh-sach" ? "?dang=danh-sach" : ""}`;
   return (
     <>
@@ -36,6 +37,7 @@ export default async function RosterWeekPage({ params, searchParams }: { params:
           <Button asChild variant="ghost" size="icon" aria-label="Tuần trước"><Link href={weekHref(-1)}><ChevronLeft aria-hidden className="size-4" /></Link></Button>
           <Button asChild variant="ghost" size="icon" aria-label="Tuần sau"><Link href={weekHref(1)}><ChevronRight aria-hidden className="size-4" /></Link></Button>
           {canCopy && <CopyWeekButton siteId={d.siteId} weekStart={d.weekStart} count={d.previousWeekShifts} />}
+          {d.editable && futureGaps > 0 && <AutoScheduleButton siteId={d.siteId} weekStart={d.weekStart} gapCount={futureGaps} />}
           {canPublish && <PublishButton rosterId={d.roster!.id} errors={errors} warnings={warnings} />}
         </>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

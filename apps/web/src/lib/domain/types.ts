@@ -165,7 +165,7 @@ export interface ShiftTemplate { id: ID; code: string; name: string; startTime: 
 export interface StaffingRequirement { id: ID; siteId: ID; shiftTemplateId: ID; daysOfWeek: number[]; headcount: number; effectiveFrom: ISODate; effectiveTo: ISODate | null }
 export type RosterStatus = "draft" | "published";
 export interface Roster { id: ID; siteId: ID; weekStart: ISODate; status: RosterStatus; createdBy: ID; createdAt: ISODateTime; publishedBy: ID | null; publishedAt: ISODateTime | null }
-export type AssignmentSource = "manual" | "copied" | "replacement" | "swap";
+export type AssignmentSource = "manual" | "copied" | "replacement" | "swap" | "auto";
 export type AssignmentStatus = "planned" | "absent" | "replaced";
 export interface ShiftAssignment {
   id: ID; rosterId: ID; siteId: ID; employeeId: ID; shiftTemplateId: ID; shiftDate: ISODate;

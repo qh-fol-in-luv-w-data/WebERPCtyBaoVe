@@ -35,6 +35,7 @@ export interface Db {
   payrollAdjustments: PayrollAdjustment[]; payslips: Payslip[];
   serviceContracts: ServiceContract[]; contractDocuments: ContractDocument[]; contractTemplates: ContractTemplate[]; contractReminders: ContractReminder[];
   contractFiles: Record<string, StoredContractFile>;
+  userPasswords: Record<string, string>;
   settings: { company: CompanySettings };
 }
 

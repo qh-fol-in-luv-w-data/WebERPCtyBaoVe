@@ -1,9 +1,10 @@
 import { EDUCATION_LABEL } from "@/lib/domain/employee";
 import { maskIdNumber, maskSensitive } from "@/lib/domain/employee-schema";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, formatVnd } from "@/lib/domain/format";
+import { pickRate } from "@/lib/domain/payroll";
 import { can, inScope } from "@/lib/domain/permissions";
 import type { ID } from "@/lib/domain/types";
-import { toVnDate } from "@/lib/domain/time";
+import { diffDays, toVnDate } from "@/lib/domain/time";
 import { recordAudit } from "./audit";
 import { ForbiddenError } from "./errors";
 import { requirePerm } from "./guards";
@@ -41,6 +42,13 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
   const { db } = ctx;
   if (filter.branchId && !laborBookBranchOptions(ctx).some((b) => b.value === filter.branchId)) throw new ForbiddenError();
   const sensitive = can(ctx.user, "employee.read_sensitive");
+  const canPay = can(ctx.user, "payroll.read");
+  const canAtt = can(ctx.user, "attendance.read");
+  const today = toVnDate(ctx.now);
+  const year = today.slice(0, 4);
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const lockedPeriods = new Map(db.payrollPeriods.filter((p) => p.status === "locked").map((p) => [p.id, p]));
   // Sổ lao động là sổ của đơn vị: lấy theo chi nhánh của hồ sơ (kể cả người đã nghỉ, không còn điều động), giới hạn bởi phạm vi tài khoản
   const allowed = new Set(laborBookBranchOptions(ctx).map((b) => b.value));
   return db.employees
@@ -51,6 +59,41 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
       const contract = db.laborContracts.filter((c) => c.employeeId === e.id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
       const courses = courseResultsOf(db, e.id).filter((c) => c.completedAt);
       const disciplines = db.conduct.filter((c) => c.employeeId === e.id && c.kind === "discipline");
+
+      let salaryCell = NO_DATA;
+      let raiseCell = NO_DATA;
+      if (canPay) {
+        const rate = pickRate(db.payRates, e, today);
+        const slip = db.payslips
+          .filter((s) => s.employeeId === e.id && lockedPeriods.has(s.periodId))
+          .sort((a, b) => lockedPeriods.get(b.periodId)!.code.localeCompare(lockedPeriods.get(a.periodId)!.code))[0];
+        if (rate || slip) {
+          salaryCell = [
+            rate ? `${formatVnd(rate.hourlyRateVnd)}/giờ` : "",
+            slip ? `kỳ ${lockedPeriods.get(slip.periodId)!.code}: ${formatVnd(slip.netVnd)}` : "",
+          ].filter(Boolean).join(" · ");
+        }
+        const empRates = db.payRates.filter((r) => r.employeeId === e.id).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+        if (empRates.length > 0) raiseCell = empRates.map((r) => `${formatDate(r.effectiveFrom)}: ${formatVnd(r.hourlyRateVnd)}/giờ`).join(" → ");
+      }
+
+      let leaveCell = NO_DATA;
+      let overtimeCell = NO_DATA;
+      if (canAtt) {
+        let leaveDays = 0;
+        for (const l of db.leaveRequests) {
+          if (l.employeeId !== e.id || l.status !== "approved") continue;
+          const s = l.startDate > yearStart ? l.startDate : yearStart;
+          const en = l.endDate < yearEnd ? l.endDate : yearEnd;
+          if (s <= en) leaveDays += diffDays(s, en) + 1;
+        }
+        leaveCell = `${leaveDays} ngày`;
+        const otMin = db.attendance
+          .filter((r) => r.employeeId === e.id && r.status !== "rejected" && r.workDate.startsWith(year))
+          .reduce((sum, r) => sum + r.minutes.overtime, 0);
+        overtimeCell = `${(otMin / 60).toFixed(1).replace(/\.0$/, "").replace(".", ",")} giờ`;
+      }
+
       return {
         employeeId: e.id,
         cells: [
@@ -62,7 +105,7 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
           contract ? `${LABOR_TYPE[contract.laborType]} số ${sensitive ? contract.contractNo : maskSensitive(contract.contractNo)}` : NO_DATA,
           formatDate(e.hireDate),
           e.socialInsuranceNo ? `Có – mã số ${sensitive ? e.socialInsuranceNo : maskSensitive(e.socialInsuranceNo)}` : "Chưa tham gia",
-          NO_DATA, NO_DATA, NO_DATA, NO_DATA,
+          salaryCell, raiseCell, leaveCell, overtimeCell,
           courses.length ? courses.map((c) => `${c.courseName} (${formatDate(c.completedAt!)})`).join("; ") : NO_DATA,
           disciplines.length ? disciplines.map((d) => `${d.title} (${formatDate(d.eventDate)}${d.decisionNo ? `, QĐ ${d.decisionNo}` : ""})`).join("; ") : "Không",
           NO_DATA,

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { withCtx } from "@/lib/data/action";
 import type { ActionResult } from "@/lib/data/errors";
-import { assignReplacement, copyPreviousWeek, deleteStaffing, endStaffing, markAbsent, publishRoster, removeAssignment, replacementCandidates, saveAssignment, saveStaffing } from "@/lib/data/rosters";
+import { assignReplacement, autoScheduleWeek, copyPreviousWeek, deleteStaffing, endStaffing, markAbsent, publishRoster, removeAssignment, replacementCandidates, saveAssignment, saveStaffing } from "@/lib/data/rosters";
 import { decideLeave, decideSwap } from "@/lib/data/shift-requests";
 import type { ReplacementCandidate } from "@/lib/domain/shift";
 
@@ -20,6 +20,9 @@ export async function removeAssignmentAction(id: string) {
 }
 export async function copyPreviousWeekAction(siteId: string, weekStart: string) {
   return done(await withCtx((ctx) => copyPreviousWeek(ctx, siteId, weekStart)));
+}
+export async function autoScheduleWeekAction(siteId: string, weekStart: string) {
+  return done(await withCtx((ctx) => autoScheduleWeek(ctx, siteId, weekStart)));
 }
 export async function publishRosterAction(rosterId: string, acceptWarnings: boolean) {
   return done(await withCtx((ctx) => publishRoster(ctx, rosterId, { acceptWarnings })));

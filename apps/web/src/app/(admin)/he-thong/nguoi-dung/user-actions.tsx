@@ -1,9 +1,9 @@
 "use client";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Lock, LockOpen, Pencil, Plus } from "lucide-react";
+import { KeyRound, Loader2, Lock, LockOpen, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Field } from "@/components/patterns/field";
@@ -12,10 +12,11 @@ import { useFormHost } from "@/components/patterns/form-host";
 import { applyServerErrors, selectClass } from "@/components/patterns/schema-form";
 import { useUnsavedWarning } from "@/components/patterns/use-unsaved-warning";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { userSchema } from "@/lib/domain/dot3-schemas";
 import type { RoleCode } from "@/lib/domain/types";
-import { createUserAction, setUserLockedAction, updateUserAction } from "../actions";
+import { createUserAction, resetUserPasswordAction, setUserLockedAction, updateUserAction } from "../actions";
 
 type Opt = { value: string; label: string };
 export interface UserFormProps {
@@ -120,5 +121,58 @@ export function LockButton({ id, username, locked, block }: { id: string; userna
   return (
     <ConfirmDialog title={`Khóa tài khoản ${username}?`} description="Người này bị đưa về trang đăng nhập ở thao tác kế tiếp và không đăng nhập lại được cho tới khi mở khóa." confirmLabel="Khóa" destructive
       trigger={<Button variant="outline" disabled={pending}><Lock aria-hidden className="size-4" />Khóa tài khoản</Button>} onConfirm={() => run(true)} />
+  );
+}
+
+export function ResetPasswordDialog({ id, username }: { id: string; username: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    start(async () => {
+      const res = await resetUserPasswordAction(id, { newPassword });
+      if (!res.ok) {
+        setError(res.fieldErrors?.newPassword ?? res.error);
+        return;
+      }
+      toast.success(`Đã đặt lại mật khẩu cho ${username}`);
+      setNewPassword("");
+      setError(null);
+      setOpen(false);
+      router.refresh();
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setNewPassword(""); setError(null); } }}>
+      <DialogTrigger asChild>
+        <Button variant="outline"><KeyRound aria-hidden className="size-4" />Đặt lại mật khẩu</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Đặt lại mật khẩu cho {username}</DialogTitle>
+          <DialogDescription>Nhập mật khẩu mới (tối thiểu 8 ký tự). Tài khoản sẽ đăng nhập bằng mật khẩu này ở lần kế tiếp.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <Field label="Mật khẩu mới" htmlFor={`reset-pw-${id}`} required error={error ?? undefined}>
+            <Input
+              id={`reset-pw-${id}`}
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => { setNewPassword(e.target.value); setError(null); }}
+            />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={pending}>{pending && <Loader2 aria-hidden className="size-4 animate-spin" />}Lưu mật khẩu mới</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

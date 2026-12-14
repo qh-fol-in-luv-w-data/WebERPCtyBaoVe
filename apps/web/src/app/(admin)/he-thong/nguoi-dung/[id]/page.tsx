@@ -9,7 +9,7 @@ import { getUser, userFormOptions } from "@/lib/data/users";
 import { formatDateTime } from "@/lib/domain/format";
 import { scopeKey } from "@/lib/domain/permissions";
 import { USER_STATUS_META, userFormProps } from "../../user-options";
-import { LockButton, UserDialog } from "../user-actions";
+import { LockButton, ResetPasswordDialog, UserDialog } from "../user-actions";
 
 export const metadata = { title: "Tài khoản" };
 
@@ -24,6 +24,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
         actions={<div className="flex flex-wrap items-start gap-2">
           <UserDialog id={u.id} opts={userFormProps(userFormOptions(ctx, u.id))}
             defaults={{ username: u.username, displayName: u.displayName, role: u.role, scopeKey: scopeKey(u.scope), employeeId: u.employeeId ?? "" }} />
+          <ResetPasswordDialog id={u.id} username={u.username} />
           <LockButton id={u.id} username={u.username} locked={u.status === "locked"} block={d.can.lockBlock} />
         </div>} />
       <p><Link className="text-sm text-accent-foreground hover:underline" href="/he-thong/nguoi-dung">← Danh sách người dùng</Link></p>

@@ -2,8 +2,9 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { RoleCode } from "@/lib/domain/types";
+import { withCtx } from "@/lib/data/action";
 import { SCOPE_COOKIE, SESSION_COOKIE } from "@/lib/data/session";
-import { signInWithCredentials } from "@/lib/data/auth";
+import { changeOwnPassword, signInWithCredentials } from "@/lib/data/auth";
 import { getDb, getNow } from "@/lib/mock/store";
 
 export async function homeFor(role: RoleCode): Promise<string> {
@@ -30,4 +31,8 @@ export async function logout() {
   jar.delete(SESSION_COOKIE);
   jar.delete(SCOPE_COOKIE);
   redirect("/dang-nhap");
+}
+
+export async function changeOwnPasswordAction(values: Record<string, unknown>) {
+  return withCtx((ctx) => changeOwnPassword(ctx, values));
 }

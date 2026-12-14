@@ -95,7 +95,7 @@ export function ShiftDetailSheet({ shift, open, onOpenChange, draft, canEdit, ca
             <StatusChip {...ASSIGNMENT_STATUS_META[shift.status]} size="lg" detail={shift.overdue ? "quá 24 giờ" : undefined} />
             <DefinitionList items={[
               { label: "Ca", value: `${shift.templateName} (${shift.timeLabel})` },
-              { label: "Nguồn", value: { manual: "Xếp tay", copied: "Chép từ tuần trước", replacement: "Ca thay người", swap: "Đổi ca (nhận ca nhường)" }[shift.source] },
+              { label: "Nguồn", value: { manual: "Xếp tay", copied: "Chép từ tuần trước", replacement: "Ca thay người", swap: "Đổi ca (nhận ca nhường)", auto: "Xếp tự động" }[shift.source] },
               ...(shift.absentAt ? [{ label: "Đánh vắng lúc", value: formatDateTime(shift.absentAt) }] : []),
               ...(shift.replacedByName ? [{ label: "Người thay", value: shift.replacedByName }] : []),
               ...(shift.note ? [{ label: "Ghi chú", value: shift.note }] : []),

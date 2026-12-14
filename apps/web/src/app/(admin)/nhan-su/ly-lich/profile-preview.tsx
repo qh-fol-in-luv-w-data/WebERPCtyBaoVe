@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Printer } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +20,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 const none = <p className="text-sm text-muted-foreground">Không có.</p>;
 
 export function ProfilePreview({ sheets, targets, preparedBy, today, companyName }: { sheets: ProfileSheet[]; targets: ExportTarget[]; preparedBy: string; today: string; companyName: string }) {
+  const router = useRouter();
   const [hidden, setHidden] = useState<ProfileGroupKey[]>([]);
   const [showId, setShowId] = useState(false);
   const [customerId, setCustomerId] = useState("");
@@ -34,6 +36,32 @@ export function ProfilePreview({ sheets, targets, preparedBy, today, companyName
     setErrors({});
     toast.success(`Đã ghi nhận xuất lý lịch cho ${target?.customerName ?? ""}`);
     window.print();
+  });
+
+  const exportDocx = () => start(async () => {
+    const res = await fetch("/api/nhan-su/ly-lich/docx", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeIds: sheets.map((s) => s.employeeId), customerId, projectId, hiddenGroups: hidden, showIdNumber: showId }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({ error: "Không xuất được tệp Word." }))) as { error?: string; fieldErrors?: Record<string, string> };
+      setErrors(err.fieldErrors ?? {});
+      if (!err.fieldErrors) toast.error(err.error ?? "Không xuất được tệp Word.");
+      return;
+    }
+    setErrors({});
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ly-lich-nhan-su-${today}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Đã xuất Word lý lịch cho ${target?.customerName ?? ""}`);
+    router.refresh();
   });
 
   return (
@@ -68,7 +96,8 @@ export function ProfilePreview({ sheets, targets, preparedBy, today, companyName
           </div>
           <p className="text-xs text-muted-foreground">Việc ghi CCCD và kỷ luật lên phiếu gửi KH đang chờ pháp chế xác nhận (câu B4, B5).</p>
           <Button className="w-full" onClick={submit} disabled={pending}><Printer aria-hidden className="size-4" />Ghi nhận và in</Button>
-          <p className="text-xs text-muted-foreground">Trong hộp thoại in, chọn “Lưu thành PDF” để có tệp gửi khách hàng.</p>
+          <Button type="button" variant="outline" className="w-full" onClick={exportDocx} disabled={pending}><Download aria-hidden className="size-4" />Tải Word (.docx)</Button>
+          <p className="text-xs text-muted-foreground">Trong hộp thoại in, chọn “Lưu thành PDF” hoặc tải tệp Word để chỉnh theo mẫu khách hàng.</p>
         </div>
       </aside>
       <div className="space-y-6">

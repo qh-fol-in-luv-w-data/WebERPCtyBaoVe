@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, Copy, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -18,7 +18,7 @@ import { RosterList } from "@/components/shift/roster-list";
 import { DOW_OPTIONS } from "@/components/shift/shift-status";
 import type { AssignmentView, RosterWeekDetail } from "@/lib/data/rosters";
 import {
-  assignReplacementAction, copyPreviousWeekAction, deleteStaffingAction, endStaffingAction, markAbsentAction, publishRosterAction, removeAssignmentAction, replacementCandidatesAction, saveAssignmentAction, saveStaffingAction,
+  assignReplacementAction, autoScheduleWeekAction, copyPreviousWeekAction, deleteStaffingAction, endStaffingAction, markAbsentAction, publishRosterAction, removeAssignmentAction, replacementCandidatesAction, saveAssignmentAction, saveStaffingAction,
 } from "../../actions";
 
 const SHIFT_ACTIONS: ShiftActions = { remove: removeAssignmentAction, markAbsent: markAbsentAction, candidates: replacementCandidatesAction, assign: assignReplacementAction };
@@ -72,6 +72,19 @@ export function CopyWeekButton({ siteId, weekStart, count }: { siteId: string; w
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(`Đã chép ${res.data.copied} ca${res.data.skipped ? `, bỏ ${res.data.skipped} ca của người đã nghỉ việc` : ""}`); router.refresh();
     })}><Copy aria-hidden className="size-4" />Sao chép tuần trước ({count} ca)</Button>
+  );
+}
+
+export function AutoScheduleButton({ siteId, weekStart, gapCount }: { siteId: string; weekStart: string; gapCount: number }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button variant="outline" disabled={pending} onClick={() => start(async () => {
+      const res = await autoScheduleWeekAction(siteId, weekStart);
+      if (!res.ok) { toast.error(res.error); return; }
+      toast.success(`Đã xếp tự động ${res.data.assigned} ca${res.data.unfilled ? `, còn thiếu ${res.data.unfilled} vị trí chưa đủ điều kiện` : ""}`);
+      router.refresh();
+    })}><Sparkles aria-hidden className="size-4" />Xếp ca tự động ({gapCount})</Button>
   );
 }
 

@@ -1,11 +1,6 @@
-import { deflateRawSync } from "node:zlib";
+import { buildValidDocx, type DocxBlock, type DocxRun } from "../domain/ooxml";
 
-export type DocxRun = { text: string; bold?: boolean; italic?: boolean };
-export type DocxBlock =
-  | { type: "h"; level: 1 | 2 | 3; text: string }
-  | { type: "p"; runs: DocxRun[] }
-  | { type: "bullet"; text: string; level?: number }
-  | { type: "table"; head: string[]; rows: string[][] };
+export { buildValidDocx, type DocxBlock, type DocxRun };
 
 export interface LegacyServiceDocxSpec {
   contractNo: string;
@@ -249,152 +244,11 @@ Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau,
 | *(Ký, ghi rõ họ tên và đóng dấu)* | *(Ký, ghi rõ họ tên)* |
 `;
 
-// ===== Bộ đóng gói .docx chuẩn OOXML (ZIP + IEEE CRC-32) =====
 
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[i] = c >>> 0;
-  }
-  return t;
-})();
 
-function crc32(buf: Buffer): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]!) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
 
-function buildZipWithCrc(entries: Record<string, string>): Buffer {
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
 
-  for (const [name, content] of Object.entries(entries)) {
-    const raw = Buffer.from(content, "utf8");
-    const compressed = deflateRawSync(raw);
-    const fn = Buffer.from(name, "utf8");
-    const crc = crc32(raw);
 
-    const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0);
-    lh.writeUInt16LE(20, 4);
-    lh.writeUInt16LE(8, 8);
-    lh.writeUInt32LE(crc, 14);
-    lh.writeUInt32LE(compressed.length, 18);
-    lh.writeUInt32LE(raw.length, 22);
-    lh.writeUInt16LE(fn.length, 26);
-
-    const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0);
-    ch.writeUInt16LE(20, 4);
-    ch.writeUInt16LE(20, 6);
-    ch.writeUInt16LE(8, 10);
-    ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(compressed.length, 20);
-    ch.writeUInt32LE(raw.length, 24);
-    ch.writeUInt16LE(fn.length, 28);
-    ch.writeUInt32LE(offset, 42);
-
-    locals.push(lh, fn, compressed);
-    centrals.push(ch, fn);
-    offset += 30 + fn.length + compressed.length;
-  }
-
-  const cd = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(centrals.length / 2, 8);
-  end.writeUInt16LE(centrals.length / 2, 10);
-  end.writeUInt32LE(cd.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, cd, end]);
-}
-
-const escapeXml = (s: string) =>
-  s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
-const xmlRun = (run: DocxRun) => {
-  const rpr = `${run.bold ? "<w:b/>" : ""}${run.italic ? "<w:i/>" : ""}`;
-  return `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(run.text)}</w:t></w:r>`;
-};
-
-const xmlPara = (runs: DocxRun[], ppr = "") =>
-  `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${runs.map(xmlRun).join("")}</w:p>`;
-
-const xmlTable = (head: string[], rows: string[][]) => {
-  const tr = (cells: string[], bold = false) =>
-    `<w:tr>${cells.map((c) => `<w:tc>${xmlPara([{ text: c, bold }])}</w:tc>`).join("")}</w:tr>`;
-  return `<w:tbl>${tr(head, true)}${rows.map((r) => tr(r)).join("")}</w:tbl>`;
-};
-
-const CONTENT_TYPES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-</Types>`;
-
-const ROOT_RELS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`;
-
-const DOC_RELS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`;
-
-const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
-  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
-  <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style>
-  <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/></w:style>
-</w:styles>`;
-
-/** Tạo tệp .docx hợp lệ chuẩn OOXML (mở được bằng Word/Pages/LibreOffice và docxToMarkdown) */
-export function buildValidDocx(blocks: DocxBlock[]): Buffer {
-  const body = blocks
-    .map((b) => {
-      switch (b.type) {
-        case "h":
-          return xmlPara([{ text: b.text, bold: true }], `<w:pStyle w:val="Heading${b.level}"/>`);
-        case "p":
-          return xmlPara(b.runs);
-        case "bullet":
-          return xmlPara(
-            [{ text: b.text }],
-            `<w:numPr><w:ilvl w:val="${b.level ?? 0}"/><w:numId w:val="1"/></w:numPr>`,
-          );
-        case "table":
-          return xmlTable(b.head, b.rows);
-      }
-    })
-    .join("\n");
-
-  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>
-${body}
-  </w:body>
-</w:document>`;
-
-  return buildZipWithCrc({
-    "[Content_Types].xml": CONTENT_TYPES_XML,
-    "_rels/.rels": ROOT_RELS_XML,
-    "word/_rels/document.xml.rels": DOC_RELS_XML,
-    "word/styles.xml": STYLES_XML,
-    "word/document.xml": documentXml,
-  });
-}
 
 // ===== Dựng .docx hợp đồng cũ (dịch vụ & lao động) =====
 

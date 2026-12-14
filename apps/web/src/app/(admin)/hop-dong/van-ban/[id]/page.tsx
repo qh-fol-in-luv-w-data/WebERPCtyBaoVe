@@ -30,6 +30,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       <PageHeader proposed title={`${doc.title} · v${doc.version}`} description={`${CONTRACT_TYPE_LABEL[d.contract.type]} ${d.contract.contractNo} · ${d.contract.partyName}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...DOC_STATUS_META[doc.status]} />
+          {doc.contentMarkdown !== null && <Button asChild variant="outline"><a href={`/api/hop-dong/van-ban/${doc.id}/docx`} download>Tải Word (.docx)</a></Button>}
           {d.can.print && <Button asChild variant="outline"><Link href={`/hop-dong/van-ban/${doc.id}/in`}>Bản in</Link></Button>}
           {d.can.editDraft && <Button asChild variant={d.can.approve && !d.can.approveBlock ? "outline" : "default"}><Link href={`/hop-dong/soan?sua=${doc.id}`}>Điền tiếp bản nháp</Link></Button>}
           {d.can.approve && !d.can.approveBlock && <ApproveDocumentButton id={doc.id} title={doc.title} />}
