@@ -1,13 +1,18 @@
 import Link from "next/link";
-import { Camera } from "lucide-react";
+import { Camera, ChevronRight } from "lucide-react";
 import { Countdown } from "@/components/mobile/countdown";
+import { ShiftNowCard } from "@/components/mobile/shift-now-card";
 import { TodoList } from "@/components/mobile/todo-list";
 import { StatusChip } from "@/components/patterns/status-chip";
+import { currentShiftFor } from "@/lib/data/attendance";
 import { getCtx } from "@/lib/data/context";
 import { guardToday } from "@/lib/data/guard";
 import { guardPage } from "@/lib/data/page-guard";
+import { myPayslips } from "@/lib/data/payslips";
 import { guardTodos } from "@/lib/data/todos";
 import { formatTime } from "@/lib/domain/format";
+import { can } from "@/lib/domain/permissions";
+import { checkInAction, checkOutAction } from "./lich-ca/actions";
 import { slotChip } from "./slot-chip";
 
 export const metadata = { title: "Hôm nay" };
@@ -22,6 +27,8 @@ export default async function TodayPage() {
   const first = t.open[0];
   // Đồng hồ phần đầu: tới hạn của ô đang mở sớm nhất, không có thì tới giờ mở ô kế tiếp
   const countdownTo = first?.dueAt ?? t.next?.opensAt;
+  const payslip = can(ctx.user, "payslip.self") ? myPayslips(ctx)[0] : undefined;
+  const cur = can(ctx.user, "attendance.self") ? currentShiftFor(ctx) : null;
   return (
     <>
       <div className="surface-frame space-y-1 p-4">
@@ -29,6 +36,12 @@ export default async function TodayPage() {
         <h1 className="text-xl font-bold">Hôm nay</h1>
         {countdownTo && <p className="text-base font-medium tabular-nums"><Countdown to={countdownTo} serverNow={serverNow} prefix="Còn" /></p>}
       </div>
+      {cur && (
+        <ShiftNowCard serverNow={serverNow} onCheckIn={checkInAction} onCheckOut={checkOutAction} shift={{
+          siteName: cur.siteName, shiftLabel: cur.shiftLabel, plannedStart: cur.assignment?.plannedStart ?? null, plannedEnd: cur.assignment?.plannedEnd ?? null,
+          checkInAt: cur.record?.checkInAt ?? null, canCheckIn: cur.canCheckIn, canCheckOut: cur.canCheckOut, reason: cur.reason,
+        }} />
+      )}
       {first && (
         <Link href={chupHref(first.slotId)}
           className="flex h-14 w-full items-center justify-center gap-2 rounded-md bg-primary text-base font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none">
@@ -69,7 +82,7 @@ export default async function TodayPage() {
       <section aria-labelledby="viec-can-lam" className="space-y-2">
         <h2 id="viec-can-lam" className="text-base font-semibold">Việc cần làm</h2>
         <TodoList todos={todos} />
-        <p className="text-sm text-muted-foreground">Vào/ra ca có ở đợt 3.</p>
+        {payslip && <Link href={`/m/phieu-luong/${payslip.id}`} className="surface-frame flex min-h-12 items-center justify-between px-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">Phiếu lương {payslip.periodCode.slice(5, 7)}/{payslip.periodCode.slice(0, 4)} đã có<ChevronRight aria-hidden className="size-4" /></Link>}
       </section>
     </>
   );
