@@ -19,10 +19,10 @@ export default async function ResponsePage({ params }: { params: Promise<{ id: s
   const ctx = await getCtx("survey.read");
   const d = guardPage(() => getResponse(ctx, decodeURIComponent(id)));
   const failed = d.answers.filter((a) => a.pass === false);
-  const header = <RecordHeader title={`Phản hồi khảo sát: ${d.projectName}`} subtitle={<><Link className="text-accent-foreground underline" href={`/khach-hang/${d.customerId}`}>{d.customerName}</Link> · {d.periodLabel}</>} chips={<StatusChip {...PASS_META[d.pass ? "pass" : "fail"]} />}
+  const header = <RecordHeader title={`Phản hồi khảo sát: ${d.projectName}`} subtitle={<>{d.canOpenCustomer ? <Link className="text-accent-foreground underline" href={`/khach-hang/${d.customerId}`}>{d.customerName}</Link> : d.customerName} · {d.periodLabel}</>} chips={<StatusChip {...PASS_META[d.pass ? "pass" : "fail"]} />}
     stats={[{ id: "nguoi", label: "Người trả lời", value: d.contactName }, { id: "luc", label: "Trả lời lúc", value: formatDateTime(d.submittedAt) }, { id: "khong-dat", label: "Câu không đạt", value: String(failed.length), tone: failed.length > 0 ? "danger" : "default", href: failed.length > 0 ? "#viec" : undefined }]} />;
   const content = (<>
-    <SectionCard id="tra-loi" title="Câu trả lời"><SimpleTable caption="Câu trả lời" columns={["Câu hỏi", "Mục tiêu", "Trả lời", "Vấn đề"]} empty="Không có câu trả lời." rows={d.answers.map((a) => ({ key: a.id, cells: [
+    <SectionCard id="tra-loi" title="Câu trả lời" description={d.hiddenAnswers > 0 ? `Không hiện ${d.hiddenAnswers} câu của mục tiêu ngoài phạm vi của bạn.` : undefined}><SimpleTable caption="Câu trả lời" columns={["Câu hỏi", "Mục tiêu", "Trả lời", "Vấn đề"]} empty="Không có câu trả lời." rows={d.answers.map((a) => ({ key: a.id, cells: [
       wrap(a.question), a.siteName ?? "Toàn dự án", a.pass !== null ? <StatusChip key="p" {...PASS_META[a.pass ? "pass" : "fail"]} /> : a.rating !== null ? `${a.rating}/5` : a.comment ? wrap(a.comment) : "—", a.questionType !== "text" && a.comment ? wrap(a.comment) : "—",
     ] }))} /></SectionCard>
     <SectionCard id="y-kien" title="Ý kiến chung"><p className="text-sm whitespace-pre-line">{d.generalComment || "Không có ý kiến."}</p></SectionCard>

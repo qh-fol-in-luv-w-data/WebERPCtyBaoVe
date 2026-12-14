@@ -52,39 +52,29 @@ test("nhân sự giao khóa → bảo vệ S04 thấy việc, học, trượt r�
   await expect(page.getByRole("row", { name: new RegExp(guard.fullName) })).toContainText("Đạt");
 });
 
-test("việc của sự cố chưa đóng → tự vào tồn đọng báo cáo tuần của chỉ huy → đóng ở đó → bảng việc và sự cố thấy Xong", async ({ page }) => {
-  // S01 không có sự cố mở trong seed nên chỉ huy báo một sự cố trước
+test("báo sự cố → việc tự sinh vào tồn đọng báo cáo tuần của chỉ huy → đóng ở đó → bảng việc và sự cố thấy Xong", async ({ page }) => {
+  // S01 không có sự cố mở trong seed nên chỉ huy báo một sự cố trước; việc khắc phục tự sinh cho chính chỉ huy (Q5)
   await loginAs(page, IDS.users.commanderS1);
   await page.goto("/su-co/moi");
   const next = page.getByRole("button", { name: "Tiếp tục" });
-  await page.getByLabel("Mục tiêu").selectOption(IDS.sites.s1);
-  await page.getByLabel("Giờ xảy ra").fill("20:15");
-  await next.click();
-  await page.getByLabel("Loại sự cố").selectOption("Mất trộm, mất tài sản");
+  await page.getByLabel("Loại sự cố").selectOption("Hư hỏng thiết bị");
   await page.getByLabel("Mức độ").selectOption("medium");
+  await page.getByLabel("Giờ xảy ra").fill("20:15");
+  await page.getByLabel("Mục tiêu").selectOption(IDS.sites.s1);
   await next.click();
   await page.getByLabel("Diễn biến").fill("Mất bóng đèn hành lang B2, khu vực tối hoàn toàn.");
-  for (let i = 0; i < 3; i++) await next.click();
+  for (let i = 0; i < 4; i++) await next.click();
   await page.getByRole("button", { name: "Gửi báo cáo sự cố" }).click();
   await expect(page).toHaveURL(/\/su-co\/inc-\d+$/);
   const url = page.url();
-  await loginAs(page, IDS.users.managerHn);
-  await page.goto(url);
-  await page.getByRole("button", { name: "Giao việc khắc phục" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nội dung việc").fill("Sửa đèn hành lang B2");
-  await dialog.getByLabel("Người xử lý").selectOption(IDS.users.commanderS1);
-  await dialog.getByRole("button", { name: "Giao việc" }).click();
-  await expect(page.getByText("Sửa đèn hành lang B2").first()).toBeVisible();
 
-  await loginAs(page, IDS.users.commanderS1);
   await page.goto("/m/bao-cao-tuan/2026-11-30");
   const backlog = page.locator('[data-testid^="ton-dong-"]');
   await expect(backlog).toHaveCount(2);
-  const mine = backlog.filter({ hasText: "Sửa đèn hành lang B2" });
+  const mine = backlog.filter({ hasText: "Khắc phục: Hư hỏng thiết bị" });
   await mine.getByText("Đã xử lý xong", { exact: true }).click();
   await mine.getByLabel("Kết quả xử lý").fill("Đã thay bóng và thử công tắc");
-  const other = backlog.filter({ hasNotText: "Sửa đèn hành lang B2" });
+  const other = backlog.filter({ hasNotText: "Khắc phục: Hư hỏng thiết bị" });
   await other.getByText("Chuyển tuần sau", { exact: true }).click();
   await other.getByLabel("Lý do chuyển tuần").fill("Chờ cấp bóng mới");
   for (const g of await page.getByRole("radiogroup", { name: /^[1-4]\. / }).all()) await g.getByText("Đạt", { exact: true }).click();
@@ -96,7 +86,7 @@ test("việc của sự cố chưa đóng → tự vào tồn đọng báo cáo 
 
   await loginAs(page, IDS.users.managerHn);
   await page.goto(url);
-  await expect(page.locator('[data-testid^="viec-VX-"]').filter({ hasText: "Sửa đèn hành lang B2" })).toContainText("Xong");
+  await expect(page.locator('[data-testid^="viec-VX-"]').filter({ hasText: "Khắc phục: Hư hỏng thiết bị" })).toContainText("Xong");
   await expect(page.getByText("Đã thay bóng và thử công tắc").first()).toBeVisible();
 });
 

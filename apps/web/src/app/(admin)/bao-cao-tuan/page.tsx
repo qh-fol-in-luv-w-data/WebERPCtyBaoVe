@@ -8,9 +8,8 @@ import { SectionCard } from "@/components/patterns/section-card";
 import { UrlSelect } from "@/components/patterns/url-filters";
 import { Button } from "@/components/ui/button";
 import { getCtx } from "@/lib/data/context";
-import { listWeeklyReports, weeklyReminders } from "@/lib/data/weekly-reports";
+import { listWeeklyReports, weeklyReminders, weekOptions } from "@/lib/data/weekly-reports";
 import { can } from "@/lib/domain/permissions";
-import { addDays, toVnDate, weekStartOf } from "@/lib/domain/time";
 import { weekLabel } from "@/lib/domain/weekly-report";
 import { WeeklyTable } from "./weekly-table";
 
@@ -19,8 +18,7 @@ export const metadata = { title: "Báo cáo tuần" };
 export default async function WeeklyReportsPage({ searchParams }: { searchParams: Promise<{ tuan?: string }> }) {
   const { tuan } = await searchParams;
   const ctx = await getCtx("weekly_report.read");
-  const current = weekStartOf(toVnDate(ctx.now));
-  const weeks = Array.from({ length: 8 }, (_, n) => addDays(current, -7 * n));
+  const weeks = weekOptions(ctx);
   // Mặc định tuần vừa kết thúc: đó là tuần đang chờ nộp và duyệt
   const week = tuan && weeks.includes(tuan) ? tuan : weeks[1]!;
   const rows = listWeeklyReports(ctx, { weekStart: week });

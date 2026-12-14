@@ -87,3 +87,14 @@ test("tab Báo cáo của mục tiêu có báo cáo tuần và sự cố", async
   await expect(page.locator("#bao-cao-tuan").getByRole("link", { name: "Mở báo cáo" })).toHaveCount(2);
   await expect(page.locator("#su-co")).toBeVisible();
 });
+
+test("chỉ huy xem khách hàng của mình nhưng không thấy nhật ký hoạt động", async ({ page }) => {
+  await loginAs(page, IDS.users.commanderS1);
+  await page.goto("/khach-hang/c-01");
+  await expect(page.getByRole("heading", { level: 1, name: "An Phú Land (demo)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hoạt động" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Hoạt động" })).toHaveCount(0);
+  await loginAs(page, IDS.users.managerHn);
+  await page.goto("/khach-hang/c-01");
+  await expect(page.getByRole("heading", { name: "Hoạt động" })).toBeVisible();
+});

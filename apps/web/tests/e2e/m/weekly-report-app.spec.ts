@@ -50,6 +50,40 @@ test("chỉ huy: nhắc quá hạn → nộp kèm chuyển tồn đọng → qu�
   await expect(page.locator('[data-testid^="ton-dong-"]')).toContainText("Tồn 2 tuần");
 });
 
+test("báo cáo nộp đúng hạn bị trả lại: app hiện Sửa báo cáo, nộp lại không thành nộp trễ", async ({ page, request }) => {
+  const open = async (week: string) => {
+    await page.goto(`/m/bao-cao-tuan/${week}`);
+    await fillItems(page);
+    for (const b of await page.locator('[data-testid^="ton-dong-"]').all()) {
+      await b.getByText("Chuyển tuần sau", { exact: true }).click();
+      await b.getByLabel("Lý do chuyển tuần").fill("Ban quản lý hẹn cấp bóng tuần tới");
+    }
+    await page.getByRole("button", { name: "Nộp báo cáo" }).click();
+    await expect(page).toHaveURL(/\/m\/bao-cao-tuan$/);
+  };
+  await setClock(request, "2026-12-13T20:00:00+07:00");
+  await loginAs(page, IDS.users.commanderS1);
+  await open("2026-12-07");
+  await setClock(request, "2026-12-15T09:00:00+07:00");
+  await loginAs(page, IDS.users.managerHn);
+  await page.goto("/bao-cao-tuan?tuan=2026-12-07");
+  await page.getByRole("link", { name: "An Phú Tower (demo)" }).click();
+  await page.getByRole("button", { name: "Trả lại", exact: true }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Ghi rõ ca thiếu người");
+  await page.getByRole("dialog").getByRole("button", { name: "Trả lại" }).click();
+  await expect(page.getByRole("note")).toContainText("Ghi rõ ca thiếu người");
+  await loginAs(page, IDS.users.commanderS1);
+  await page.goto("/m");
+  await expect(page.getByTestId("viec-can-lam-item").filter({ hasText: "Sửa báo cáo tuần 07/12" })).toContainText("Quản lý trả lại: Ghi rõ ca thiếu người");
+  // Tuần 30/11 bỏ lỡ từ hai tuần trước vẫn còn trong Việc cần làm
+  await expect(page.getByTestId("viec-can-lam-item").filter({ hasText: "Nộp báo cáo tuần 30/11" })).toBeVisible();
+  await open("2026-12-07");
+  await loginAs(page, IDS.users.managerHn);
+  await page.goto("/bao-cao-tuan?tuan=2026-12-07");
+  await expect(page.getByRole("row", { name: /An Phú Tower/ })).toContainText("Chờ duyệt");
+  await expect(page.getByRole("row", { name: /An Phú Tower/ })).not.toContainText("nộp trễ");
+});
+
 test("lưu nháp giữ nội dung; bảo vệ không vào được báo cáo tuần", async ({ page }) => {
   await loginAs(page, IDS.users.commanderS1);
   await page.goto("/m/bao-cao-tuan/2026-11-30");

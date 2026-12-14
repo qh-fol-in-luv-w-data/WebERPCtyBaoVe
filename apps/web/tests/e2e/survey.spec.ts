@@ -7,7 +7,7 @@ test.beforeEach(async ({ request, page }) => {
   await page.clock.setFixedTime(new Date("2026-12-10T21:32:00+07:00"));
 });
 
-test("tạo lịch → lời mời trong hộp thư → khách trả lời Không đạt → việc tới quản lý", async ({ page, browser }) => {
+test("tạo lịch → lời mời trong hộp thư → khách trả lời Không đạt → quản lý báo xong → quản trị xác nhận", async ({ page, browser }) => {
   await loginAs(page, IDS.users.admin);
   await page.goto("/khao-sat/lich");
   await page.getByRole("button", { name: "Tạo lịch gửi" }).click();
@@ -49,13 +49,35 @@ test("tạo lịch → lời mời trong hộp thư → khách trả lời Khôn
   const row = page.getByRole("row", { name: /Hòa Bình.*Không đạt/ });
   await expect(row).toContainText("1 câu");
   const site = page.locator("#theo-muc-tieu").getByRole("row", { name: /Hòa Bình Mart Cầu Giấy/ });
-  await expect(site.getByRole("cell")).toHaveText([/Cầu Giấy/, "Chi nhánh Hà Nội", "3", "1", "1"]);
+  await expect(site.getByRole("cell")).toHaveText([/Cầu Giấy/, "Chi nhánh Hà Nội", "3", "1", "1", /Lê Thu Hà/]);
   await row.getByRole("link").click();
   const work = page.locator("#viec");
   await expect(work).toContainText("Khắc phục: Quân số và giờ trực đúng thỏa thuận");
   await expect(work).toContainText("Đổi ca trễ 20 phút, cửa kho không người trực");
   await work.getByRole("button", { name: /^Bắt đầu/ }).click();
   await expect(work).toContainText("Đang xử lý");
+  await expect(work.getByRole("button", { name: /^Hủy việc/ })).toHaveCount(0); // người được giao không tự hủy
+  // Báo xong chưa phải là đóng: chờ người khác có quyền quản lý việc xác nhận (Q4)
+  await work.getByRole("button", { name: /^Báo xong/ }).click();
+  await page.getByRole("dialog").getByLabel("Kết quả xử lý").fill("Đã bố trí người thay ca sớm 15 phút");
+  await page.getByRole("dialog").getByRole("button", { name: "Báo xong" }).click();
+  await expect(work).toContainText("Chờ xác nhận");
+  await expect(work.getByRole("button", { name: /^(Xác nhận|Trả lại|Hủy việc)/ })).toHaveCount(0);
+  const url = page.url();
+  await page.goto("/khao-sat");
+  await expect(site.getByRole("cell").nth(4)).toHaveText("1"); // vẫn là việc đang mở
+
+  await loginAs(page, IDS.users.admin);
+  await page.goto(url);
+  await work.getByRole("button", { name: /^Trả lại/ }).click();
+  await page.getByRole("dialog").getByLabel("Lý do trả lại").fill("Bổ sung bảng phân ca");
+  await page.getByRole("dialog").getByRole("button", { name: "Trả lại" }).click();
+  await expect(work).toContainText("Quản lý trả lại: Bổ sung bảng phân ca");
+  await work.getByRole("button", { name: /^Báo xong/ }).click();
+  await page.getByRole("dialog").getByLabel("Kết quả xử lý").fill("Đã gửi bảng phân ca tháng 12");
+  await page.getByRole("dialog").getByRole("button", { name: "Báo xong" }).click();
+  await work.getByRole("button", { name: /^Xác nhận/ }).click();
+  await expect(work.locator('[data-slot="status-chip"]', { hasText: "Xong" })).toBeVisible();
 });
 
 test("link thu hồi, đã trả lời và sai", async ({ page }) => {

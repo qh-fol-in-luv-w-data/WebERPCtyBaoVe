@@ -5,7 +5,7 @@ import { can, inScope } from "@/lib/domain/permissions";
 import { toIsoVn, vnDateTime } from "@/lib/domain/time";
 import type { AuditEntry, ID, Incident, ISODateTime } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
-import { assigneeOptions, createActionItem, defaultAssignee, listActionItems, type ActionItemRow } from "./action-items";
+import { assigneeOptions, createActionItem, defaultAssignee, ensureIncidentAction, listActionItems, type ActionItemRow } from "./action-items";
 import { auditFor, recordAudit } from "./audit";
 import { NotFoundError, type ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
@@ -95,10 +95,11 @@ export function reportIncident(ctx: Ctx, raw: unknown): ActionResult<{ id: ID; c
   };
   db.incidents.push(incident);
   recordAudit(db, { userId: ctx.user.id, action: "incident.create", entityType: "incident", entityId: incident.id, summary: `Báo sự cố ${incidentCode(incident.id)}: ${incident.incidentType}`, before: null, after: { ...incident } });
+  ensureIncidentAction(db, incident, ctx.user.id, ctx.now);
   return { ok: true, data: { id: incident.id, code: incidentCode(incident.id) } };
 }
 
-/** Giao việc khắc phục. Việc đầu tiên đưa sự cố từ Mới sang Đang xử lý (Q5). */
+/** Giao thêm việc ngoài việc tự sinh. Sự cố đang Mới chuyển sang Đang xử lý (Q5). */
 export function assignIncidentAction(ctx: Ctx, id: ID, raw: unknown): ActionResult<{ id: ID; code: string }> {
   requirePerm(ctx, "action.manage");
   const incident = findIncident(ctx, id);

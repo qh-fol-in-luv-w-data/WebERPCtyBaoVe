@@ -38,8 +38,14 @@ describe("data/customers", () => {
     const c = getDb().customers[0]!;
     const base = { name: c.name, taxCode: c.taxCode, address: "Số 1 Cầu Giấy, Hà Nội" };
     expect(updateCustomerLegal(mgr(), c.id, { ...base, status: "active" }).ok).toBe(true);
-    expect(getCustomer(mgr(), c.id).activity[0]).toMatchObject({ action: "customer.update", after: { address: "Số 1 Cầu Giấy, Hà Nội" } });
+    expect(getCustomer(mgr(), c.id).activity![0]).toMatchObject({ action: "customer.update", after: { address: "Số 1 Cầu Giấy, Hà Nội" } });
     expect(updateCustomerLegal(mgr(), c.id, { ...base, status: "inactive" })).toMatchObject({ ok: false, fieldErrors: { status: "Còn dự án đang chạy, kết thúc dự án trước" } });
+  });
+  it("chỉ huy và nhân sự không nhận nhật ký hoạt động của khách hàng", () => {
+    addContact(mgr(), "c-01", contact);
+    expect(getCustomer(mgr(), "c-01").activity!.length).toBeGreaterThan(0);
+    expect(getCustomer(ctxFor(IDS.users.commanderS1), "c-01").activity).toBeNull();
+    expect(getCustomer(ctxFor(IDS.users.hr), "c-01").activity).toBeNull();
   });
   it("người liên hệ: thêm và bật/tắt từng cờ nhận", () => {
     const r = addContact(mgr(), "c-01", contact);

@@ -5,7 +5,7 @@ import { Controller, useFieldArray, useForm, useWatch, type FieldError, type Res
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { OVERDUE_META } from "@/components/patterns/business-status";
+import { ACTION_STATUS_META, OVERDUE_META } from "@/components/patterns/business-status";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
@@ -115,12 +115,13 @@ export function WeeklyForm({ form: data }: { form: WeeklyFormData }) {
               <div className="space-y-1">
                 <p className="font-medium">{item.title}</p>
                 <p className="text-sm text-muted-foreground">{item.code} · {item.assigneeName} · Hạn {formatDate(item.dueDate)}</p>
-                <p className="flex flex-wrap gap-x-3 text-sm">{item.overdue && <StatusChip size="lg" {...OVERDUE_META} />}{item.carriedWeeks > 0 && <span className="text-warning-fg">Tồn {item.carriedWeeks} tuần</span>}</p>
+                <p className="flex flex-wrap gap-x-3 text-sm"><StatusChip size="lg" {...ACTION_STATUS_META[item.status]} />{item.overdue && <StatusChip size="lg" {...OVERDUE_META} />}{item.carriedWeeks > 0 && <span className="text-warning-fg">Tồn {item.carriedWeeks} tuần</span>}</p>
               </div>
               <Choice name={`backlog.${i}.decision`} label={`Cách xử lý ${item.title}`} value={decision} columns="grid-cols-2" disabled={canClose ? [] : ["done"]} error={errors?.decision as FieldError | undefined}
                 options={[{ value: "done", label: "Đã xử lý xong" }, { value: "carry", label: "Chuyển tuần sau" }]}
                 onChange={(v) => form.setValue(`backlog.${i}.decision`, v as "done" | "carry", { shouldDirty: true, shouldValidate: form.formState.isSubmitted })} />
-              {!canClose && <p className="text-sm text-muted-foreground">Việc giao cho người khác nên chỉ chuyển tuần được.</p>}
+              {!canClose && <p className="text-sm text-muted-foreground">{item.status === "pending_confirm" ? "Bạn đã báo xong việc này. Việc còn trong tồn đọng tới khi quản lý xác nhận." : "Việc giao cho người khác nên chỉ chuyển tuần được."}</p>}
+              {item.sourceType === "survey" && decision === "done" && <p className="text-sm text-muted-foreground">Việc từ khảo sát: quản lý xác nhận thì việc mới đóng.</p>}
               {decision !== "" && (
                 <div className="space-y-1"><label htmlFor={noteId} className="text-sm font-medium">{decision === "done" ? "Kết quả xử lý" : "Lý do chuyển tuần"}</label>
                   <Textarea id={noteId} rows={2} aria-invalid={errors?.note ? true : undefined} aria-describedby={errors?.note ? `${noteId}-loi` : undefined} {...form.register(noteId)} />

@@ -24,15 +24,16 @@ export function RecordHeader(props: { title: string; subtitle?: React.ReactNode;
   );
 }
 
-export function RecordLayout({ header, tabs, activity, users, defaultTab }: { header: React.ReactNode; tabs: RecordTab[]; activity: AuditEntry[]; users: Record<ID, string>; defaultTab?: string }) {
+/** activity null = người xem không được xem nhật ký: bỏ cả tab lẫn cột Hoạt động */
+export function RecordLayout({ header, tabs, activity, users, defaultTab }: { header: React.ReactNode; tabs: RecordTab[]; activity: AuditEntry[] | null; users: Record<ID, string>; defaultTab?: string }) {
   const first = defaultTab ?? tabs[0]?.value ?? "";
   const [tab, setTab] = useQueryState("tab", parseAsString.withDefault(first).withOptions({ history: "replace", shallow: true }));
-  const allTabs: RecordTab[] = [...tabs, { value: "hoat-dong", label: "Hoạt động", content: <ActivityTimeline entries={activity} users={users} /> }];
+  const allTabs: RecordTab[] = activity === null ? tabs : [...tabs, { value: "hoat-dong", label: "Hoạt động", content: <ActivityTimeline entries={activity} users={users} /> }];
   const valid = allTabs.some((t) => t.value === tab) ? tab : first;
   return (
     <div className="space-y-4">
       {header}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={activity === null ? undefined : "grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"}>
         <Tabs value={valid} onValueChange={(v) => void setTab(v === first ? null : v)} className="min-w-0">
           <TabsList>
             {allTabs.map((t) => (
@@ -41,12 +42,12 @@ export function RecordLayout({ header, tabs, activity, users, defaultTab }: { he
           </TabsList>
           {allTabs.map((t) => <TabsContent key={t.value} value={t.value} className="mt-4 space-y-4">{t.content}</TabsContent>)}
         </Tabs>
-        <aside aria-label="Hoạt động" className="hidden xl:block">
+        {activity !== null && <aside aria-label="Hoạt động" className="hidden xl:block">
           <div className="sticky top-20 border-l pl-5">
             <h2 className="mb-3 text-[13px] font-semibold">Hoạt động</h2>
             <ActivityTimeline entries={activity} users={users} />
           </div>
-        </aside>
+        </aside>}
       </div>
     </div>
   );

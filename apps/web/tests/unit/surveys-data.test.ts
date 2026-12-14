@@ -20,6 +20,12 @@ const submit = (token: string, v: unknown) => submitPublicSurvey(getDb(), token,
 const sched = { name: "Khảo sát Hòa Bình", templateId: DOT2.surveyTemplate, triggerType: "periodic", dayOfMonth: "10", scope: "customer", customerId: "c-02", projectId: "", responseDays: "14" };
 const tokenOf = (id: string) => getDb().outbox.filter((m) => m.relatedId === id).at(-1)!.linkPath!.slice(3);
 
+/** Quản lý chi nhánh TP.HCM; dữ liệu mẫu không có tài khoản này */
+const hcm = () => {
+  const scope = { type: "branch" as const, branchId: IDS.branches.hcm };
+  return { ...admin(), user: { ...admin().user, role: "branch_manager" as const, scope }, scope };
+};
+
 describe("data/surveys", () => {
   beforeEach(() => resetDb({ now: DEMO_NOW }));
 
@@ -103,6 +109,62 @@ describe("data/surveys", () => {
     expect(listInvitations(mgr(), {}).every((i) => i.message === null)).toBe(true);
     expect(() => getResponse(ctxFor(IDS.users.hr), "sr-1")).toThrow(ForbiddenError);
     expect(() => getResponse(admin(), "sr-la")).toThrow(NotFoundError);
+  });
+  it("mục tiêu ở chi nhánh khác với dự án: chi nhánh của mục tiêu thấy kết quả và mở được phản hồi, chỉ thấy câu của mình (R6)", () => {
+    // S04 ở TP.HCM, thuộc dự án của chi nhánh Hà Nội
+    const s = surveySummary(hcm(), { period: "2026-12" });
+    expect(s.period).toBe("2026-12");
+    expect(s.sites).toMatchObject([{ siteId: IDS.sites.s4, passed: 2, failed: 0, responses: [{ id: "sr-4", contactName: "Lê Thu Hà" }] }]);
+    const d = getResponse(hcm(), "sr-4");
+    const site = getDb().sites.find((x) => x.id === IDS.sites.s4)!.name;
+    expect(new Set(d.answers.map((a) => a.siteName))).toEqual(new Set([null, site]));
+    expect(d).toMatchObject({ hiddenAnswers: 2, canOpenCustomer: false });
+    // Quản lý HN cũng không thấy câu của S04
+    expect(getResponse(mgr(), "sr-4").answers.some((a) => a.siteName === site)).toBe(false);
+    expect(() => getResponse(hcm(), "sr-1")).toThrow(ForbiddenError); // dự án chỉ có mục tiêu ở Hà Nội
+  });
+  it("số liệu đầu trang của chi nhánh quản lý mục tiêu khớp bảng theo mục tiêu: cùng phản hồi và lời mời (R6)", () => {
+    const of = (c: Parameters<typeof surveySummary>[0]) => { const { sent, answered, passed, failed, openItems } = surveySummary(c, { period: "2026-12" }); return { sent, answered, passed, failed, openItems }; };
+    expect(surveySummary(hcm(), { period: "2026-12" }).sites).toHaveLength(1);
+    expect(of(hcm())).toEqual({ sent: 1, answered: 1, passed: 1, failed: 0, openItems: 0 });
+    expect(of({ ...admin(), scope: hcm().scope })).toEqual(of(hcm())); // quản trị chọn phạm vi TP.HCM
+    // Mục tiêu ở Hà Nội không đạt: không tính cho TP.HCM; mục tiêu của mình không đạt thì tính
+    const r = getDb().surveyResponses.find((x) => x.id === "sr-4")!;
+    r.overallPass = false;
+    r.answers.find((a) => a.siteId === IDS.sites.s3 && a.pass !== null)!.pass = false;
+    expect(of(hcm())).toMatchObject({ passed: 1, failed: 0 });
+    expect(getResponse(hcm(), "sr-4").pass).toBe(true);
+    expect(of(mgr())).toMatchObject({ failed: 1 });
+    r.answers.find((a) => a.siteId === IDS.sites.s4 && a.pass !== null)!.pass = false;
+    expect(of(hcm())).toMatchObject({ passed: 0, failed: 1 });
+    expect(getResponse(hcm(), "sr-4").pass).toBe(false);
+    // Lời mời chưa trả lời có hỏi về mục tiêu của mình: đã gửi 1, trả lời 0
+    const db = getDb();
+    db.surveyResponses = db.surveyResponses.filter((x) => x.id !== "sr-4");
+    const i = db.surveyInvitations.find((x) => x.id === "si-4")!;
+    i.status = "sent";
+    expect(of(hcm())).toMatchObject({ sent: 1, answered: 0 });
+    i.status = "revoked";
+    expect(of(hcm())).toMatchObject({ sent: 0, answered: 0 });
+  });
+  it("câu toàn dự án Không đạt giao việc cho mục tiêu ở chi nhánh khác: quản lý chi nhánh đó mở được phản hồi từ việc, không thấy câu của mục tiêu khác", () => {
+    const db = getDb();
+    const q = (content: string, perSite: boolean) => ({ questionType: "pass_fail", content, perSite, required: !perSite });
+    const t = saveTemplate(admin(), DOT2.surveyTemplate, { name: "Mẫu toàn dự án", questions: [q("Dịch vụ đạt yêu cầu", false), q("Trực đúng giờ", true)] });
+    if (!t.ok) throw new Error(t.error);
+    const [common, perSite] = db.surveyTemplates.find((x) => x.id === t.data.id)!.questions;
+    expect(createSchedule(admin(), { ...sched, templateId: t.data.id }).ok).toBe(true);
+    const token = tokenOf(db.surveyInvitations.at(-1)!.id);
+    // S04 (TP.HCM) đứng đầu danh sách mục tiêu nên nhận việc của câu toàn dự án
+    db.sites.find((s) => s.id === IDS.sites.s4)!.code = "S00";
+    expect(submit(token, { answers: { [common!.id]: { value: "fail", comment: "Thiếu người nhiều ngày" }, [`${perSite!.id}__${IDS.sites.s3}`]: { value: "fail", comment: "Bỏ chốt buổi trưa" } }, generalComment: "" }).ok).toBe(true);
+    const task = listActionItems(hcm(), { sourceType: "survey" }).find((x) => x.title.includes("(toàn dự án)"))!;
+    expect(task.siteId).toBe(IDS.sites.s4);
+    const id = task.sourceHref!.split("/").at(-1)!;
+    const d = getResponse(hcm(), id);
+    expect(d.answers.map((a) => [a.question, a.siteName])).toEqual([["Dịch vụ đạt yêu cầu", null]]);
+    expect(d).toMatchObject({ pass: false, hiddenAnswers: 1, items: [{ id: task.id }] });
+    expect(JSON.stringify(d)).not.toContain("Bỏ chốt buổi trưa");
   });
   it("sửa mẫu đã gửi tạo phiên bản mới và lịch chuyển sang bản mới (Q28)", () => {
     const questions = [{ questionType: "pass_fail", content: "Dịch vụ đạt yêu cầu", perSite: false, required: true }];

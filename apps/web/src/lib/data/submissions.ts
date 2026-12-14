@@ -4,9 +4,10 @@ import { can } from "@/lib/domain/permissions";
 import { hammingHex, NEAR_DUPLICATE_MAX_DISTANCE } from "@/lib/domain/photo-hash";
 import { submissionInputSchema, type SubmitErrorCode } from "@/lib/domain/submission-schema";
 import { toIsoVn } from "@/lib/domain/time";
-import type { ID, PatrolSubmission, SlotStatus } from "@/lib/domain/types";
+import type { ID, Incident, PatrolSubmission, SlotStatus } from "@/lib/domain/types";
 import { sha256Hex } from "@/lib/mock/photo";
 import { nextId } from "@/lib/mock/store";
+import { ensureIncidentAction } from "./action-items";
 import { recordAudit } from "./audit";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -109,7 +110,10 @@ export function submitPatrol(ctx: Ctx, raw: unknown): SubmitResult {
   };
   db.submissions.push(sub);
   if (unsafe) {
-    db.incidents.push({ id: nextId("inc"), siteId: slot.siteId, projectId: slot.projectId, submissionId: sub.id, reportedBy: user.employeeId, occurredAt: sub.capturedAtDevice, severity: "medium", incidentType: "Không an toàn khi tuần tra", description: v.note!, status: "open" });
+    const incident: Incident = { id: nextId("inc"), siteId: slot.siteId, projectId: slot.projectId, submissionId: sub.id, reportedBy: user.employeeId, occurredAt: sub.capturedAtDevice, severity: "medium", incidentType: "Không an toàn khi tuần tra", description: v.note!, status: "open" };
+    db.incidents.push(incident);
+    // Gửi lại cùng clientId đã thoát ở nhánh replay phía trên nên không tới đây lần hai
+    ensureIncidentAction(db, incident, user.id, ctx.now);
   }
   const point = db.patrolPoints.find((p) => p.id === slot.patrolPointId)!;
   recordAudit(db, {

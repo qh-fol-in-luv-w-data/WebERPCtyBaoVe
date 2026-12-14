@@ -8,6 +8,7 @@ export interface ChipMeta { label: string; tone: Tone }
 
 export const ACTION_STATUS_META: Record<ActionStatus, ChipMeta> = {
   open: { label: ACTION_STATUS_LABEL.open, tone: "upcoming" }, in_progress: { label: ACTION_STATUS_LABEL.in_progress, tone: "pending-sync" },
+  pending_confirm: { label: ACTION_STATUS_LABEL.pending_confirm, tone: "late" },
   done: { label: ACTION_STATUS_LABEL.done, tone: "on-time" }, cancelled: { label: ACTION_STATUS_LABEL.cancelled, tone: "upcoming" },
 };
 export const OVERDUE_META: ChipMeta = { label: "Quá hạn", tone: "missed" };
@@ -18,7 +19,7 @@ export const SEVERITY_META: Record<Incident["severity"], ChipMeta> = {
   low: { label: "Thấp", tone: "upcoming" }, medium: { label: "Trung bình", tone: "late" }, high: { label: "Cao", tone: "unsafe" },
 };
 export const WEEKLY_STATE_META: Record<WeeklyState, ChipMeta> = {
-  not_open: { label: "Chưa mở", tone: "upcoming" }, not_started: { label: "Chưa nộp", tone: "late" }, draft: { label: "Nháp", tone: "late" },
+  not_open: { label: "Chưa mở", tone: "upcoming" }, not_started: { label: "Chưa nộp", tone: "late" }, draft: { label: "Nháp", tone: "late" }, returned: { label: "Trả lại", tone: "late" },
   overdue: { label: "Quá hạn", tone: "missed" }, submitted: { label: "Chờ duyệt", tone: "pending-sync" }, reviewed: { label: "Đã duyệt", tone: "on-time" },
 };
 export const ENROLLMENT_STATUS_META: Record<EnrollmentStatus, ChipMeta> = {

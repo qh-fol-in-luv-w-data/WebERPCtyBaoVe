@@ -26,6 +26,7 @@ export const lessonSchema = z.object({
   if ((v.contentType === "pdf" || v.contentType === "video") && v.fileName === "") ctx.addIssue({ code: "custom", path: ["fileName"], message: "Nhập tên tệp" });
 });
 export const quizSettingsSchema = z.object({
+  quizType: z.enum(["test", "checklist"], { error: "Chọn loại bài kiểm tra" }),
   title: z.string().trim().min(3, "Nhập tên bài kiểm tra").max(150, "Tên tối đa 150 ký tự"),
   passScore: int(1, 100, "Điểm đạt từ 1 đến 100"),
   maxAttempts: int(1, 10, "Số lượt làm từ 1 đến 10"),

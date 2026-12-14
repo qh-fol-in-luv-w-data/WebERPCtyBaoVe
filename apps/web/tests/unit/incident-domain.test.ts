@@ -3,19 +3,8 @@ import { INCIDENT_TYPES, incidentCode } from "@/lib/domain/incident";
 import { incidentReportSchema } from "@/lib/domain/incident-schema";
 
 const valid = {
-  siteId: "s-01",
-  patrolPointId: "",
-  incidentType: INCIDENT_TYPES[0],
-  severity: "high",
-  occurredDate: "2026-12-10",
-  occurredTime: "20:15",
-  narrative: "Phát hiện xe máy bị mất tại bãi B1.",
-  personsInvolved: "",
-  witnesses: "",
-  damage: "",
-  actionsTaken: "",
-  authoritiesNotified: "",
-  attachments: [],
+  siteId: "s-01", patrolPointId: "", incidentType: INCIDENT_TYPES[0], severity: "high", occurredDate: "2026-12-10", occurredTime: "20:15",
+  narrative: "Phát hiện xe máy bị mất tại bãi B1.", personsInvolved: "", witnesses: "", damage: "", actionsTaken: "", authoritiesNotified: "", attachments: [],
 };
 
 describe("sự cố", () => {

@@ -14,7 +14,8 @@ export interface CustomerRow { id: ID; code: string; name: string; taxCode: stri
 export interface CustomerSurveyRow { invitationId: ID; responseId: ID | null; periodLabel: string; projectName: string; contactName: string; sentAt: ISODateTime; submittedAt: ISODateTime | null; pass: boolean | null; comment: string }
 export interface CustomerDetail {
   customer: Customer; branchName: string; contacts: CustomerContact[]; projects: Project[]; sites: Site[]; surveys: CustomerSurveyRow[] | null;
-  activity: AuditEntry[]; userNames: Record<ID, string>; can: { write: boolean };
+  /** null khi người xem không có quyền sửa khách hàng: nhật ký chứa người liên hệ và thông tin pháp lý */
+  activity: AuditEntry[] | null; userNames: Record<ID, string>; can: { write: boolean };
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -68,7 +69,7 @@ export function getCustomer(ctx: Ctx, id: ID): CustomerDetail {
     customer, branchName: branchName(db, customer.branchId), contacts: db.contacts.filter((c) => c.customerId === id),
     projects: db.projects.filter((p) => p.customerId === id && inScope(ctx.user.scope, projectTarget(db, p.id))).map((p) => ({ ...p, status: projectStatus(p, ctx.now) })).sort((a, b) => b.startDate.localeCompare(a.startDate)),
     sites: sitesInScope(db, ctx.user.scope).filter((s) => s.customerId === id), surveys: can(ctx.user, "survey.read") ? surveysOf(db, id) : null,
-    activity: auditFor(db, "customer", id), userNames: Object.fromEntries(db.users.map((u) => [u.id, u.displayName])), can: { write: writable(ctx, customer) },
+    activity: can(ctx.user, "customer.write") ? auditFor(db, "customer", id) : null, userNames: Object.fromEntries(db.users.map((u) => [u.id, u.displayName])), can: { write: writable(ctx, customer) },
   };
 }
 

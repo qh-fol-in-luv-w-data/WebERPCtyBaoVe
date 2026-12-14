@@ -14,7 +14,7 @@ const form: WeeklyFormData = {
   weekStart: "2026-11-30", label: "30/11 – 06/12/2026", siteName: "S01", state: "overdue", editable: true, reportId: null, returnedNote: null, today: "2026-12-10",
   items: [{ id: "wi-1", seq: 1, itemType: "checkbox", content: "Quân số đủ", required: true }, { id: "wi-5", seq: 2, itemType: "number", content: "Số lần kiểm tra đêm", required: true }],
   values: { answers: { "wi-1": { value: "", note: "" }, "wi-5": { value: "", note: "" } }, backlog: [{ actionItemId: "ai-1", decision: "", note: "" }], newItems: [], recommendation: "" },
-  backlog: [{ canClose: false, item: { id: "ai-1", code: "VX-0001", title: "Thay bóng đèn", description: "", sourceType: "manual", sourceLabel: "Giao trực tiếp", sourceHref: null, siteId: "s-01", siteName: "S01", assigneeUserId: "x", assigneeName: "Quản lý", dueDate: "2026-12-02", status: "open", overdue: true, createdAt: "", closedAt: null, resolution: null, carriedWeeks: 1, canUpdate: false, canManage: false } }],
+  backlog: [{ canClose: false, item: { id: "ai-1", code: "VX-0001", title: "Thay bóng đèn", description: "", sourceType: "manual", sourceLabel: "Giao trực tiếp", sourceHref: null, siteId: "s-01", siteName: "S01", assigneeUserId: "x", assigneeName: "Quản lý", dueDate: "2026-12-02", status: "open", overdue: true, createdAt: "", closedAt: null, resolution: null, returnNote: null, carriedWeeks: 1, canUpdate: false, canManage: false, next: [], assignees: [] } }],
   summary: { compliancePct: null, slotTotal: 0, missed: 0, unsafe: 0, incidents: 0, actionsOpened: 0, actionsClosed: 0 },
 };
 
@@ -41,6 +41,16 @@ it("việc giao cho người khác chỉ chuyển tuần được; đủ thông 
   await userEvent.type(within(item).getByLabelText(/Lý do chuyển tuần/), "Chờ cấp vật tư");
   await userEvent.click(screen.getByRole("button", { name: "Nộp báo cáo" }));
   expect(submit).toHaveBeenCalledWith("2026-11-30", expect.objectContaining({ answers: { "wi-1": { value: "ok", note: "" }, "wi-5": { value: "3", note: "" } }, backlog: [{ actionItemId: "ai-1", decision: "carry", note: "Chờ cấp vật tư" }] }));
+});
+it("việc khảo sát: báo xong thì chờ xác nhận; đang chờ thì chỉ chuyển tuần được (Q4)", async () => {
+  const item = form.backlog[0]!.item;
+  const { unmount } = render(<WeeklyForm form={{ ...form, backlog: [{ canClose: true, item: { ...item, sourceType: "survey", status: "in_progress" } }] }} />);
+  await userEvent.click(screen.getByRole("radio", { name: "Đã xử lý xong" }));
+  expect(screen.getByText("Việc từ khảo sát: quản lý xác nhận thì việc mới đóng.")).toBeVisible();
+  unmount();
+  render(<WeeklyForm form={{ ...form, backlog: [{ canClose: false, item: { ...item, sourceType: "survey", status: "pending_confirm" } }] }} />);
+  expect(screen.getByTestId("ton-dong-VX-0001")).toHaveTextContent("Chờ xác nhận");
+  expect(screen.getByRole("radio", { name: "Đã xử lý xong" })).toBeDisabled();
 });
 it("lưu nháp không bắt đủ thông tin", async () => {
   render(<WeeklyForm form={form} />);
