@@ -55,10 +55,10 @@ export function splitMinutes(i: SplitInput): SplitResult {
   return { minutes: m, lateMinutes, earlyLeaveMinutes, workedMinutes: m.regular + m.night + m.overtime + m.holiday };
 }
 
-export type AttendanceException = "late" | "early_leave" | "missing_checkout" | "no_shift" | "overtime";
+export type AttendanceException = "late" | "early_leave" | "missing_checkout" | "no_shift" | "overtime" | "unassigned";
 
 export function attendanceExceptions(r: {
-  checkOutAt: Date | null; hasShift: boolean; plannedEnd: Date | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;
+  checkOutAt: Date | null; hasShift: boolean; plannedEnd: Date | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; unassigned?: boolean;
 }, now: Date): AttendanceException[] {
   const out: AttendanceException[] = [];
   if (r.lateMinutes > LATE_GRACE_MIN) out.push("late");
@@ -66,6 +66,7 @@ export function attendanceExceptions(r: {
   if (!r.checkOutAt && r.plannedEnd && now.getTime() > r.plannedEnd.getTime() + 2 * 3_600_000) out.push("missing_checkout");
   if (!r.hasShift) out.push("no_shift");
   if (r.overtimeMinutes > 0) out.push("overtime");
+  if (r.unassigned) out.push("unassigned");
   return out;
 }
 

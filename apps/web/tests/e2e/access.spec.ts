@@ -30,9 +30,10 @@ for (const uid of ACCOUNTS) {
   test(`quyền mở trang Đợt 3: ${user.username}`, async ({ page }) => {
     await loginAs(page, uid);
     for (const [path, permission] of ROUTES) {
-      if (path.includes("/doi-ca/") && can(user, permission)) continue; // ca của S04: người cùng quyền nhưng khác chủ ca, đã kiểm ở luồng nhường ca
+      const allowed = can(user, permission) && (!path.startsWith("/m/") || (user.scope.type === "site" && Boolean(user.scope.siteId && user.employeeId)));
+      if (path.includes("/doi-ca/") && allowed) continue; // ca của S04: người cùng quyền nhưng khác chủ ca, đã kiểm ở luồng nhường ca
       await page.goto(path);
-      if (can(user, permission)) {
+      if (allowed) {
         await expect(page, path).not.toHaveURL(/khong-co-quyen/);
         await expect(page.getByRole("heading", { level: 1 }), path).not.toHaveText(/không có quyền|Không tìm thấy/i);
       } else {

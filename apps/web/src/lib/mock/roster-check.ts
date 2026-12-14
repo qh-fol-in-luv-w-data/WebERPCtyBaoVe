@@ -34,7 +34,7 @@ export function rosterCheckInput(db: Db, siteId: ID, weekStart: ISODate, extra: 
     weekStart, siteId,
     shifts: all.filter((s) => emps.has(s.employeeId)),
     requirements: db.staffing.filter((r) => r.siteId === siteId && r.effectiveFrom <= addDays(weekStart, 6) && (r.effectiveTo === null || r.effectiveTo >= weekStart))
-      .map((r) => ({ templateId: r.shiftTemplateId, daysOfWeek: r.daysOfWeek, headcount: r.headcount })),
+      .map((r) => ({ templateId: r.shiftTemplateId, daysOfWeek: r.daysOfWeek, headcount: r.headcount, effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo })),
     leaves: db.leaveRequests.filter((l) => l.status === "approved").map((l) => ({ employeeId: l.employeeId, fromDate: l.startDate, toDate: l.endDate })),
     certExpiry,
     members: new Set(db.assignments.filter((a) => a.siteId === siteId && a.startDate <= addDays(weekStart, 6) && (a.endDate === null || a.endDate >= weekStart)).map((a) => a.employeeId)),

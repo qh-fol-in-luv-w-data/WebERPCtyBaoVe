@@ -37,7 +37,7 @@ export interface ServiceContractDetail {
   customer: { id: ID; code: string; name: string; address: string; taxCode: string }; branchName: string; companyName: string;
   projects: { id: ID; code: string; name: string; sites: { id: ID; code: string; name: string }[] }[];
   documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>;
-  can: { manage: boolean; activate: boolean; terminate: boolean };
+  can: { manage: boolean; activate: boolean; terminate: boolean; edit: boolean; editCore: boolean };
 }
 export interface LaborContractDetail {
   contract: LaborContract; phase: ContractPhase; remindOn: ISODate | null;
@@ -147,7 +147,7 @@ export function listContracts(ctx: Ctx, { tab, q = "" }: { tab: ContractTab; q?:
   const rows: ContractRow[] = [];
   if (canService && tab !== "lao-dong") {
     for (const c of db.serviceContracts) {
-      if (!serviceVisible(ctx, c)) continue;
+      if (!inScope(ctx.scope, customerTarget(db, c.customerId))) continue;
       const customer = db.customers.find((x) => x.id === c.customerId);
       const t: ContractTarget = { type: "service", id: c.id };
       const s = search(db, t, [c.contractNo, c.title, customer?.name ?? "", customer?.code ?? ""], key);
@@ -158,7 +158,7 @@ export function listContracts(ctx: Ctx, { tab, q = "" }: { tab: ContractTab; q?:
   }
   if (canLabor && tab !== "dich-vu") {
     for (const c of db.laborContracts) {
-      if (!laborVisible(ctx, c)) continue;
+      if (!inScope(ctx.scope, employeeTarget(db, c.employeeId))) continue;
       const e = db.employees.find((x) => x.id === c.employeeId);
       const t: ContractTarget = { type: "labor", id: c.id };
       const s = search(db, t, [c.contractNo, e?.fullName ?? "", e?.code ?? ""], key);
@@ -184,11 +184,15 @@ export function getServiceContract(ctx: Ctx, id: ID): ServiceContractDetail {
     contract: c, phase: servicePhase(c, toVnDate(ctx.now)), remindOn: reminderDate(c.effectiveTo, c.noticeDays),
     customer: { id: customer.id, code: customer.code, name: customer.name, address: customer.address, taxCode: customer.taxCode },
     branchName: db.branches.find((b) => b.id === customer.branchId)?.name ?? "", companyName: db.settings.company.name,
-    projects: db.projects.filter((p) => c.projectIds.includes(p.id)).map((p) => ({
-      id: p.id, code: p.code, name: p.name, sites: db.sites.filter((s) => s.customerId === customer.id && db.assignments.some((a) => a.siteId === s.id && a.projectId === p.id)).map((s) => ({ id: s.id, code: s.code, name: s.name })),
-    })),
+    projects: db.projects.filter((p) => c.projectIds.includes(p.id)).map((p) => {
+      const siteIds = new Set(db.projectSites.filter((ps) => ps.projectId === p.id).map((ps) => ps.siteId));
+      return {
+        id: p.id, code: p.code, name: p.name,
+        sites: db.sites.filter((s) => siteIds.has(s.id)).map((s) => ({ id: s.id, code: s.code, name: s.name })),
+      };
+    }),
     documents: documentRows(db, t), reminders: reminderRows(ctx, t), activity: auditFor(db, "service_contract", id), userNames: userNames(db),
-    can: { manage, activate: manage && c.status === "draft" && hasApprovedMain, terminate: manage && c.status === "active" },
+    can: { manage, activate: manage && c.status === "draft" && hasApprovedMain, terminate: manage && c.status === "active", edit: manage && c.status !== "terminated", editCore: manage && c.status === "draft" },
   };
 }
 
@@ -210,12 +214,25 @@ export function saveServiceContract(ctx: Ctx, raw: unknown, id?: ID): ActionResu
   requirePerm(ctx, "contract.service.manage");
   const { db } = ctx;
   const existing = id ? findService(ctx, id) : null;
+  if (existing?.status === "terminated") return { ok: false, error: "Hợp đồng đã chấm dứt, không sửa được." };
   const parsed = serviceContractSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const v = parsed.data;
   const customer = db.customers.find((x) => x.id === v.customerId);
   if (!customer || !inScope(ctx.user.scope, customerTarget(db, customer.id))) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { customerId: "Chọn khách hàng trong phạm vi của bạn" } };
   if (existing && existing.customerId !== v.customerId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { customerId: "Không đổi khách hàng của hợp đồng đã tạo" } };
+  if (existing?.status === "active") {
+    const sameProjects = v.projectIds.length === 0 || JSON.stringify([...v.projectIds].sort()) === JSON.stringify([...existing.projectIds].sort());
+    const coreChanged = v.contractNo !== existing.contractNo || v.signedDate !== existing.signedDate
+      || v.effectiveFrom !== existing.effectiveFrom || v.effectiveTo !== existing.effectiveTo || v.valueVnd !== existing.valueVnd || !sameProjects;
+    if (coreChanged) {
+      return { ok: false, error: "Hợp đồng đang hiệu lực không sửa trực tiếp số hợp đồng, khách hàng, thời hạn hay giá trị. Lập phụ lục để thay đổi." };
+    }
+    const before = { title: existing.title, autoRenew: existing.autoRenew, noticeDays: existing.noticeDays };
+    Object.assign(existing, { title: v.title, autoRenew: v.autoRenew, noticeDays: v.noticeDays });
+    recordAudit(db, { userId: ctx.user.id, action: "contract.service.update", entityType: "service_contract", entityId: existing.id, summary: `Cập nhật thông tin gia hạn HĐ ${existing.contractNo}`, before, after: { title: existing.title, autoRenew: existing.autoRenew, noticeDays: existing.noticeDays } });
+    return { ok: true, data: { id: existing.id } };
+  }
   if (db.serviceContracts.some((c) => c.contractNo.toLowerCase() === v.contractNo.toLowerCase() && c.id !== existing?.id)) {
     return { ok: false, error: INVALID_MESSAGE, fieldErrors: { contractNo: "Số hợp đồng đã có" } };
   }

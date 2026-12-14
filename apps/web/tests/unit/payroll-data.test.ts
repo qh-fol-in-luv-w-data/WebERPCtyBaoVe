@@ -107,8 +107,11 @@ describe("khóa kỳ", () => {
 
     calculatePeriod(acc(), CUR);
     const detail = getPeriod(acc(), CUR);
-    expect(detail.checks).toMatchObject({ stale: false, pendingTotal: 0, canLock: true });
-    expect(lockPeriod(acc(), CUR)).toEqual({ ok: true, data: undefined });
+    expect(detail.checks).toMatchObject({ stale: false, pendingTotal: 0, periodEnded: false, canLock: false });
+    expect(lockPeriod(acc(), CUR)).toEqual({ ok: false, error: "Chỉ khóa kỳ sau ngày cuối kỳ (31/12/2026)." });
+    const afterEnd = { ...acc(), now: new Date("2027-01-02T09:00:00+07:00") };
+    expect(getPeriod(afterEnd, CUR).checks.canLock).toBe(true);
+    expect(lockPeriod(afterEnd, CUR)).toEqual({ ok: true, data: undefined });
     expect(db.payrollPeriods.find((p) => p.code === CUR)!.status).toBe("locked");
     expect(getPeriod(acc(), CUR).activity.map((a) => a.action)).toContain("payroll.lock");
   });

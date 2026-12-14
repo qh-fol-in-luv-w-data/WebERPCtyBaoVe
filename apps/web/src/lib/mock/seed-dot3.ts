@@ -9,7 +9,7 @@ import type {
   AttendanceRecord, ContractTemplate, Employee, ID, ISODate, LeaveRequest, PayrollAdjustment, ServiceContract, ShiftAssignment, ShiftSwapRequest,
 } from "@/lib/domain/types";
 import { DOT3, IDS } from "./fixtures";
-import { payrollInputHash } from "./payroll-input";
+import { formulaForPeriod, payrollInputHash } from "./payroll-input";
 import { sha256Hex } from "./photo";
 import { plannedTimes, rosterCheckInput, toPlanned } from "./roster-check";
 import type { Db } from "./store";
@@ -270,7 +270,7 @@ function seedPayroll(db: Db, now: Date, today: ISODate): void {
 /** Tính phiếu lương cho mọi người có công đã duyệt lương hoặc có điều chỉnh trong kỳ. Dùng chung với Task 4 khi tính kỳ. */
 export function calcPayslips(db: Db, periodId: ID, calculatedAt: string): import("@/lib/domain/types").Payslip[] {
   const period = db.payrollPeriods.find((p) => p.id === periodId)!;
-  const formula = db.payFormulas.find((f) => f.status === "active")!;
+  const formula = formulaForPeriod(db, period.startDate);
   const records = db.attendance.filter((r) => r.status === "pay_approved" && r.workDate >= period.startDate && r.workDate <= period.endDate);
   const adjustments = db.payrollAdjustments.filter((a) => a.periodId === periodId);
   const empIds = [...new Set([...records.map((r) => r.employeeId), ...adjustments.map((a) => a.employeeId)])].sort();

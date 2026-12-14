@@ -147,7 +147,7 @@ test("cài đặt: đổi tên công ty hiện ngay trên trang báo cáo khách
 
   await page.goto("/he-thong/cai-dat");
   await page.locator("#ngay-le").getByRole("button", { name: "Thêm ngày lễ" }).click();
-  await page.getByRole("dialog").getByLabel("Ngày").fill("01/12/2026");
+  await page.getByRole("dialog").getByRole("textbox", { name: /^Ngày/ }).fill("01/12/2026");
   await page.getByRole("dialog").getByLabel("Tên ngày lễ").fill("Ngày thử");
   await page.getByRole("dialog").getByRole("button", { name: "Thêm" }).click();
   await expect(page.getByText("Chỉ thêm ngày lễ trong tương lai")).toBeVisible();

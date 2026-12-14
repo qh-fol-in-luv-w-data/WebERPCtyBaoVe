@@ -1,13 +1,14 @@
 import { can, inScope } from "@/lib/domain/permissions";
 import { staffingSchema, shiftAssignmentSchema } from "@/lib/domain/dot3-schemas";
-import { canPublish, rankReplacements, replacementOverdue, rosterIssues, type PlannedShift, type ReplacementCandidate, type RosterIssue } from "@/lib/domain/shift";
-import { addDays, isRealDate, toIsoVn, toVnDate, weekStartOf } from "@/lib/domain/time";
+import { canPublish, employeeScheduleErrors, rankReplacements, replacementOverdue, rosterIssues, type PlannedShift, type ReplacementCandidate, type RosterIssue } from "@/lib/domain/shift";
+import { addDays, isRealDate, toIsoVn, toVnDate, vnDateTime, weekStartOf } from "@/lib/domain/time";
 import type { ID, ISODate, Roster, RosterStatus, ShiftAssignment, ShiftTemplate } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
 import { plannedTimes, rosterCheckInput, toPlanned } from "@/lib/mock/roster-check";
 import { recordAudit } from "./audit";
-import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
+import { NotFoundError, type ActionResult } from "./errors";
 import { assertSiteInScope, requirePerm } from "./guards";
+import { assertPeriodOpen } from "./payroll-guard";
 import { siteTarget, sitesInScope } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -34,6 +35,30 @@ export interface RosterWeekDetail {
 
 const MSG_PUBLISHED = "Lịch đã công bố. Đánh vắng và chọn người thay.";
 
+export function hasLiveAttendance(db: Pick<Db, "attendance">, assignmentId: ID): boolean {
+  return db.attendance.some((r) => r.shiftAssignmentId === assignmentId && r.status !== "rejected");
+}
+
+/** Lỗi chặn của một ca giả định khi thay người hoặc duyệt nhường ca, gồm cả ranh giới tuần kế tiếp (M3) */
+export function blockingIssuesForTrial(db: Db, trial: PlannedShift, removeIds: ID[] = []): RosterIssue[] {
+  const week = weekStartOf(trial.shiftDate);
+  const issues = checkFor(db, trial.siteId, week, { add: [trial], removeIds }).filter(
+    (i) => i.severity === "error" && i.employeeId === trial.employeeId && (i.shiftIds.includes(trial.id) || i.shiftIds.length === 0 || i.code === "weekly_rest"),
+  );
+  const nextW = addDays(week, 7);
+  if (trial.end.getTime() > vnDateTime(nextW, "00:00").getTime()) {
+    const removed = new Set(removeIds);
+    const from = addDays(nextW, -1), to = addDays(nextW, 7);
+    const empShifts = db.shiftAssignments
+      .filter((x) => x.employeeId === trial.employeeId && x.status === "planned" && !removed.has(x.id) && x.shiftDate >= from && x.shiftDate <= to)
+      .map(toPlanned);
+    empShifts.push(trial);
+    const nextOnly = empShifts.filter((x) => x.id !== trial.id && x.shiftDate >= nextW && x.shiftDate <= addDays(nextW, 6));
+    if (nextOnly.length > 0) issues.push(...employeeScheduleErrors(empShifts, nextW, trial.employeeId, empName(db, trial.employeeId)));
+  }
+  return issues;
+}
+
 /** Lỗi và cảnh báo của lịch một mục tiêu, một tuần (dùng chung cho đổi ca) */
 export function checkFor(db: Db, siteId: ID, weekStart: ISODate, extra?: { add?: PlannedShift[]; removeIds?: ID[] }): RosterIssue[] {
   return rosterIssues(rosterCheckInput(db, siteId, weekStart, extra));
@@ -43,12 +68,20 @@ const rosterOf = (db: Db, siteId: ID, weekStart: ISODate) => db.rosters.find((r)
 const templateOf = (db: Db, id: ID) => db.shiftTemplates.find((t) => t.id === id);
 const empName = (db: Db, id: ID | null) => db.employees.find((e) => e.id === id)?.fullName ?? "";
 
-function assertWeekStart(weekStart: string): asserts weekStart is ISODate {
-  if (!isRealDate(weekStart) || weekStartOf(weekStart) !== weekStart) throw new NotFoundError("Không tìm thấy tuần.");
+function copyablePrevShifts(db: Db, siteId: ID, weekStart: ISODate, today: ISODate): ShiftAssignment[] | null {
+  const prev = rosterOf(db, siteId, addDays(weekStart, -7));
+  if (!prev || prev.status !== "published") return null;
+  return db.shiftAssignments.filter((a) => {
+    if (a.rosterId !== prev.id || a.status === "replaced") return false;
+    if (addDays(a.shiftDate, 7) < today) return false;
+    const e = db.employees.find((x) => x.id === a.employeeId);
+    const t = templateOf(db, a.shiftTemplateId);
+    return Boolean(e && e.status !== "terminated" && t?.active);
+  });
 }
 
-function requireAny(ctx: Ctx, ...perms: Parameters<typeof can>[1][]): void {
-  if (!perms.some((p) => can(ctx.user, p))) throw new ForbiddenError();
+function assertWeekStart(weekStart: string): asserts weekStart is ISODate {
+  if (!isRealDate(weekStart) || weekStartOf(weekStart) !== weekStart) throw new NotFoundError("Không tìm thấy tuần.");
 }
 
 function view(db: Db, a: ShiftAssignment, now: Date): AssignmentView {
@@ -105,7 +138,7 @@ export function getRosterWeek(ctx: Ctx, siteId: ID, weekStart: string): RosterWe
       if (have < r.headcount) gaps.push({ date, templateId: r.shiftTemplateId, templateCode: templateOf(db, r.shiftTemplateId)?.code ?? "", missing: r.headcount - have });
     }
   }
-  const prev = rosterOf(db, siteId, addDays(weekStart, -7));
+  const copyable = copyablePrevShifts(db, siteId, weekStart, today);
   const manage = can(ctx.user, "shift.manage");
   return {
     siteId, siteName: site.name, weekStart, days, today, roster, status: roster?.status ?? "none",
@@ -114,7 +147,7 @@ export function getRosterWeek(ctx: Ctx, siteId: ID, weekStart: string): RosterWe
     staffing: reqs.map((r) => ({ id: r.id, templateCode: templateOf(db, r.shiftTemplateId)?.code ?? "", templateName: templateOf(db, r.shiftTemplateId)?.name ?? "", daysOfWeek: r.daysOfWeek, headcount: r.headcount, effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo })),
     templates: db.shiftTemplates.filter((t) => t.active).map(({ id, code, name, startTime, endTime }) => ({ id, code, name, startTime, endTime })),
     people: rows.filter((r) => r.member).map((r) => ({ id: r.employeeId, name: r.name, code: r.code })),
-    previousWeekShifts: prev ? db.shiftAssignments.filter((a) => a.rosterId === prev.id && a.status !== "replaced").length : 0,
+    previousWeekShifts: copyable ? copyable.length : 0,
     can: { manage, approve: can(ctx.user, "shift.approve") },
   };
 }
@@ -183,7 +216,7 @@ export function removeAssignment(ctx: Ctx, id: ID): ActionResult {
   return { ok: true, data: undefined };
 }
 
-/** Sao chép ca tuần trước sang tuần trống (luật P4). Người đã nghỉ việc bị bỏ qua. */
+/** Sao chép ca tuần trước sang tuần trống (luật P4, M1). Chỉ chép từ tuần đã công bố và không chép ca vào ngày đã qua. */
 export function copyPreviousWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): ActionResult<{ copied: number; skipped: number }> {
   requirePerm(ctx, "shift.manage");
   assertWeekStart(weekStart);
@@ -192,16 +225,20 @@ export function copyPreviousWeek(ctx: Ctx, siteId: ID, weekStart: ISODate): Acti
   const target = rosterOf(db, siteId, weekStart);
   if (target && db.shiftAssignments.some((a) => a.rosterId === target.id)) return { ok: false, error: "Tuần này đã có ca. Chỉ sao chép vào tuần trống." };
   const prev = rosterOf(db, siteId, addDays(weekStart, -7));
-  const source = prev ? db.shiftAssignments.filter((a) => a.rosterId === prev.id && a.status !== "replaced") : [];
+  if (!prev || prev.status !== "published") return { ok: false, error: "Tuần trước chưa có lịch đã công bố để sao chép." };
+  const source = db.shiftAssignments.filter((a) => a.rosterId === prev.id && a.status !== "replaced");
   if (source.length === 0) return { ok: false, error: "Tuần trước chưa có ca nào để sao chép." };
+  const today = toVnDate(ctx.now);
   const roster = editableRoster(ctx, siteId, weekStart);
   if (!roster.ok) return roster;
   let copied = 0, skipped = 0;
   for (const a of source) {
+    const nextDate = addDays(a.shiftDate, 7);
+    if (nextDate < today) continue;
     const e = db.employees.find((x) => x.id === a.employeeId);
     const t = templateOf(db, a.shiftTemplateId);
     if (!e || e.status === "terminated" || !t?.active) { skipped++; continue; }
-    db.shiftAssignments.push(newAssignment(db, roster.data, { employeeId: a.employeeId, shiftTemplateId: a.shiftTemplateId, shiftDate: addDays(a.shiftDate, 7), note: "", source: "copied" }));
+    db.shiftAssignments.push(newAssignment(db, roster.data, { employeeId: a.employeeId, shiftTemplateId: a.shiftTemplateId, shiftDate: nextDate, note: "", source: "copied" }));
     copied++;
   }
   recordAudit(db, { userId: ctx.user.id, action: "roster.copy", entityType: "roster", entityId: roster.data.id, summary: `Sao chép ${copied} ca từ tuần trước`, before: null, after: { copied, skipped } });
@@ -234,11 +271,13 @@ function publishedAssignment(ctx: Ctx, id: ID): ShiftAssignment {
 
 /** Đánh vắng một ca đã công bố (người trực không tới hoặc báo nghỉ đột xuất) */
 export function markAbsent(ctx: Ctx, assignmentId: ID, note: string): ActionResult<ShiftAssignment> {
-  requireAny(ctx, "shift.manage", "shift.approve");
+  requirePerm(ctx, "shift.manage");
   const a = publishedAssignment(ctx, assignmentId);
+  assertPeriodOpen(ctx.db, a.shiftDate);
   const r = ctx.db.rosters.find((x) => x.id === a.rosterId)!;
   if (r.status !== "published") return { ok: false, error: "Lịch còn nháp: bỏ ca hoặc đổi người trực tiếp trên lịch." };
   if (a.status !== "planned") return { ok: false, error: "Ca này đã đánh vắng trước đó." };
+  if (hasLiveAttendance(ctx.db, a.id)) return { ok: false, error: "Ca đã có bản chấm công. Từ chối bản đó ở Chấm công trước khi đánh vắng." };
   if (new Date(a.plannedEnd) <= ctx.now) return { ok: false, error: "Ca đã kết thúc. Ghi nhận ở Chấm công." };
   const clean = note.trim();
   if (clean.length < 5) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { note: "Ghi lý do vắng (ít nhất 5 ký tự)" } };
@@ -249,7 +288,7 @@ export function markAbsent(ctx: Ctx, assignmentId: ID, note: string): ActionResu
 
 /** Người có thể thay ca vắng (luật P7): cùng chi nhánh, còn làm việc, không vướng lỗi chặn; người cùng mục tiêu đứng trước */
 export function replacementCandidates(ctx: Ctx, assignmentId: ID): ReplacementCandidate[] {
-  requireAny(ctx, "shift.manage", "shift.approve");
+  requirePerm(ctx, "shift.manage");
   const a = publishedAssignment(ctx, assignmentId);
   const { db } = ctx;
   const week = weekStartOf(a.shiftDate);
@@ -258,8 +297,7 @@ export function replacementCandidates(ctx: Ctx, assignmentId: ID): ReplacementCa
   const candidates = db.employees.filter((e) => e.branchId === branchId && e.status === "active" && e.id !== a.employeeId && db.assignments.some((x) => x.employeeId === e.id && x.endDate === null));
   return rankReplacements(candidates.map((e) => {
     const trial = { ...toPlanned(a), id: "thu-thay", employeeId: e.id };
-    const issues = checkFor(db, a.siteId, week, { add: [trial], removeIds: [a.id] });
-    const blocking = [...new Set(issues.filter((i) => i.severity === "error" && i.employeeId === e.id && (i.shiftIds.includes(trial.id) || i.shiftIds.length === 0 || i.code === "weekly_rest")).map((i) => i.code))];
+    const blocking = [...new Set(blockingIssuesForTrial(db, trial, [a.id]).map((i) => i.code))];
     const weekMinutes = db.shiftAssignments.filter((x) => x.employeeId === e.id && x.status === "planned" && x.shiftDate >= week && x.shiftDate <= addDays(week, 6))
       .reduce((n, x) => n + (Date.parse(x.plannedEnd) - Date.parse(x.plannedStart)) / 60_000 - x.breakMinutes, 0);
     return { employeeId: e.id, fullName: e.fullName, member: members.has(e.id), weekMinutes, blocking };
@@ -267,8 +305,9 @@ export function replacementCandidates(ctx: Ctx, assignmentId: ID): ReplacementCa
 }
 
 export function assignReplacement(ctx: Ctx, assignmentId: ID, employeeId: ID): ActionResult<ShiftAssignment> {
-  requireAny(ctx, "shift.manage", "shift.approve");
+  requirePerm(ctx, "shift.manage");
   const a = publishedAssignment(ctx, assignmentId);
+  assertPeriodOpen(ctx.db, a.shiftDate);
   if (a.status !== "absent") return { ok: false, error: a.status === "replaced" ? "Ca này đã có người thay." : "Đánh vắng ca trước khi chọn người thay." };
   if (!replacementCandidates(ctx, assignmentId).some((c) => c.employeeId === employeeId)) return { ok: false, error: "Người này không nhận được ca: trùng giờ, thiếu giờ nghỉ hoặc chứng chỉ." };
   const { db } = ctx;
@@ -290,6 +329,34 @@ export function saveStaffing(ctx: Ctx, siteId: ID, raw: unknown): ActionResult {
   const req = { id: nextId("stf"), siteId, shiftTemplateId: v.shiftTemplateId, daysOfWeek: [...new Set(v.daysOfWeek)].sort(), headcount: v.headcount, effectiveFrom: v.effectiveFrom, effectiveTo: v.effectiveTo };
   ctx.db.staffing.push(req);
   recordAudit(ctx.db, { userId: ctx.user.id, action: "staffing.add", entityType: "site", entityId: siteId, summary: `Thêm định biên ${req.headcount} người ca ${templateOf(ctx.db, v.shiftTemplateId)!.code}`, before: null, after: req });
+  return { ok: true, data: undefined };
+}
+
+export function endStaffing(ctx: Ctx, id: ID, raw: unknown): ActionResult {
+  requirePerm(ctx, "shift.manage");
+  const r = ctx.db.staffing.find((x) => x.id === id);
+  if (!r) throw new NotFoundError("Không tìm thấy định biên.");
+  assertSiteInScope(ctx, r.siteId);
+  const effectiveTo = typeof (raw as { effectiveTo?: unknown } | null)?.effectiveTo === "string" ? (raw as { effectiveTo: string }).effectiveTo.trim() : "";
+  const today = toVnDate(ctx.now);
+  if (!isRealDate(effectiveTo)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { effectiveTo: "Chọn ngày kết thúc hợp lệ" } };
+  if (effectiveTo < today) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { effectiveTo: "Ngày kết thúc không được ở quá khứ" } };
+  if (effectiveTo < r.effectiveFrom) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { effectiveTo: "Ngày kết thúc phải từ ngày bắt đầu trở đi" } };
+  const before = { effectiveTo: r.effectiveTo };
+  r.effectiveTo = effectiveTo;
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "staffing.end", entityType: "site", entityId: r.siteId, summary: `Đặt ngày kết thúc định biên ${templateOf(ctx.db, r.shiftTemplateId)?.code ?? ""}: ${effectiveTo}`, before, after: { effectiveTo } });
+  return { ok: true, data: undefined };
+}
+
+export function deleteStaffing(ctx: Ctx, id: ID): ActionResult {
+  requirePerm(ctx, "shift.manage");
+  const i = ctx.db.staffing.findIndex((x) => x.id === id);
+  if (i < 0) throw new NotFoundError("Không tìm thấy định biên.");
+  const r = ctx.db.staffing[i]!;
+  assertSiteInScope(ctx, r.siteId);
+  if (r.effectiveFrom < toVnDate(ctx.now)) return { ok: false, error: "Định biên đã áp dụng. Đặt ngày kết thúc thay vì xóa." };
+  ctx.db.staffing.splice(i, 1);
+  recordAudit(ctx.db, { userId: ctx.user.id, action: "staffing.delete", entityType: "site", entityId: r.siteId, summary: `Xóa định biên ${templateOf(ctx.db, r.shiftTemplateId)?.code ?? ""}`, before: r, after: null });
   return { ok: true, data: undefined };
 }
 

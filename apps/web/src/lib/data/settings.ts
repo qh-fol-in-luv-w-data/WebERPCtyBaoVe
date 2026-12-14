@@ -8,6 +8,7 @@ import { nextId } from "@/lib/mock/store";
 import { recordAudit } from "./audit";
 import { NotFoundError, type ActionResult } from "./errors";
 import { requirePerm } from "./guards";
+import { assertPeriodOpen } from "./payroll-guard";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
@@ -82,6 +83,7 @@ export function addHoliday(ctx: Ctx, raw: unknown): ActionResult {
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const v = parsed.data;
   if (v.date <= toVnDate(ctx.now)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { date: "Chỉ thêm ngày lễ trong tương lai" } };
+  assertPeriodOpen(ctx.db, v.date);
   if (ctx.db.holidays.some((h) => h.date === v.date)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { date: `Ngày ${formatDate(v.date)} đã là ngày lễ` } };
   ctx.db.holidays.push({ date: v.date, name: v.name });
   recordAudit(ctx.db, { userId: ctx.user.id, action: "settings.holiday_add", entityType: "holiday", entityId: v.date, summary: `Thêm ngày lễ ${formatDate(v.date)}: ${v.name}`, before: null, after: v });
@@ -93,10 +95,13 @@ export function removeHoliday(ctx: Ctx, date: string): ActionResult {
   const i = ctx.db.holidays.findIndex((h) => h.date === date);
   if (i < 0) throw new NotFoundError("Không tìm thấy ngày lễ.");
   if (date <= toVnDate(ctx.now)) return { ok: false, error: "Không xóa ngày lễ đã qua: công đã tính theo ngày này." };
+  assertPeriodOpen(ctx.db, date);
   const [h] = ctx.db.holidays.splice(i, 1);
   recordAudit(ctx.db, { userId: ctx.user.id, action: "settings.holiday_remove", entityType: "holiday", entityId: date, summary: `Xóa ngày lễ ${formatDate(date)}`, before: h, after: null });
   return { ok: true, data: undefined };
 }
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /** Thêm ca mẫu, hoặc sửa: đổi giờ/nghỉ chỉ khi chưa có ca hay định mức nào dùng; đổi tên luôn được */
 export function saveShiftTemplate(ctx: Ctx, raw: unknown, id?: ID): ActionResult<{ id: ID }> {
@@ -107,6 +112,8 @@ export function saveShiftTemplate(ctx: Ctx, raw: unknown, id?: ID): ActionResult
   const parsed = shiftTemplateSchema.safeParse(existing ? { ...(raw as object), code: existing.code } : raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const v = parsed.data;
+  const duration = (toMin(v.endTime) - toMin(v.startTime) + 1440) % 1440;
+  if (v.breakMinutes >= duration) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { breakMinutes: "Nghỉ giữa ca phải nhỏ hơn thời lượng ca" } };
   if (!existing && db.shiftTemplates.some((t) => t.code === v.code)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { code: "Mã ca đã có" } };
   const fields = { name: v.name, startTime: v.startTime, endTime: v.endTime, breakMinutes: v.breakMinutes, isOvernight: v.endTime <= v.startTime };
   if (existing) {

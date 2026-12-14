@@ -1,11 +1,12 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, Copy, Plus } from "lucide-react";
+import { CalendarCheck, Copy, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Field } from "@/components/patterns/field";
 import { selectClass } from "@/components/patterns/schema-form";
 import { DateInput } from "@/components/ui/date-input";
@@ -17,7 +18,7 @@ import { RosterList } from "@/components/shift/roster-list";
 import { DOW_OPTIONS } from "@/components/shift/shift-status";
 import type { AssignmentView, RosterWeekDetail } from "@/lib/data/rosters";
 import {
-  assignReplacementAction, copyPreviousWeekAction, markAbsentAction, publishRosterAction, removeAssignmentAction, replacementCandidatesAction, saveAssignmentAction, saveStaffingAction,
+  assignReplacementAction, copyPreviousWeekAction, deleteStaffingAction, endStaffingAction, markAbsentAction, publishRosterAction, removeAssignmentAction, replacementCandidatesAction, saveAssignmentAction, saveStaffingAction,
 } from "../../actions";
 
 const SHIFT_ACTIONS: ShiftActions = { remove: removeAssignmentAction, markAbsent: markAbsentAction, candidates: replacementCandidatesAction, assign: assignReplacementAction };
@@ -33,7 +34,7 @@ export function RosterEditor({ detail, now, view }: { detail: RosterWeekDetail; 
       <AssignmentSheet open={add !== null} onOpenChange={(o) => { if (!o) setAdd(null); }} defaults={add ?? { employeeId: "", shiftDate: "" }}
         people={detail.people} templates={detail.templates} action={(v) => saveAssignmentAction(detail.siteId, v)} />
       <ShiftDetailSheet shift={openShift} open={openShift !== null} onOpenChange={(o) => { if (!o) setOpenShift(null); }} draft={draft} canEdit={detail.editable}
-        canHandleAbsence={detail.can.manage || detail.can.approve} now={now} actions={SHIFT_ACTIONS} />
+        canHandleAbsence={detail.can.manage} now={now} actions={SHIFT_ACTIONS} />
     </>
   );
 }
@@ -117,5 +118,40 @@ export function StaffingDialog({ siteId, templates, today }: { siteId: string; t
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function StaffingRowActions({ id, label, canDelete, effectiveTo }: { id: string; label: string; canDelete: boolean; effectiveTo: string | null }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [endDate, setEndDate] = useState(effectiveTo ?? "");
+  const [err, setErr] = useState<string>();
+  const [pending, start] = useTransition();
+  return (
+    <span className="flex justify-end gap-1">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild><Button variant="ghost" size="sm">Kết thúc</Button></DialogTrigger>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Kết thúc định biên {label}</DialogTitle><DialogDescription>Từ sau ngày kết thúc, lịch không còn báo thiếu người cho định biên này.</DialogDescription></DialogHeader>
+          <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); start(async () => {
+            const res = await endStaffingAction(id, endDate);
+            if (!res.ok) { setErr(res.fieldErrors?.effectiveTo ?? res.error); return; }
+            toast.success("Đã cập nhật ngày kết thúc"); setOpen(false); router.refresh();
+          }); }}>
+            <Field label="Ngày kết thúc" htmlFor={`ket-thuc-${id}`} required error={err}><DateInput id={`ket-thuc-${id}`} value={endDate} onChange={(iso) => setEndDate(iso ?? "")} /></Field>
+            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setOpen(false)}>Hủy</Button><Button type="submit" disabled={pending}>Lưu</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {canDelete && (
+        <ConfirmDialog title={`Xóa định biên ${label}?`} description="Định biên chưa áp dụng có thể xóa khỏi mục tiêu." confirmLabel="Xóa" destructive
+          trigger={<Button variant="ghost" size="sm" aria-label={`Xóa định biên ${label}`}><Trash2 aria-hidden className="size-4" /></Button>}
+          onConfirm={() => start(async () => {
+            const res = await deleteStaffingAction(id);
+            if (!res.ok) { toast.error(res.error); return; }
+            toast.success("Đã xóa định biên"); router.refresh();
+          })} />
+      )}
+    </span>
   );
 }

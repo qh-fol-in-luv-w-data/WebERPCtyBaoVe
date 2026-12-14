@@ -70,17 +70,18 @@ export function LockButton({ code, canLock, reason, description }: { code: strin
   );
 }
 
-export function AdjustmentDialog({ code, employees, components }: { code: string; employees: { value: string; label: string }[]; components: { value: string; label: string }[] }) {
+export function AdjustmentDialog({ code, employees, components, lockedPeriods = [] }: { code: string; employees: { value: string; label: string }[]; components: { value: string; label: string }[]; lockedPeriods?: string[] }) {
   return (
     <FormDialog title="Thêm điều chỉnh" description="Phụ cấp hoặc khấu trừ của kỳ này. Sửa sai của kỳ đã khóa cũng ghi ở đây." size="sheet"
       trigger={<Button variant="outline"><Plus aria-hidden className="size-4" />Thêm điều chỉnh</Button>}>
       <SchemaForm schemaKey="adjustment" submitLabel="Lưu điều chỉnh" successMessage="Đã thêm điều chỉnh. Tính lại để cập nhật phiếu."
         action={(v) => addAdjustmentAction(code, v)}
-        defaults={{ employeeId: "", componentId: components[0]?.value ?? "", amountVnd: "", note: "" }}
+        defaults={{ employeeId: "", componentId: components[0]?.value ?? "", amountVnd: "", note: "", sourcePeriodCode: "" }}
         fields={[
           { name: "employeeId", label: "Nhân viên", type: "select", required: true, span: 6, options: [{ value: "", label: "Chọn nhân viên" }, ...employees] },
           { name: "componentId", label: "Khoản", type: "select", required: true, span: 6, options: components },
           { name: "amountVnd", label: "Số tiền (đồng)", type: "number", required: true, inputMode: "numeric", hint: "Số nguyên dương, không dấu chấm" },
+          ...(lockedPeriods.length > 0 ? [{ name: "sourcePeriodCode", label: "Sửa cho kỳ đã khóa", type: "select" as const, hint: "Chọn nếu bù trừ cho sai sót ở kỳ đã khóa.", options: [{ value: "", label: "Không (kỳ hiện tại)" }, ...lockedPeriods.map((c) => ({ value: c, label: `Kỳ ${c}` }))] }] : []),
           { name: "note", label: "Nội dung", type: "textarea", required: true },
         ]} />
     </FormDialog>

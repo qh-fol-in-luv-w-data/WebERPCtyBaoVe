@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { CONTRACT_PHASE_META, CONTRACT_TYPE_LABEL, TEMPLATE_STATUS_META } from "@/components/contract/contract-status";
 import { LinkTabs } from "@/components/patterns/link-tabs";
@@ -45,6 +46,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const ctx = await getCtx("contract.read");
   ensureContractReminders(ctx);
   const canService = can(ctx.user, "contract.service.read"), canLabor = can(ctx.user, "contract.labor.read");
+  if (sp.tab === "lao-dong" && !canLabor) redirect("/khong-co-quyen");
+  if (sp.tab === "dich-vu" && !canService) redirect("/khong-co-quyen");
   const allowed: Tab[] = [...(canService ? ["dich-vu" as const] : []), ...(canLabor ? ["lao-dong" as const] : []), "sap-het-han", "mau"];
   const tab: Tab = allowed.includes(sp.tab as Tab) ? (sp.tab as Tab) : allowed[0]!;
   const q = (sp.q ?? "").slice(0, 100);
@@ -52,9 +55,10 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const qs = (t: Tab) => `/hop-dong?tab=${t}${q && t !== "mau" ? `&q=${encodeURIComponent(q)}` : ""}`;
   const labels: Record<Tab, string> = { "dich-vu": "HĐ dịch vụ", "lao-dong": "HĐ lao động", "sap-het-han": "Sắp hết hạn", mau: "Mẫu" };
   const expiringCount = listContracts(ctx, { tab: "sap-het-han" }).length;
+  const hasSecondaryPrimary = (tab === "dich-vu" && can(ctx.user, "contract.service.manage")) || (tab === "mau" && can(ctx.user, "contract.template.manage"));
   const actions = (
     <div className="flex flex-wrap gap-2">
-      {(can(ctx.user, "contract.service.manage") || can(ctx.user, "contract.labor.manage")) && <Button asChild variant={tab === "dich-vu" ? "outline" : "default"}><Link href="/hop-dong/soan">Soạn từ mẫu</Link></Button>}
+      {(can(ctx.user, "contract.service.manage") || can(ctx.user, "contract.labor.manage")) && <Button asChild variant={hasSecondaryPrimary ? "outline" : "default"}><Link href="/hop-dong/soan">Soạn từ mẫu</Link></Button>}
       {tab === "dich-vu" && can(ctx.user, "contract.service.manage") && <ServiceContractDialog customers={customerOptions(ctx)} />}
       {tab === "mau" && can(ctx.user, "contract.template.manage") && <TemplateDialog />}
     </div>

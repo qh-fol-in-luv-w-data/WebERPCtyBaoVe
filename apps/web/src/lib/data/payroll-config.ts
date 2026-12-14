@@ -7,7 +7,7 @@ import type { ComponentKind, FormulaStatus, ID, ISODate, PayComponent, PayFormul
 import { nextId, type Db } from "@/lib/mock/store";
 import { recordAudit } from "./audit";
 import { NotFoundError, type ActionResult } from "./errors";
-import { requirePerm } from "./guards";
+import { assertEmployeeInScope, requirePerm } from "./guards";
 import { lockedThrough } from "./payroll-guard";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -167,9 +167,9 @@ export function setComponentActive(ctx: Ctx, id: ID, active: boolean): ActionRes
 /** Đơn giá hiện hành và lịch sử cho hồ sơ nhân viên (tab Hợp đồng & đơn giá) */
 export function ratesForEmployee(ctx: Ctx, employeeId: ID): { current: (PayRateRow & { source: "employee" | "job_title" }) | null; history: PayRateRow[] } {
   requirePerm(ctx, "payroll.read");
+  assertEmployeeInScope(ctx, employeeId);
   const { db } = ctx;
-  const e = db.employees.find((x) => x.id === employeeId);
-  if (!e) throw new NotFoundError();
+  const e = db.employees.find((x) => x.id === employeeId)!;
   const today = toVnDate(ctx.now), through = lockedThrough(db);
   const picked = pickRate(db.payRates, e, today);
   const rec = picked ? db.payRates.find((r) => r.id === picked.id) : undefined;

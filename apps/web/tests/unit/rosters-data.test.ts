@@ -98,7 +98,7 @@ describe("rosters (P7) thay người", () => {
 
   it("đánh vắng cần lý do; ca đã vắng không đánh lại", () => {
     const db = getDb();
-    const ctx = ctxFor(U.commanderS1);
+    const ctx = ctxFor(U.managerHn);
     const a = db.shiftAssignments.find((x) => x.siteId === S.s1 && x.status === "planned" && x.shiftDate === addDays(today, 2))!;
     expect(markAbsent(ctx, a.id, "ốm")).toMatchObject({ ok: false, fieldErrors: { note: expect.any(String) } });
     expect(markAbsent(ctx, a.id, "Báo ốm qua điện thoại").ok).toBe(true);

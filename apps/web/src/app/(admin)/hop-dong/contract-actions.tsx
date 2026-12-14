@@ -31,8 +31,8 @@ export interface ServiceContractDefaults {
   contractNo: string; title: string; customerId: string; signedDate: string; effectiveFrom: string; effectiveTo: string; valueVnd: string; autoRenew: "co" | "khong"; noticeDays: string;
 }
 
-/** Thêm hoặc sửa HĐ dịch vụ. Dự án áp dụng: mọi dự án của khách hàng (chọn từng dự án có ở đợt sau) */
-export function ServiceContractDialog({ customers, defaults, id }: { customers: Opt[]; defaults?: ServiceContractDefaults; id?: string }) {
+/** Thêm hoặc sửa HĐ dịch vụ. Khi đang hiệu lực chỉ sửa tên, báo trước và tự gia hạn (Ruling 3-2) */
+export function ServiceContractDialog({ customers, defaults, id, activeOnly }: { customers: Opt[]; defaults?: ServiceContractDefaults; id?: string; activeOnly?: boolean }) {
   const router = useRouter();
   const action = async (values: Record<string, unknown>) => {
     const res = id ? await updateServiceContractAction(id, values) : await saveServiceContractAction(values);
@@ -40,11 +40,16 @@ export function ServiceContractDialog({ customers, defaults, id }: { customers: 
     return res;
   };
   return (
-    <FormDialog title={id ? "Sửa hợp đồng dịch vụ" : "Thêm hợp đồng dịch vụ"} description="Hợp đồng mới ở trạng thái Nháp. Đưa vào hiệu lực sau khi có văn bản chính đã duyệt." size="sheet"
+    <FormDialog title={id ? "Sửa hợp đồng dịch vụ" : "Thêm hợp đồng dịch vụ"}
+      description={activeOnly ? "Hợp đồng đang hiệu lực không sửa trực tiếp số hợp đồng, khách hàng, thời hạn hay giá trị. Lập phụ lục để thay đổi." : "Hợp đồng mới ở trạng thái Nháp. Đưa vào hiệu lực sau khi có văn bản chính đã duyệt."} size="sheet"
       trigger={id ? <Button variant="outline"><Pencil aria-hidden className="size-4" />Sửa</Button> : <Button><Plus aria-hidden className="size-4" />Thêm HĐ dịch vụ</Button>}>
       <SchemaForm schemaKey="serviceContract" submitLabel={id ? "Lưu thay đổi" : "Thêm hợp đồng"} successMessage={id ? "Đã lưu hợp đồng" : "Đã thêm hợp đồng nháp"} action={action}
         defaults={{ ...(defaults ?? { contractNo: "", title: "", customerId: customers[0]?.value ?? "", signedDate: "", effectiveFrom: "", effectiveTo: "", valueVnd: "", autoRenew: "khong", noticeDays: "30" }), projectIds: [] }}
-        fields={[
+        fields={activeOnly ? [
+          { name: "title", label: "Tên hợp đồng", type: "text", required: true, span: 6 },
+          { name: "noticeDays", label: "Báo trước (ngày)", type: "number", required: true, inputMode: "numeric", hint: "Nhắc hạn trước ngày hết hạn chừng này ngày." },
+          { name: "autoRenew", label: "Tự gia hạn", type: "select", required: true, options: [{ value: "khong", label: "Không" }, { value: "co", label: "Có" }] },
+        ] : [
           { name: "contractNo", label: "Số hợp đồng", type: "text", required: true, hint: "Ví dụ 06/2026/HĐDV" },
           { name: "customerId", label: "Khách hàng", type: "select", required: true, options: customers },
           { name: "title", label: "Tên hợp đồng", type: "text", required: true, span: 6 },

@@ -15,6 +15,7 @@ test("nhân sự tải .docx cho HĐ lao động → xem Markdown → tìm khôn
   const first = page.getByRole("row").nth(1).getByRole("link").first();
   const contractNo = (await first.textContent())!.trim();
   await first.click();
+  await expect(page).toHaveURL(/\/hop-dong\/lao-dong\//);
   const url = page.url();
   await page.getByRole("button", { name: "Tải Word" }).click();
   const sheet = page.getByRole("dialog");

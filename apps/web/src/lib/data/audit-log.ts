@@ -18,8 +18,10 @@ export interface DiffRow { field: string; before: string; after: string; changed
 export const moduleOf = (action: string) => action.split(".")[0] ?? action;
 const MODULE_LABEL: Record<string, string> = {
   auth: "Đăng nhập", user: "Người dùng", settings: "Cài đặt", employee: "Nhân sự", customer: "Khách hàng", site: "Mục tiêu", patrol: "Tuần tra", report: "Báo cáo ngày",
-  incident: "Sự cố", action: "Việc cần xử lý", weekly_report: "Báo cáo tuần", training: "Đào tạo", survey: "Khảo sát", roster: "Phân ca", shift: "Phân ca",
-  leave: "Đơn nghỉ", swap: "Nhường ca", attendance: "Chấm công", payroll: "Lương", pay_rate: "Đơn giá", formula: "Công thức lương", contract: "Hợp đồng",
+  incident: "Sự cố", action: "Việc cần xử lý", action_item: "Việc cần xử lý", weekly_report: "Báo cáo tuần", weekly_template: "Mẫu báo cáo tuần",
+  training: "Đào tạo", course: "Khóa học", training_path: "Lộ trình đào tạo", survey: "Khảo sát", survey_schedule: "Lịch khảo sát", survey_template: "Mẫu khảo sát",
+  roster: "Phân ca", shift: "Phân ca", staffing: "Định biên", leave: "Đơn nghỉ", swap: "Nhường ca", attendance: "Chấm công",
+  payroll: "Lương", pay_rate: "Đơn giá", formula: "Công thức lương", pay_component: "Khoản lương", contract: "Hợp đồng",
 };
 const moduleLabel = (m: string) => (MODULE_LABEL[m] ? `${MODULE_LABEL[m]} (${m})` : m);
 
@@ -27,11 +29,11 @@ export function listAudit(ctx: Ctx, filter: AuditFilter = {}, page = 1): AuditPa
   requirePerm(ctx, "audit.read");
   const { db } = ctx;
   const names = new Map(db.users.map((u) => [u.id, u.displayName]));
-  const matched = db.audit.filter((e) => {
+  const matched = db.audit.map((e, i) => ({ e, i })).filter(({ e }) => {
     const day = toVnDate(new Date(e.occurredAt));
     return (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to) && (!filter.userId || e.userId === filter.userId)
       && (!filter.module || moduleOf(e.action) === filter.module) && (!filter.entityType || e.entityType === filter.entityType);
-  }).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  }).sort((a, b) => b.e.occurredAt.localeCompare(a.e.occurredAt) || b.i - a.i).map(({ e }) => e);
   const pages = Math.max(1, Math.ceil(matched.length / AUDIT_PAGE_SIZE));
   const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
   const uniq = (xs: string[]) => [...new Set(xs)].sort();

@@ -90,6 +90,7 @@ export const adjustmentSchema = z.object({
   componentId: z.string().min(1, "Chọn khoản"),
   amountVnd: intIn(1, 1_000_000_000, "Số tiền là số nguyên dương, tối đa 1 tỷ đồng"),
   note: text(5, 300, "Ghi nội dung"),
+  sourcePeriodCode: z.string().trim().optional().default(""),
 });
 
 // ===== Hợp đồng =====

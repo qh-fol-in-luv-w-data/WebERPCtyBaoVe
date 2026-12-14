@@ -1,13 +1,14 @@
 import { decisionSchema, LEAVE_TYPE_LABEL, leaveRequestSchema, swapRequestSchema } from "@/lib/domain/dot3-schemas";
 import { can, inScope } from "@/lib/domain/permissions";
-import { addDays, toIsoVn, toVnDate, weekStartOf } from "@/lib/domain/time";
+import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { ID, ISODate, ISODateTime, LeaveRequest, RequestStatus, ShiftAssignment, ShiftSwapRequest, SwapStatus } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
 import { toPlanned } from "@/lib/mock/roster-check";
 import { recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
 import { assertEmployeeInScope, assertSiteInScope, requirePerm } from "./guards";
-import { checkFor } from "./rosters";
+import { assertPeriodOpen } from "./payroll-guard";
+import { blockingIssuesForTrial, hasLiveAttendance } from "./rosters";
 import { employeeTarget, siteTarget } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
@@ -42,8 +43,9 @@ function visibleEmployee(ctx: Ctx): (employeeId: ID) => boolean {
   return (id) => id === me;
 }
 
-function shiftsInLeave(db: Db, l: Pick<LeaveRequest, "employeeId" | "startDate" | "endDate">): ShiftAssignment[] {
-  return db.shiftAssignments.filter((a) => a.employeeId === l.employeeId && a.status === "planned" && a.shiftDate >= l.startDate && a.shiftDate <= l.endDate && isPublished(db, a));
+function shiftsInLeave(db: Db, l: Pick<LeaveRequest, "employeeId" | "startDate" | "endDate">, now?: Date): ShiftAssignment[] {
+  return db.shiftAssignments.filter((a) => a.employeeId === l.employeeId && a.status === "planned" && a.shiftDate >= l.startDate && a.shiftDate <= l.endDate
+    && isPublished(db, a) && (!now || new Date(a.plannedEnd) > now));
 }
 
 export function listLeaveRequests(ctx: Ctx, filter: { status?: RequestStatus | "all"; employeeId?: ID } = {}): LeaveRow[] {
@@ -55,11 +57,12 @@ export function listLeaveRequests(ctx: Ctx, filter: { status?: RequestStatus | "
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((l) => {
       const e = db.employees.find((x) => x.id === l.employeeId);
+      const upcoming = shiftsInLeave(db, l, ctx.now);
       return {
         id: l.id, employeeId: l.employeeId, employeeName: e?.fullName ?? "", employeeCode: e?.code ?? "",
         siteNames: db.assignments.filter((a) => a.employeeId === l.employeeId && a.endDate === null).map((a) => db.sites.find((s) => s.id === a.siteId)?.name ?? "").join(", "),
         leaveType: l.leaveType, leaveTypeLabel: LEAVE_TYPE_LABEL[l.leaveType], startDate: l.startDate, endDate: l.endDate, reason: l.reason, status: l.status, createdAt: l.createdAt,
-        decidedByName: userName(db, l.decidedBy), decisionNote: l.decisionNote, affectedShifts: shiftsInLeave(db, l).length,
+        decidedByName: userName(db, l.decidedBy), decisionNote: l.decisionNote, affectedShifts: upcoming.filter((a) => !hasLiveAttendance(db, a.id)).length,
         canDecide: approver && l.status === "pending" && l.employeeId !== ctx.user.employeeId && inScope(ctx.scope, employeeTarget(db, l.employeeId)),
         canCancel: l.status === "pending" && l.employeeId === ctx.user.employeeId,
       };
@@ -80,7 +83,7 @@ export function listSwapRequests(ctx: Ctx, filter: { status?: SwapStatus | "all"
         id: s.id, requesterId: s.requesterId, requesterName: empName(db, s.requesterId), toEmployeeId: s.toEmployeeId, toEmployeeName: empName(db, s.toEmployeeId),
         siteName: db.sites.find((x) => x.id === a.siteId)?.name ?? "", shiftDate: a.shiftDate, shiftLabel: t ? `${t.code} ${t.startTime}–${t.endTime}` : "",
         reason: s.reason, status: s.status, createdAt: s.createdAt, decisionNote: s.decisionNote,
-        canDecide: approver && s.status === "accepted" && inScope(ctx.scope, siteTarget(db, a.siteId)),
+        canDecide: approver && s.status === "accepted" && s.requesterId !== ctx.user.employeeId && s.toEmployeeId !== ctx.user.employeeId && inScope(ctx.scope, siteTarget(db, a.siteId)),
         canRespond: s.status === "pending" && s.toEmployeeId === ctx.user.employeeId,
       };
     });
@@ -116,8 +119,8 @@ export function cancelLeave(ctx: Ctx, id: ID): ActionResult {
   return { ok: true, data: undefined };
 }
 
-/** Duyệt đơn nghỉ: mọi ca đã công bố trong khoảng nghỉ thành vắng, chờ chọn người thay (luật P6) */
-export function decideLeave(ctx: Ctx, id: ID, raw: unknown): ActionResult<{ absent: number }> {
+/** Duyệt đơn nghỉ: mọi ca đã công bố (chưa chấm công) trong khoảng nghỉ thành vắng, chờ chọn người thay (luật P6, I1) */
+export function decideLeave(ctx: Ctx, id: ID, raw: unknown): ActionResult<{ absent: number; kept?: number }> {
   requirePerm(ctx, "shift.approve");
   const { db } = ctx;
   const l = db.leaveRequests.find((x) => x.id === id);
@@ -129,16 +132,19 @@ export function decideLeave(ctx: Ctx, id: ID, raw: unknown): ActionResult<{ abse
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const { decision, note } = parsed.data;
   const nowIso = toIsoVn(ctx.now);
-  let absent = 0;
+  let absent = 0, kept = 0;
   if (decision === "approve") {
-    for (const a of shiftsInLeave(db, l).filter((x) => new Date(x.plannedEnd) > ctx.now)) {
+    for (const a of shiftsInLeave(db, l, ctx.now)) {
+      if (hasLiveAttendance(db, a.id)) { kept++; continue; }
       Object.assign(a, { status: "absent", absentAt: nowIso, note: `Nghỉ có đơn: ${LEAVE_TYPE_LABEL[l.leaveType]}` });
       absent++;
     }
   }
   Object.assign(l, { status: decision === "approve" ? "approved" : "rejected", decidedBy: ctx.user.id, decidedAt: nowIso, decisionNote: note });
-  recordAudit(db, { userId: ctx.user.id, action: decision === "approve" ? "leave.approve" : "leave.reject", entityType: "leave_request", entityId: id, summary: decision === "approve" ? `Duyệt đơn nghỉ của ${empName(db, l.employeeId)}; ${absent} ca chờ người thay` : `Từ chối đơn nghỉ của ${empName(db, l.employeeId)}`, before: { status: "pending" }, after: { status: l.status, note, absent } });
-  return { ok: true, data: { absent } };
+  recordAudit(db, { userId: ctx.user.id, action: decision === "approve" ? "leave.approve" : "leave.reject", entityType: "leave_request", entityId: id,
+    summary: decision === "approve" ? `Duyệt đơn nghỉ của ${empName(db, l.employeeId)}; ${absent} ca chờ người thay${kept ? `, ${kept} ca đã chấm công giữ nguyên` : ""}` : `Từ chối đơn nghỉ của ${empName(db, l.employeeId)}`,
+    before: { status: "pending" }, after: { status: l.status, note, absent, kept } });
+  return { ok: true, data: kept > 0 ? { absent, kept } : { absent } };
 }
 
 export function requestSwap(ctx: Ctx, raw: unknown): ActionResult<ShiftSwapRequest> {
@@ -172,7 +178,7 @@ export function respondSwap(ctx: Ctx, id: ID, accept: boolean): ActionResult<Shi
   return { ok: true, data: s };
 }
 
-/** Chỉ huy/quản lý duyệt đổi ca: kiểm lại lịch như khi người nhận có thêm ca này (luật P5) */
+/** Chỉ huy/quản lý duyệt đổi ca: kiểm lại lịch như khi người nhận có thêm ca này (luật P5, I1, I4, M3) */
 export function decideSwap(ctx: Ctx, id: ID, raw: unknown): ActionResult<ShiftSwapRequest> {
   requirePerm(ctx, "shift.approve");
   const { db } = ctx;
@@ -180,16 +186,19 @@ export function decideSwap(ctx: Ctx, id: ID, raw: unknown): ActionResult<ShiftSw
   if (!s) throw new NotFoundError("Không tìm thấy đơn nhường ca.");
   const a = db.shiftAssignments.find((x) => x.id === s.fromAssignmentId)!;
   assertSiteInScope(ctx, a.siteId);
+  if (ctx.user.employeeId && (s.requesterId === ctx.user.employeeId || s.toEmployeeId === ctx.user.employeeId)) return { ok: false, error: "Không tự duyệt đơn nhường ca của mình." };
   if (s.status === "pending") return { ok: false, error: "Người nhận chưa đồng ý nhận ca." };
   if (s.status !== "accepted") return { ok: false, error: "Đơn đã được xử lý." };
   const parsed = decisionSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const { decision, note } = parsed.data;
   if (decision === "approve") {
+    assertPeriodOpen(db, a.shiftDate);
     if (a.status !== "planned") return { ok: false, error: "Ca đã đánh vắng hoặc đã có người thay." };
+    if (new Date(a.plannedStart) <= ctx.now) return { ok: false, error: "Ca đã bắt đầu, không đổi người được." };
+    if (hasLiveAttendance(db, a.id)) return { ok: false, error: "Ca đã có bản chấm công, không đổi người được." };
     const trial = { ...toPlanned(a), id: "thu-doi", employeeId: s.toEmployeeId };
-    const blocking = checkFor(db, a.siteId, weekStartOf(a.shiftDate), { add: [trial], removeIds: [a.id] })
-      .filter((i) => i.severity === "error" && i.employeeId === s.toEmployeeId);
+    const blocking = blockingIssuesForTrial(db, trial, [a.id]);
     if (blocking.length > 0) return { ok: false, error: blocking.map((i) => i.message).join(" ") };
     Object.assign(a, { employeeId: s.toEmployeeId, source: "swap", note: `Nhận ca từ ${empName(db, s.requesterId)}` });
   }

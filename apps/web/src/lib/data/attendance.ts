@@ -19,7 +19,7 @@ import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 export const CHECK_IN_EARLY_MIN = 30;
 
 export const EXCEPTION_LABEL: Record<AttendanceException, string> = {
-  late: "Vào trễ", early_leave: "Về sớm", missing_checkout: "Quên chấm ra", no_shift: "Không có ca", overtime: "Làm thêm",
+  late: "Vào trễ", early_leave: "Về sớm", missing_checkout: "Quên chấm ra", no_shift: "Không có ca", overtime: "Làm thêm", unassigned: "Chưa điều động",
 };
 
 export interface AttendanceRow {
@@ -45,12 +45,13 @@ function toRow(db: Db, r: AttendanceRecord, now: Date): AttendanceRow {
   const e = db.employees.find((x) => x.id === r.employeeId);
   const a = shiftOf(db, r);
   const t = a ? db.shiftTemplates.find((x) => x.id === a.shiftTemplateId) : undefined;
+  const assigned = db.assignments.some((x) => x.employeeId === r.employeeId && x.siteId === r.siteId && x.startDate <= r.workDate && (x.endDate === null || x.endDate >= r.workDate));
   return {
     id: r.id, employeeId: r.employeeId, employeeName: e?.fullName ?? "", employeeCode: e?.code ?? "", siteId: r.siteId, siteName: db.sites.find((s) => s.id === r.siteId)?.name ?? "",
     workDate: r.workDate, shiftLabel: t ? `${t.code} ${t.startTime}–${t.endTime}` : null, plannedStart: a?.plannedStart ?? null, plannedEnd: a?.plannedEnd ?? null,
     checkInAt: r.checkInAt, checkOutAt: r.checkOutAt, method: r.method, methodNote: r.methodNote, recordedByName: userName(db, r.recordedBy) ?? "",
     minutes: r.minutes, totalMinutes: total(r.minutes), lateMinutes: r.lateMinutes, earlyLeaveMinutes: r.earlyLeaveMinutes, status: r.status,
-    exceptions: attendanceExceptions({ checkOutAt: r.checkOutAt ? new Date(r.checkOutAt) : null, hasShift: a !== null, plannedEnd: a ? new Date(a.plannedEnd) : null, lateMinutes: r.lateMinutes, earlyLeaveMinutes: r.earlyLeaveMinutes, overtimeMinutes: r.minutes.overtime }, now),
+    exceptions: attendanceExceptions({ checkOutAt: r.checkOutAt ? new Date(r.checkOutAt) : null, hasShift: a !== null, plannedEnd: a ? new Date(a.plannedEnd) : null, lateMinutes: r.lateMinutes, earlyLeaveMinutes: r.earlyLeaveMinutes, overtimeMinutes: r.minutes.overtime, unassigned: !assigned }, now),
     rejectReason: r.rejectReason, returnNote: r.returnNote, timeApprovedByName: userName(db, r.timeApprovedBy), payApprovedByName: userName(db, r.payApprovedBy), locked: isLocked(db, r.workDate),
   };
 }
@@ -130,7 +131,7 @@ export function currentShiftFor(ctx: Ctx): CurrentShift {
   }
   const t = ctx.now.getTime();
   const today = toVnDate(ctx.now);
-  const done = new Set(db.attendance.filter((r) => r.employeeId === me && r.shiftAssignmentId).map((r) => r.shiftAssignmentId));
+  const done = new Set(db.attendance.filter((r) => r.employeeId === me && r.status !== "rejected" && r.shiftAssignmentId).map((r) => r.shiftAssignmentId));
   const mine = publishedShiftsOf(db, me).filter((a) => !done.has(a.id) && Date.parse(a.plannedEnd) > t).sort((a, b) => a.plannedStart.localeCompare(b.plannedStart));
   const now = mine.find((a) => Date.parse(a.plannedStart) - CHECK_IN_EARLY_MIN * 60_000 <= t);
   if (now) return { assignment: now, record: null, canCheckIn: true, canCheckOut: false, reason: null, siteName: site(now), shiftLabel: label(now) };
@@ -170,7 +171,7 @@ export function checkOut(ctx: Ctx): ActionResult<AttendanceRecord> {
   assertPeriodOpen(ctx.db, r.workDate);
   let split;
   try { split = compute(ctx.db, r, new Date(r.checkInAt), ctx.now); } catch (e) {
-    if (e instanceof RangeError) return { ok: false, error: "Ca dài quá 16 giờ. Báo chỉ huy chấm hộ giờ ra." };
+    if (e instanceof RangeError) return { ok: false, error: e.message.includes("16") ? "Ca dài quá 16 giờ. Báo chỉ huy chấm hộ giờ ra." : e.message };
     throw e;
   }
   Object.assign(r, { checkOutAt: toIsoVn(ctx.now), minutes: split.minutes, lateMinutes: split.lateMinutes, earlyLeaveMinutes: split.earlyLeaveMinutes, status: "pending" });
@@ -182,19 +183,32 @@ export function checkOut(ctx: Ctx): ActionResult<AttendanceRecord> {
 
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+07:00`);
 
-/** Chỉ huy chấm hộ khi bảo vệ không chấm được trên app (luật C7): bắt buộc ghi lý do */
+function overlapsAttendance(db: Db, employeeId: ID, startMs: number, endMs: number, ignoreId?: ID): boolean {
+  return db.attendance.some((r) => {
+    if (r.employeeId !== employeeId || r.status === "rejected" || r.id === ignoreId) return false;
+    const recIn = Date.parse(r.checkInAt);
+    const a = shiftOf(db, r);
+    const recOut = r.checkOutAt ? Date.parse(r.checkOutAt) : (a ? Math.max(recIn + 1, Date.parse(a.plannedEnd)) : recIn + 16 * 3_600_000);
+    return startMs < recOut && recIn < endMs;
+  });
+}
+
+/** Chỉ huy chấm hộ khi bảo vệ không chấm được trên app (luật C7, Ruling 3-4): bắt buộc ghi lý do */
 export function recordManual(ctx: Ctx, raw: unknown): ActionResult<AttendanceRecord> {
   requirePerm(ctx, "attendance.record");
   const parsed = attendanceManualSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const v = parsed.data;
   const { db } = ctx;
-  assertSiteInScope(ctx, v.siteId);
+  const site = assertSiteInScope(ctx, v.siteId);
   const emp = db.employees.find((e) => e.id === v.employeeId);
   if (!emp) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { employeeId: "Chọn nhân viên" } };
+  if (emp.status === "terminated") return { ok: false, error: INVALID_MESSAGE, fieldErrors: { employeeId: "Nhân viên đã nghỉ việc" } };
+  if (emp.branchId !== site.branchId) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { employeeId: "Nhân viên không thuộc chi nhánh của mục tiêu" } };
   let shift: ShiftAssignment | null = null;
   if (v.shiftAssignmentId) {
-    shift = db.shiftAssignments.find((a) => a.id === v.shiftAssignmentId && a.employeeId === v.employeeId && a.siteId === v.siteId) ?? null;
+    shift = db.shiftAssignments.find((a) => a.id === v.shiftAssignmentId && a.employeeId === v.employeeId && a.siteId === v.siteId
+      && a.status === "planned" && db.rosters.some((r) => r.id === a.rosterId && r.status === "published")) ?? null;
     if (!shift) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { shiftAssignmentId: "Ca không thuộc nhân viên và mục tiêu đã chọn" } };
     if (db.attendance.some((r) => r.shiftAssignmentId === shift!.id && r.status !== "rejected")) return { ok: false, error: "Ca này đã có bản chấm công." };
   }
@@ -202,6 +216,9 @@ export function recordManual(ctx: Ctx, raw: unknown): ActionResult<AttendanceRec
   if (checkOutAt > ctx.now) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { checkOutTime: "Giờ ra chưa tới" } };
   const workDate = shift ? toVnDate(new Date(shift.plannedStart)) : v.checkInDate;
   assertPeriodOpen(db, workDate);
+  if (overlapsAttendance(db, v.employeeId, checkInAt.getTime(), checkOutAt.getTime())) {
+    return { ok: false, error: "Giờ chấm công trùng với bản chấm công khác của nhân viên này." };
+  }
   const split = compute(db, { shiftAssignmentId: shift?.id ?? null }, checkInAt, checkOutAt);
   const r: AttendanceRecord = {
     id: nextId("att"), employeeId: v.employeeId, siteId: v.siteId, shiftAssignmentId: shift?.id ?? null, workDate,
@@ -233,18 +250,25 @@ export function editTimes(ctx: Ctx, id: ID, raw: unknown): ActionResult<Attendan
   const v = parsed.data;
   const checkInAt = at(v.checkInDate, v.checkInTime), checkOutAt = at(v.checkOutDate, v.checkOutTime);
   if (checkOutAt > ctx.now) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { checkOutTime: "Giờ ra chưa tới" } };
+  const newWorkDate = r.shiftAssignmentId ? r.workDate : v.checkInDate;
+  assertPeriodOpen(ctx.db, newWorkDate);
+  if (overlapsAttendance(ctx.db, r.employeeId, checkInAt.getTime(), checkOutAt.getTime(), r.id)) {
+    return { ok: false, error: "Giờ chấm công trùng với bản chấm công khác của nhân viên này." };
+  }
   const split = compute(ctx.db, r, checkInAt, checkOutAt);
   const before = { checkInAt: r.checkInAt, checkOutAt: r.checkOutAt, minutes: r.minutes };
-  Object.assign(r, { checkInAt: toIsoVn(checkInAt), checkOutAt: toIsoVn(checkOutAt), minutes: split.minutes, lateMinutes: split.lateMinutes, earlyLeaveMinutes: split.earlyLeaveMinutes, status: "pending", methodNote: r.methodNote || v.reason });
+  Object.assign(r, { workDate: newWorkDate, checkInAt: toIsoVn(checkInAt), checkOutAt: toIsoVn(checkOutAt), minutes: split.minutes, lateMinutes: split.lateMinutes, earlyLeaveMinutes: split.earlyLeaveMinutes, status: "pending", methodNote: r.methodNote || v.reason });
   recordAudit(ctx.db, { userId: ctx.user.id, action: "attendance.edit", entityType: "attendance", entityId: r.id, summary: `Sửa giờ: ${v.reason}`, before, after: { checkInAt: r.checkInAt, checkOutAt: r.checkOutAt, minutes: r.minutes } });
   return { ok: true, data: r };
 }
 
-type Step = { perm: "attendance.approve_time" | "attendance.approve_pay"; check: (r: AttendanceRecord) => string | null; apply: (r: AttendanceRecord) => void; action: string; summary: string };
+type AttPerm = "attendance.approve_time" | "attendance.approve_pay";
+type Step = { perm: AttPerm | readonly AttPerm[]; check: (r: AttendanceRecord) => string | null; apply: (r: AttendanceRecord) => void; action: string; summary: string };
 
 /** Chạy một bước trên cả lô: một bản lỗi thì cả lô không đổi (luật C9) */
 function batch(ctx: Ctx, ids: ID[], step: Step): ActionResult<{ count: number }> {
-  requirePerm(ctx, step.perm);
+  const perms = Array.isArray(step.perm) ? step.perm : [step.perm];
+  if (!perms.some((p) => can(ctx.user, p))) throw new ForbiddenError();
   if (ids.length === 0) return { ok: false, error: "Chọn ít nhất một bản chấm công." };
   const list = [...new Set(ids)].map((id) => writable(ctx, id));
   const problems = list.flatMap((r) => { const p = step.check(r); return p ? [`${toRow(ctx.db, r, ctx.now).employeeCode} ngày ${formatDate(r.workDate)}: ${p}`] : []; });
@@ -270,17 +294,23 @@ export function approvePay(ctx: Ctx, ids: ID[]): ActionResult<{ count: number }>
   const nowIso = toIsoVn(ctx.now);
   return batch(ctx, ids, {
     perm: "attendance.approve_pay", action: "attendance.approve_pay", summary: "Duyệt lương",
-    check: (r) => (r.status === "pending" || r.status === "open" ? "Cần duyệt công trước." : r.status !== "time_approved" ? "Không ở bước chờ duyệt lương." : null),
+    check: (r) => (r.employeeId === ctx.user.employeeId ? "Không tự duyệt lương của mình." : r.status === "pending" || r.status === "open" ? "Cần duyệt công trước." : r.status !== "time_approved" ? "Không ở bước chờ duyệt lương." : null),
     apply: (r) => Object.assign(r, { status: "pay_approved", payApprovedBy: ctx.user.id, payApprovedAt: nowIso }),
   });
 }
 
 export function rejectRecords(ctx: Ctx, ids: ID[], raw: unknown): ActionResult<{ count: number }> {
+  if (!can(ctx.user, "attendance.approve_time") && !can(ctx.user, "attendance.approve_pay")) throw new ForbiddenError();
   const parsed = attendanceRejectSchema.safeParse(raw);
-  if (!parsed.success) { requirePerm(ctx, "attendance.approve_time"); return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) }; }
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   return batch(ctx, ids, {
-    perm: "attendance.approve_time", action: "attendance.reject", summary: `Từ chối: ${parsed.data.reason}`,
-    check: (r) => (r.status === "pending" || r.status === "time_approved" ? null : "Chỉ từ chối bản đang chờ duyệt."),
+    perm: ["attendance.approve_time", "attendance.approve_pay"], action: "attendance.reject", summary: `Từ chối: ${parsed.data.reason}`,
+    check: (r) => {
+      if (r.employeeId === ctx.user.employeeId) return "Không tự từ chối bản chấm công của mình.";
+      if (r.status === "pending") return can(ctx.user, "attendance.approve_time") ? null : "Chỉ người duyệt công mới từ chối được bản đang chờ duyệt công.";
+      if (r.status === "time_approved") return null;
+      return "Chỉ từ chối bản đang chờ duyệt.";
+    },
     apply: (r) => Object.assign(r, { status: "rejected", rejectReason: parsed.data.reason }),
   });
 }

@@ -104,12 +104,15 @@ export function getUser(ctx: Ctx, id: ID): UserDetail {
 export function userFormOptions(ctx: Ctx, editingId?: ID): UserFormOptions {
   requirePerm(ctx, "system.admin");
   const { db } = ctx;
+  const editing = editingId ? db.users.find((u) => u.id === editingId) : undefined;
   const linked = new Set(db.users.filter((u) => u.employeeId && u.id !== editingId).map((u) => u.employeeId!));
   return {
     scopes: {
       company: [{ value: "company", label: "Toàn công ty" }],
-      branch: db.branches.map((b) => ({ value: scopeKey({ type: "branch", branchId: b.id }), label: b.name })),
-      site: db.sites.filter((s) => s.status === "active").map((s) => ({ value: scopeKey({ type: "site", siteId: s.id }), label: `${s.code} – ${s.name}` })),
+      branch: db.branches.filter((b) => b.active || (editing?.scope.type === "branch" && editing.scope.branchId === b.id))
+        .map((b) => ({ value: scopeKey({ type: "branch", branchId: b.id }), label: b.name })),
+      site: db.sites.filter((s) => s.status === "active" || (editing?.scope.type === "site" && editing.scope.siteId === s.id))
+        .map((s) => ({ value: scopeKey({ type: "site", siteId: s.id }), label: `${s.code} – ${s.name}` })),
     },
     employees: db.employees.filter((e) => e.status !== "terminated" && !linked.has(e.id)).map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` })),
   };
@@ -126,8 +129,18 @@ function parseUser(ctx: Ctx, raw: unknown, editing: AppUser | null): ActionResul
   const scope = parseScopeKey(v.scopeKey);
   const want = ROLE_SCOPE_TYPE[v.role];
   if (!scope || scope.type !== want) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: `Vai trò ${ROLE_LABEL[v.role]} dùng phạm vi ${SCOPE_TYPE_LABEL[want]}` } };
-  if (scope.type === "branch" && !db.branches.some((b) => b.id === scope.branchId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Không tìm thấy chi nhánh" } };
-  if (scope.type === "site" && !db.sites.some((s) => s.id === scope.siteId)) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Không tìm thấy mục tiêu" } };
+  if (scope.type === "branch") {
+    const b = db.branches.find((x) => x.id === scope.branchId);
+    const kept = editing?.scope.type === "branch" && editing.scope.branchId === scope.branchId;
+    if (!b) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Không tìm thấy chi nhánh" } };
+    if (!b.active && !kept) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Chi nhánh đã tắt" } };
+  }
+  if (scope.type === "site") {
+    const s = db.sites.find((x) => x.id === scope.siteId);
+    const kept = editing?.scope.type === "site" && editing.scope.siteId === scope.siteId;
+    if (!s) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Không tìm thấy mục tiêu" } };
+    if (s.status !== "active" && !kept) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { scopeKey: "Mục tiêu đã ngừng hoạt động" } };
+  }
   let employeeId: ID | null = null;
   if (v.employeeId) {
     const e = db.employees.find((x) => x.id === v.employeeId);

@@ -35,8 +35,8 @@ export default async function ServiceContractPage({ params }: { params: Promise<
         ]}
         actions={d.can.manage ? <>
           <ContractStatusButtons id={c.id} contractNo={c.contractNo} activate={d.can.activate} terminate={d.can.terminate} />
-          <ServiceContractDialog id={c.id} customers={customerOptions(ctx)} defaults={{ contractNo: c.contractNo, title: c.title, customerId: c.customerId, signedDate: c.signedDate ?? "", effectiveFrom: c.effectiveFrom,
-            effectiveTo: c.effectiveTo ?? "", valueVnd: c.valueVnd === null ? "" : String(c.valueVnd), autoRenew: c.autoRenew ? "co" : "khong", noticeDays: String(c.noticeDays) }} />
+          {d.can.edit && <ServiceContractDialog id={c.id} activeOnly={!d.can.editCore} customers={customerOptions(ctx)} defaults={{ contractNo: c.contractNo, title: c.title, customerId: c.customerId, signedDate: c.signedDate ?? "", effectiveFrom: c.effectiveFrom,
+            effectiveTo: c.effectiveTo ?? "", valueVnd: c.valueVnd === null ? "" : String(c.valueVnd), autoRenew: c.autoRenew ? "co" : "khong", noticeDays: String(c.noticeDays) }} />}
         </> : undefined} />
       <SectionCard id="tong-quan" title="Tổng quan">
         <div className="grid gap-6 md:grid-cols-3">

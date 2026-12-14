@@ -12,7 +12,7 @@ import { guardPage } from "@/lib/data/page-guard";
 import { getRosterWeek } from "@/lib/data/rosters";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
 import { addDays, toIsoVn } from "@/lib/domain/time";
-import { CopyWeekButton, PublishButton, RosterEditor, StaffingDialog } from "./roster-editor";
+import { CopyWeekButton, PublishButton, RosterEditor, StaffingDialog, StaffingRowActions } from "./roster-editor";
 
 export const metadata = { title: "Lịch trực tuần" };
 
@@ -51,8 +51,12 @@ export default async function RosterWeekPage({ params, searchParams }: { params:
           <RosterIssues issues={d.issues} days={d.days} shifts={d.assignments} />
         </SectionCard>
         <SectionCard id="dinh-bien" title="Định biên" action={d.can.manage ? <StaffingDialog siteId={d.siteId} templates={d.templates} today={d.today} /> : undefined}>
-          <SimpleTable caption="Định biên của mục tiêu" columns={["Ca", "Ngày", "Số người", "Hiệu lực"]} empty="Chưa có định biên. Lịch sẽ không báo thiếu người."
-            rows={d.staffing.map((s) => ({ key: s.id, cells: [`${s.templateCode} · ${s.templateName}`, daysText(s.daysOfWeek), String(s.headcount), `${formatDate(s.effectiveFrom)}${s.effectiveTo ? ` – ${formatDate(s.effectiveTo)}` : " trở đi"}`] }))} />
+          <SimpleTable caption="Định biên của mục tiêu" columns={["Ca", "Ngày", "Số người", "Hiệu lực", ...(d.can.manage ? [""] : [])]} empty="Chưa có định biên. Lịch sẽ không báo thiếu người."
+            rows={d.staffing.map((s) => ({ key: s.id, cells: [
+              `${s.templateCode} · ${s.templateName}`, daysText(s.daysOfWeek), String(s.headcount),
+              `${formatDate(s.effectiveFrom)}${s.effectiveTo ? ` – ${formatDate(s.effectiveTo)}` : " trở đi"}`,
+              ...(d.can.manage ? [<StaffingRowActions key="a" id={s.id} label={s.templateCode} canDelete={s.effectiveFrom >= d.today} effectiveTo={s.effectiveTo} />] : []),
+            ] }))} />
         </SectionCard>
       </div>
     </>

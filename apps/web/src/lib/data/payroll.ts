@@ -1,7 +1,7 @@
 import { adjustmentSchema } from "@/lib/domain/dot3-schemas";
 import { formatDate } from "@/lib/domain/format";
 import { monthPeriod, pickRate } from "@/lib/domain/payroll";
-import { toIsoVn } from "@/lib/domain/time";
+import { toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { AttendanceMinutes, AttendanceStatus, AuditEntry, ID, ISODate, PayComponent, PayrollAdjustment, PayrollPeriod, PayrollStatus, Payslip } from "@/lib/domain/types";
 import { payrollInputHash } from "@/lib/mock/payroll-input";
 import { calcPayslips } from "@/lib/mock/seed-dot3";
@@ -35,13 +35,13 @@ export interface AdjustmentRow {
 export interface MissingRate { employeeId: ID; code: string; name: string; dates: ISODate[] }
 export interface PeriodChecks {
   pending: { status: AttendanceStatus; count: number }[]; pendingTotal: number;
-  missingRates: MissingRate[]; stale: boolean; calculated: boolean; canLock: boolean;
+  missingRates: MissingRate[]; stale: boolean; calculated: boolean; periodEnded: boolean; canLock: boolean;
 }
 export interface PeriodDetail {
   period: PeriodRow; rows: PayrollSheetRow[];
   totals: { people: number; grossVnd: number; deductionVnd: number; netVnd: number };
   adjustments: AdjustmentRow[]; checks: PeriodChecks; activity: AuditEntry[]; userNames: Record<ID, string>;
-  employeeOptions: { value: ID; label: string }[]; componentOptions: { value: ID; label: string }[];
+  employeeOptions: { value: ID; label: string }[]; componentOptions: { value: ID; label: string }[]; lockedPeriods: string[];
 }
 
 const toRow = (db: Db, p: PayrollPeriod): PeriodRow => {
@@ -81,14 +81,15 @@ export function missingRatesFor(db: Db, period: PayrollPeriod): MissingRate[] {
   return [...out.values()].map((m) => ({ ...m, dates: m.dates.sort() })).sort((a, b) => a.code.localeCompare(b.code));
 }
 
-function checksFor(db: Db, p: PayrollPeriod): PeriodChecks {
+function checksFor(db: Db, p: PayrollPeriod, today: ISODate): PeriodChecks {
   const pendingRecs = pendingInPeriod(db, p);
   const order: AttendanceStatus[] = ["open", "pending", "time_approved"];
   const pending = order.map((status) => ({ status, count: pendingRecs.filter((r) => r.status === status).length })).filter((x) => x.count > 0);
   const calculated = p.status !== "open";
   const stale = p.status === "calculated" && p.inputHash !== periodInputHash(db, p);
   const missingRates = missingRatesFor(db, p);
-  return { pending, pendingTotal: pendingRecs.length, missingRates, stale, calculated, canLock: p.status === "calculated" && !stale && pendingRecs.length === 0 };
+  const periodEnded = today > p.endDate;
+  return { pending, pendingTotal: pendingRecs.length, missingRates, stale, calculated, periodEnded, canLock: p.status === "calculated" && !stale && pendingRecs.length === 0 && missingRates.length === 0 && periodEnded };
 }
 
 const sheetRow = (db: Db, s: Payslip): PayrollSheetRow => {
@@ -122,10 +123,11 @@ export function getPeriod(ctx: Ctx, code: string): PeriodDetail {
   return {
     period: toRow(db, p), rows,
     totals: { people: rows.length, grossVnd: rows.reduce((s, r) => s + r.grossVnd, 0), deductionVnd: rows.reduce((s, r) => s + r.deductionVnd, 0), netVnd: rows.reduce((s, r) => s + r.netVnd, 0) },
-    adjustments: adjustmentRows(db, p.id), checks: checksFor(db, p), activity, userNames,
+    adjustments: adjustmentRows(db, p.id), checks: checksFor(db, p, toVnDate(ctx.now)), activity, userNames,
     employeeOptions: db.employees.filter((e) => e.status !== "terminated" || (e.terminationDate ?? "") >= p.startDate)
       .sort((a, b) => a.code.localeCompare(b.code)).map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` })),
     componentOptions: db.payComponents.filter((c) => c.active && c.kind !== "earning").map((c) => ({ value: c.id, label: `${c.name} (${c.kind === "deduction" ? "khấu trừ" : "phụ cấp"})` })),
+    lockedPeriods: db.payrollPeriods.filter((x) => x.status === "locked").map((x) => x.code).sort().reverse(),
   };
 }
 
@@ -164,7 +166,7 @@ export function calculatePeriod(ctx: Ctx, code: string): ActionResult<{ payslips
   return { ok: true, data: { payslips: slips.length } };
 }
 
-/** Khóa kỳ (L8): đã tính, dữ liệu không đổi sau lần tính, không còn bản chấm công chưa duyệt lương */
+/** Khóa kỳ (L8, Ruling 3-3): đã tính, không còn bản chấm công chưa duyệt, đủ đơn giá, dữ liệu không đổi, đã qua ngày cuối kỳ */
 export function lockPeriod(ctx: Ctx, code: string): ActionResult {
   requirePerm(ctx, "payroll.manage");
   const { db } = ctx;
@@ -173,7 +175,9 @@ export function lockPeriod(ctx: Ctx, code: string): ActionResult {
   if (p.status !== "calculated") return { ok: false, error: "Tính lương trước khi khóa kỳ." };
   const pending = pendingInPeriod(db, p).length;
   if (pending > 0) return { ok: false, error: `Còn ${pending} bản chấm công trong kỳ chưa duyệt lương. Duyệt hoặc từ chối trước khi khóa.` };
+  if (missingRatesFor(db, p).length > 0) return { ok: false, error: "Vẫn còn nhân viên thiếu đơn giá. Thêm đơn giá và tính lại." };
   if (p.inputHash !== periodInputHash(db, p)) return { ok: false, error: STALE_MESSAGE };
+  if (toVnDate(ctx.now) <= p.endDate) return { ok: false, error: `Chỉ khóa kỳ sau ngày cuối kỳ (${formatDate(p.endDate)}).` };
   Object.assign(p, { status: "locked", lockedAt: toIsoVn(ctx.now), lockedBy: ctx.user.id });
   recordAudit(db, { userId: ctx.user.id, action: "payroll.lock", entityType: AUDIT_ENTITY, entityId: p.id, summary: `Khóa kỳ lương ${p.code}`, before: { status: "calculated" }, after: { status: "locked" } });
   return { ok: true, data: undefined };
@@ -191,7 +195,10 @@ export function addAdjustment(ctx: Ctx, code: string, raw: unknown): ActionResul
   if (!e) return { ok: false, error: INVALID_MESSAGE, fieldErrors: { employeeId: "Không tìm thấy nhân viên" } };
   const c = db.payComponents.find((x) => x.id === v.componentId);
   if (!c || !c.active || c.kind === "earning") return { ok: false, error: INVALID_MESSAGE, fieldErrors: { componentId: "Chọn khoản phụ cấp hoặc khấu trừ đang dùng" } };
-  const a: PayrollAdjustment = { id: nextId("pa"), periodId: p.id, employeeId: e.id, componentId: c.id, amountVnd: v.amountVnd, note: v.note, sourcePeriodCode: null, createdBy: ctx.user.id, createdAt: toIsoVn(ctx.now) };
+  if (v.sourcePeriodCode && !db.payrollPeriods.some((x) => x.code === v.sourcePeriodCode && x.status === "locked")) {
+    return { ok: false, error: INVALID_MESSAGE, fieldErrors: { sourcePeriodCode: "Chỉ chọn kỳ lương đã khóa" } };
+  }
+  const a: PayrollAdjustment = { id: nextId("pa"), periodId: p.id, employeeId: e.id, componentId: c.id, amountVnd: v.amountVnd, note: v.note, sourcePeriodCode: v.sourcePeriodCode || null, createdBy: ctx.user.id, createdAt: toIsoVn(ctx.now) };
   db.payrollAdjustments.push(a);
   recordAudit(db, { userId: ctx.user.id, action: "payroll.adjust", entityType: AUDIT_ENTITY, entityId: p.id, summary: `Thêm ${c.name} cho ${e.code}: ${v.amountVnd.toLocaleString("vi-VN")} đ`, before: null, after: a });
   return { ok: true, data: { id: a.id } };

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { withCtx } from "@/lib/data/action";
 import type { ActionResult } from "@/lib/data/errors";
-import { assignReplacement, copyPreviousWeek, markAbsent, publishRoster, removeAssignment, replacementCandidates, saveAssignment, saveStaffing } from "@/lib/data/rosters";
+import { assignReplacement, copyPreviousWeek, deleteStaffing, endStaffing, markAbsent, publishRoster, removeAssignment, replacementCandidates, saveAssignment, saveStaffing } from "@/lib/data/rosters";
 import { decideLeave, decideSwap } from "@/lib/data/shift-requests";
 import type { ReplacementCandidate } from "@/lib/domain/shift";
 
@@ -35,6 +35,12 @@ export async function assignReplacementAction(id: string, employeeId: string) {
 }
 export async function saveStaffingAction(siteId: string, values: Record<string, unknown>) {
   return done(await withCtx((ctx) => saveStaffing(ctx, siteId, values)));
+}
+export async function endStaffingAction(id: string, effectiveTo: string) {
+  return done(await withCtx((ctx) => endStaffing(ctx, id, { effectiveTo })));
+}
+export async function deleteStaffingAction(id: string) {
+  return done(await withCtx((ctx) => deleteStaffing(ctx, id)));
 }
 export async function decideLeaveAction(id: string, values: Record<string, unknown>) {
   return done(await withCtx((ctx) => decideLeave(ctx, id, values)));

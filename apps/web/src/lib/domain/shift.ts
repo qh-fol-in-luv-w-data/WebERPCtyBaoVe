@@ -23,7 +23,7 @@ export interface RosterCheckInput {
   siteId: ID;
   /** Mọi ca còn hiệu lực (không vắng, không bị thay) trong tuần ±1 ngày của các nhân viên có ca ở mục tiêu này, ở mọi mục tiêu */
   shifts: readonly PlannedShift[];
-  requirements: readonly { templateId: ID; daysOfWeek: readonly number[]; headcount: number }[];
+  requirements: readonly { templateId: ID; daysOfWeek: readonly number[]; headcount: number; effectiveFrom?: ISODate; effectiveTo?: ISODate | null }[];
   /** Đơn nghỉ đã duyệt */
   leaves: readonly { employeeId: ID; fromDate: ISODate; toDate: ISODate }[];
   /** Ngày hết hạn chứng chỉ NVBV (null = không có chứng chỉ) */
@@ -31,6 +31,28 @@ export interface RosterCheckInput {
   /** Nhân viên đang được điều động tới mục tiêu này */
   members: ReadonlySet<ID>;
   names: ReadonlyMap<ID, string>;
+}
+
+/** Lỗi xung đột giờ, thiếu nghỉ 12h giữa ca, và thiếu 24h nghỉ liền trong tuần cho một nhân viên ở tuần `weekStart` (tính mọi mục tiêu). */
+export function employeeScheduleErrors(list: readonly PlannedShift[], weekStart: ISODate, employeeId: ID, empName: string, scopeShifts?: ReadonlySet<PlannedShift>): RosterIssue[] {
+  const out: RosterIssue[] = [];
+  const sorted = [...list].sort((a, b) => a.start.getTime() - b.start.getTime());
+  for (let k = 1; k < sorted.length; k++) {
+    const a = sorted[k - 1]!, b = sorted[k]!;
+    if (scopeShifts && !scopeShifts.has(a) && !scopeShifts.has(b)) continue;
+    const gap = b.start.getTime() - a.end.getTime();
+    if (gap < 0) out.push({ code: "overlap", severity: "error", employeeId, shiftIds: [a.id, b.id], date: b.shiftDate, message: `${empName} có hai ca trùng giờ.` });
+    else if (gap < MIN_REST_BETWEEN_SHIFTS_H * H) out.push({ code: "rest", severity: "error", employeeId, shiftIds: [a.id, b.id], date: b.shiftDate, message: `${empName} chỉ nghỉ ${Math.floor(gap / H)} giờ giữa hai ca (cần ít nhất ${MIN_REST_BETWEEN_SHIFTS_H} giờ).` });
+  }
+  const weekFrom = vnDateTime(weekStart, "00:00").getTime(), weekTo = vnDateTime(addDays(weekStart, 7), "00:00").getTime();
+  const inside = sorted.filter((s) => s.end.getTime() > weekFrom && s.start.getTime() < weekTo);
+  if (inside.length > 0) {
+    let cursor = weekFrom, maxGap = 0;
+    for (const s of inside) { maxGap = Math.max(maxGap, s.start.getTime() - cursor); cursor = Math.max(cursor, s.end.getTime()); }
+    maxGap = Math.max(maxGap, weekTo - cursor);
+    if (maxGap < MIN_WEEKLY_REST_H * H) out.push({ code: "weekly_rest", severity: "error", employeeId, shiftIds: [...(scopeShifts ?? inside)].map((s) => s.id), date: null, message: `${empName} không có ${MIN_WEEKLY_REST_H} giờ nghỉ liền trong tuần.` });
+  }
+  return out;
 }
 
 /** Kiểm lịch trực tuần của một mục tiêu (Q-P3). Có lỗi mức "error" thì không công bố được. */
@@ -45,24 +67,10 @@ export function rosterIssues(i: RosterCheckInput): RosterIssue[] {
   for (const [emp, list] of byEmp) {
     const own = list.filter((s) => s.siteId === i.siteId && inWeek(s.shiftDate));
     if (own.length === 0) continue;
-    const sorted = [...list].sort((a, b) => a.start.getTime() - b.start.getTime());
-    for (let k = 1; k < sorted.length; k++) {
-      const a = sorted[k - 1]!, b = sorted[k]!;
-      if (!own.includes(a) && !own.includes(b)) continue;
-      const gap = b.start.getTime() - a.end.getTime();
-      if (gap < 0) out.push({ code: "overlap", severity: "error", employeeId: emp, shiftIds: [a.id, b.id], date: b.shiftDate, message: `${name(emp)} có hai ca trùng giờ.` });
-      else if (gap < MIN_REST_BETWEEN_SHIFTS_H * H) out.push({ code: "rest", severity: "error", employeeId: emp, shiftIds: [a.id, b.id], date: b.shiftDate, message: `${name(emp)} chỉ nghỉ ${Math.floor(gap / H)} giờ giữa hai ca (cần ít nhất ${MIN_REST_BETWEEN_SHIFTS_H} giờ).` });
-    }
+    out.push(...employeeScheduleErrors(list, i.weekStart, emp, name(emp), new Set(own)));
     const weekFrom = vnDateTime(i.weekStart, "00:00").getTime(), weekTo = vnDateTime(addDays(i.weekStart, 7), "00:00").getTime();
-    const inside = sorted.filter((s) => s.end.getTime() > weekFrom && s.start.getTime() < weekTo);
-    let cursor = weekFrom, maxGap = 0, worked = 0;
-    for (const s of inside) {
-      maxGap = Math.max(maxGap, s.start.getTime() - cursor);
-      cursor = Math.max(cursor, s.end.getTime());
-      worked += (Math.min(s.end.getTime(), weekTo) - Math.max(s.start.getTime(), weekFrom)) / 60_000 - s.breakMinutes;
-    }
-    maxGap = Math.max(maxGap, weekTo - cursor);
-    if (maxGap < MIN_WEEKLY_REST_H * H) out.push({ code: "weekly_rest", severity: "error", employeeId: emp, shiftIds: own.map((s) => s.id), date: null, message: `${name(emp)} không có ${MIN_WEEKLY_REST_H} giờ nghỉ liền trong tuần.` });
+    const worked = list.filter((s) => s.end.getTime() > weekFrom && s.start.getTime() < weekTo)
+      .reduce((n, s) => n + (Math.min(s.end.getTime(), weekTo) - Math.max(s.start.getTime(), weekFrom)) / 60_000 - s.breakMinutes, 0);
     if (worked > NORMAL_WEEK_HOURS * 60) out.push({ code: "week_hours", severity: "warning", employeeId: emp, shiftIds: own.map((s) => s.id), date: null, message: `${name(emp)} làm ${Math.round(worked / 60)} giờ trong tuần; phần vượt ${NORMAL_WEEK_HOURS} giờ là làm thêm.` });
     for (const s of own) {
       const exp = i.certExpiry.get(emp) ?? null;
@@ -77,6 +85,7 @@ export function rosterIssues(i: RosterCheckInput): RosterIssue[] {
     const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
     for (const r of i.requirements) {
       if (!r.daysOfWeek.includes(dow)) continue;
+      if ((r.effectiveFrom && date < r.effectiveFrom) || (r.effectiveTo !== null && r.effectiveTo !== undefined && date > r.effectiveTo)) continue;
       const have = i.shifts.filter((s) => s.siteId === i.siteId && s.shiftDate === date && s.templateId === r.templateId).length;
       if (have < r.headcount) out.push({ code: "understaffed", severity: "warning", employeeId: null, shiftIds: [], date, message: `Thiếu ${r.headcount - have} người.` });
     }

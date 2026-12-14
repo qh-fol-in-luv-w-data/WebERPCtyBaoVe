@@ -107,12 +107,11 @@ test("kết thúc dự án → khảo sát cuối dự án được gửi, trả
 });
 
 test("ranh giới quyền: chỉ huy và bảo vệ không vào màn của người khác", async ({ page }) => {
-  // Bảo vệ mở trang quản trị thì về app (hành vi Đợt 1); các vai trò khác tới trang báo không có quyền
+  // Các vai trò mở màn ngoài quyền (kể cả bảo vệ mở URL web, IA-9 Đợt 3) đều tới trang báo không có quyền
   const denied = /\/khong-co-quyen$/;
   const blocked: [string, string[], RegExp][] = [
     [IDS.users.commanderS1, ["/khao-sat", "/dao-tao", "/bao-cao-tuan/mau", `/bao-cao-tuan/wr-${IDS.sites.s3}-2026-11-30`, "/khach-hang/c-02"], denied],
-    [IDS.users.guardS1, ["/su-co", "/khach-hang"], /\/m$/],
-    [IDS.users.guardS1, ["/m/bao-cao-tuan"], denied],
+    [IDS.users.guardS1, ["/su-co", "/khach-hang", "/m/bao-cao-tuan"], denied],
     [IDS.users.managerHn, ["/khao-sat/mau", `/muc-tieu/du-an/${IDS.projects.p3}`, "/khach-hang/c-03"], denied],
     [IDS.users.accountant, ["/su-co", "/khao-sat", "/dao-tao"], denied],
   ];

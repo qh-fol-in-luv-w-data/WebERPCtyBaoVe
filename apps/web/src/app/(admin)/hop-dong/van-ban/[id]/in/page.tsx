@@ -16,6 +16,7 @@ export default async function PrintDocumentPage({ params }: { params: Promise<{ 
   if (!d.can.print || d.doc.contentMarkdown === null) notFound();
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">{d.doc.title} · {d.contract.contractNo}</h1>
       <div className="no-print flex flex-wrap items-center justify-between gap-2">
         <Link href={`/hop-dong/van-ban/${d.doc.id}`} className="text-sm text-accent-foreground hover:underline">Quay lại văn bản</Link>
         <PrintButton />

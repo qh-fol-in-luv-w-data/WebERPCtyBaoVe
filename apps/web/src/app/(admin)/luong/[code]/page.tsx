@@ -22,10 +22,11 @@ const TABS = { "": "Bảng lương", "dieu-chinh": "Điều chỉnh", "kiem-tra"
 type Tab = keyof typeof TABS;
 const money = (n: number) => <span className="tabular-nums whitespace-nowrap">{formatVnd(n)}</span>;
 
-function lockReason(c: PeriodChecks): string {
+function lockReason(c: PeriodChecks, endDate: string): string {
   if (!c.calculated) return "Tính lương trước khi khóa kỳ.";
   if (c.pendingTotal > 0) return `Còn ${c.pendingTotal} bản chấm công chưa duyệt lương.`;
   if (c.stale) return "Dữ liệu đã đổi sau lần tính. Tính lại trước khi khóa.";
+  if (!c.periodEnded) return `Chưa qua ngày cuối kỳ (${formatDate(endDate)}).`;
   return "";
 }
 
@@ -46,7 +47,7 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
   const tab: Tab = rawTab && rawTab in TABS ? (rawTab as Tab) : "";
   const manage = can(ctx.user, "payroll.manage");
   const open = p.status !== "locked";
-  const reason = lockReason(c);
+  const reason = lockReason(c, p.endDate);
   return (
     <>
       <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground underline">Kỳ lương</Link><span className="text-muted-foreground"> / {p.code}</span></nav>
@@ -67,7 +68,7 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
       ]} />
       <LinkTabs label="Nội dung kỳ" tabs={(Object.keys(TABS) as Tab[]).map((t) => ({
         href: `/luong/${p.code}${t ? `?tab=${t}` : ""}`, label: TABS[t], active: tab === t,
-        count: t === "dieu-chinh" ? d.adjustments.length : t === "kiem-tra" ? c.pendingTotal + c.missingRates.length + (c.stale ? 1 : 0) : undefined,
+        count: t === "dieu-chinh" ? d.adjustments.length : t === "kiem-tra" ? c.pendingTotal + c.missingRates.length + (c.stale ? 1 : 0) + (c.periodEnded ? 0 : 1) : undefined,
       }))} />
 
       {tab === "" && (
@@ -83,7 +84,7 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
 
       {tab === "dieu-chinh" && (
         <SectionCard id="dieu-chinh" title="Điều chỉnh của kỳ" description="Phụ cấp và khấu trừ nhập tay. BHXH, thuế là khoản do Công ty tự tạo, hệ thống không tính hộ."
-          action={manage && open ? <AdjustmentDialog code={p.code} employees={d.employeeOptions} components={d.componentOptions} /> : undefined}>
+          action={manage && open ? <AdjustmentDialog code={p.code} employees={d.employeeOptions} components={d.componentOptions} lockedPeriods={d.lockedPeriods} /> : undefined}>
           <SimpleTable caption="Điều chỉnh" columns={["Nhân viên", "Khoản", "Loại", "Số tiền", "Nội dung", "Người nhập", ""]} empty="Kỳ này chưa có điều chỉnh."
             rows={d.adjustments.map((a) => ({ key: a.id, cells: [
               <span key="n"><span className="block">{a.employeeName}</span><span className="text-xs text-muted-foreground">{a.employeeCode}</span></span>,
@@ -96,8 +97,11 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "kiem-tra" && (
-        <SectionCard id="kiem-tra" title="Kiểm tra trước khi khóa" description="Khóa kỳ khi cả ba mục đạt.">
+        <SectionCard id="kiem-tra" title="Kiểm tra trước khi khóa" description="Khóa kỳ khi cả bốn mục đạt.">
           <ul className="space-y-3 text-sm" data-testid="kiem-tra">
+            <CheckItem ok={c.periodEnded}>
+              {c.periodEnded ? `Đã qua ngày cuối kỳ (${formatDate(p.endDate)}).` : `Chưa qua ngày cuối kỳ (${formatDate(p.endDate)}).`}
+            </CheckItem>
             <CheckItem ok={c.pendingTotal === 0}>
               {c.pendingTotal === 0 ? "Mọi bản chấm công trong kỳ đã duyệt lương hoặc bị từ chối." : <>Còn {c.pendingTotal} bản chấm công chưa duyệt lương: {c.pending.map((x) => `${x.count} ${ATTENDANCE_STATUS_META[x.status].label.toLowerCase()}`).join(", ")}. <Link href={`/cham-cong?tu=${p.startDate}&den=${p.endDate}`} className="text-accent-foreground underline">Mở chấm công</Link></>}
             </CheckItem>

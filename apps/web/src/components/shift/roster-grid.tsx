@@ -29,7 +29,7 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
   const issueIdx = new Map<ID, number[]>();
   issues.forEach((i, n) => { if (i.severity === "error") for (const id of i.shiftIds) issueIdx.set(id, [...(issueIdx.get(id) ?? []), n]); });
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="relative overflow-x-auto rounded-md border">
       <table className="w-full min-w-[920px] border-collapse text-sm" onKeyDown={moveFocus} aria-label="Lịch trực theo nhân viên và ngày">
         <thead>
           <tr className="bg-muted/50">

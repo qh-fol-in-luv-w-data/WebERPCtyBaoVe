@@ -8,7 +8,14 @@ import { requestLeaveAction, requestSwapAction } from "./actions";
 /** Form một cột trên app; lưu xong hoặc Hủy thì về Lịch ca */
 function BackToShifts({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  return <FormHostContext.Provider value={{ close: () => router.push("/m/lich-ca") }}>{children}</FormHostContext.Provider>;
+  return (
+    <FormHostContext.Provider value={{ close: () => router.push("/m/lich-ca") }}>
+      {/* Vùng chạm ≥ 48px cho select, DateInput và nút của SchemaForm trên app (spec 6.1) */}
+      <div className="[&_select]:h-12 [&_select]:text-base [&_[data-slot=input]]:h-12 [&_[data-slot=input]]:pr-12 [&_[data-slot=input]]:text-base [&_button]:h-12 [&_button]:text-base [&_button[aria-label='Chọn ngày']]:w-12">
+        {children}
+      </div>
+    </FormHostContext.Provider>
+  );
 }
 
 export function LeaveForm({ today }: { today: string }) {

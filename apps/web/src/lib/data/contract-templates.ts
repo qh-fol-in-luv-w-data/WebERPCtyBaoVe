@@ -26,7 +26,7 @@ export interface PrefillValue { key: string; label: string; value: string; locke
 export const PLACEHOLDER_LABEL: Record<string, string> = {
   so_hop_dong: "Số hợp đồng", ngay_ky: "Ngày ký", ten_khach_hang: "Tên khách hàng", dia_chi_khach_hang: "Địa chỉ khách hàng", ma_so_thue: "Mã số thuế",
   ten_cong_ty: "Tên công ty", danh_sach_muc_tieu: "Danh sách mục tiêu", gia_tri_hop_dong: "Giá trị hợp đồng", ngay_hieu_luc: "Ngày hiệu lực", ngay_het_han: "Ngày hết hạn",
-  ten_nhan_vien: "Tên nhân viên", ma_nhan_vien: "Mã nhân viên", chuc_danh: "Chức danh", loai_hop_dong: "Loại hợp đồng",
+  ten_nhan_vien: "Tên nhân viên", ho_ten: "Họ và tên", ngay_sinh: "Ngày sinh", so_cccd: "Số CCCD", muc_luong: "Mức lương", ma_nhan_vien: "Mã nhân viên", chuc_danh: "Chức danh", loai_hop_dong: "Loại hợp đồng",
 };
 export const placeholderLabel = (k: string) => PLACEHOLDER_LABEL[k] ?? k;
 
@@ -124,17 +124,19 @@ function systemValues(ctx: Ctx, t: ContractTarget): Record<string, string> {
   if (t.type === "service") {
     const c = db.serviceContracts.find((x) => x.id === t.id)!;
     const k = db.customers.find((x) => x.id === c.customerId)!;
+    const psIds = c.projectIds.length ? new Set(db.projectSites.filter((ps) => c.projectIds.includes(ps.projectId)).map((ps) => ps.siteId)) : null;
+    const sites = db.sites.filter((s) => s.customerId === k.id && s.status === "active" && (!psIds || psIds.has(s.id)));
     return {
       so_hop_dong: c.contractNo, ngay_ky: c.signedDate ? formatDate(c.signedDate) : "", ten_khach_hang: k.name, dia_chi_khach_hang: k.address, ma_so_thue: k.taxCode, ten_cong_ty: company,
-      danh_sach_muc_tieu: db.sites.filter((s) => s.customerId === k.id && s.status === "active").map((s) => `- ${s.code} – ${s.name}`).join("\n"),
+      danh_sach_muc_tieu: sites.map((s) => `- ${s.code} – ${s.name}`).join("\n"),
       gia_tri_hop_dong: c.valueVnd !== null ? formatVnd(c.valueVnd) : "", ngay_hieu_luc: formatDate(c.effectiveFrom), ngay_het_han: c.effectiveTo ? formatDate(c.effectiveTo) : "",
     };
   }
   const c = db.laborContracts.find((x) => x.id === t.id)!;
   const e = db.employees.find((x) => x.id === c.employeeId)!;
   return {
-    so_hop_dong: c.contractNo, ngay_ky: formatDate(c.signedDate), ten_nhan_vien: e.fullName, ma_nhan_vien: e.code, chuc_danh: e.jobTitle, ten_cong_ty: company,
-    loai_hop_dong: LABOR_TYPE_LABEL[c.laborType], ngay_hieu_luc: formatDate(c.effectiveFrom), ngay_het_han: c.effectiveTo ? formatDate(c.effectiveTo) : "",
+    so_hop_dong: c.contractNo, ngay_ky: formatDate(c.signedDate), ten_nhan_vien: e.fullName, ho_ten: e.fullName, ngay_sinh: formatDate(e.dob), so_cccd: e.idNumber,
+    ma_nhan_vien: e.code, chuc_danh: e.jobTitle, ten_cong_ty: company, loai_hop_dong: LABOR_TYPE_LABEL[c.laborType], ngay_hieu_luc: formatDate(c.effectiveFrom), ngay_het_han: c.effectiveTo ? formatDate(c.effectiveTo) : "",
   };
 }
 
@@ -159,11 +161,13 @@ export function generateDocument(ctx: Ctx, raw: unknown): ActionResult<{ id: ID;
   requirePerm(ctx, v.contractType === "service" ? "contract.service.manage" : "contract.labor.manage");
   const target: ContractTarget = { type: v.contractType, id: v.contractId };
   const prefill = prefillValues(ctx, v.templateId, target);
+  const { db } = ctx;
+  const targetContract = target.type === "service" ? db.serviceContracts.find((x) => x.id === target.id) : db.laborContracts.find((x) => x.id === target.id);
+  if (targetContract?.status === "terminated") return { ok: false, error: "Hợp đồng đã chấm dứt, không soạn thêm văn bản." };
   const t = approvedTemplate(ctx, v.templateId);
   const values: Record<string, string> = {};
   for (const p of prefill) values[p.key] = p.locked ? p.value : (v.values[p.key] ?? "").trim();
   const filled = fillTemplate(t.body, values);
-  const { db } = ctx;
   const info = contractTargetInfo(ctx, target);
   const doc: ContractDocument = {
     id: nextId("cd"), contractType: target.type, contractId: target.id, kind: contractDocuments(db, target).some((d) => d.kind === "main") ? "annex" : "main", source: "generated",

@@ -23,6 +23,7 @@ export function readZipEntry(buf: Buffer, name: string): Buffer | null {
     if (usize > MAX_ENTRY_BYTES) throw new DocxError("Nội dung tệp quá lớn.");
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new DocxError("Tệp .docx bị hỏng.");
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    if (start + csize > buf.length) throw new DocxError("Tệp .docx bị hỏng.");
     const data = buf.subarray(start, start + csize);
     if (method === 0) return Buffer.from(data);
     if (method === 8) return inflateRawSync(data, { maxOutputLength: MAX_ENTRY_BYTES });

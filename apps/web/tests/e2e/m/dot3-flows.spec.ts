@@ -232,8 +232,12 @@ test("xin nghỉ → chỉ huy duyệt → ca vắng → quản lý chọn ngư�
   await expect(page.getByRole("button", { name: new RegExp(`${guard.fullName}, CN 13/12.*đã có người thay`) })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(`${name}, CN 13/12, ca CA-N12`) })).toContainText("Thay ca");
 
-  await web(page, U.admin, "/he-thong/nguoi-dung");
-  const account = await createGuardAccount(page, { username: "baove.thay", employeeCode: chosen.code, siteCode: "S01" });
+  const existing = seed.users.find((u) => u.employeeId === chosen.id);
+  let account = existing?.id ?? "";
+  if (!account) {
+    await web(page, U.admin, "/he-thong/nguoi-dung");
+    account = await createGuardAccount(page, { username: "baove.thay", employeeCode: chosen.code, siteCode: "S01" });
+  }
   await app(page, account, "/m/lich-ca");
   await expect(page.getByTestId("ngay-ca").filter({ hasText: "CN 13/12" }).getByTestId("the-ca")).toContainText("Thay ca");
   await app(page, U.guardS1, "/m/lich-ca");
