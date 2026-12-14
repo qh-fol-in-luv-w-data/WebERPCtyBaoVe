@@ -17,9 +17,9 @@ export function ManualDialog({ options }: { options: ManualOptions }) {
       <SchemaForm schemaKey="attendanceManual" submitLabel="Lưu bản chấm công" successMessage="Đã chấm hộ" action={recordManualAction}
         defaults={{ employeeId: "", siteId: options.sites[0]?.value ?? "", shiftAssignmentId: "", checkInDate: options.today, checkInTime: "", checkOutDate: options.today, checkOutTime: "", reason: "" }}
         fields={[
-          { name: "employeeId", label: "Nhân viên", type: "select", required: true, span: 6, options: [{ value: "", label: "Chọn nhân viên" }, ...options.employees] },
+          { name: "employeeId", label: "Nhân viên", type: "select", required: true, span: 6, emptyLabel: "Chọn nhân viên", options: options.employees },
           { name: "siteId", label: "Mục tiêu", type: "select", required: true, span: 6, options: options.sites },
-          { name: "shiftAssignmentId", label: "Ca", type: "select", span: 6, hint: "Bỏ trống nếu làm ngoài lịch.", options: [{ value: "", label: "Không gắn ca" }, ...options.shifts] },
+          { name: "shiftAssignmentId", label: "Ca", type: "select", span: 6, emptyLabel: "Không gắn ca", hint: "Bỏ trống nếu làm ngoài lịch.", options: options.shifts },
           { name: "checkInDate", label: "Ngày vào", type: "date", required: true },
           { name: "checkInTime", label: "Giờ vào", type: "text", required: true, hint: "Dạng 18:05", inputMode: "numeric" },
           { name: "checkOutDate", label: "Ngày ra", type: "date", required: true },

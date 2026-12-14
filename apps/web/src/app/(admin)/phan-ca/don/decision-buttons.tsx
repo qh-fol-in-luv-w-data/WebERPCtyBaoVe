@@ -15,7 +15,7 @@ export function DecisionButtons({ kind, id, who }: { kind: "leave" | "swap"; id:
           fields={[{ name: "note", label: "Lý do từ chối", type: "textarea", required: true }]} />
       </FormDialog>
       <FormDialog title={`Duyệt ${what} của ${who}`} description={kind === "leave" ? "Mọi ca đã công bố trong những ngày nghỉ sẽ thành ca vắng, chờ chọn người thay." : "Ca chuyển sang người nhận sau khi kiểm giờ nghỉ và trùng ca."}
-        trigger={<Button size="sm" aria-label={`Duyệt ${what} của ${who}`}>Duyệt</Button>}>
+        trigger={<Button size="sm" variant="outline" aria-label={`Duyệt ${what} của ${who}`}>Duyệt</Button>}>
         <SchemaForm schemaKey="decision" submitLabel="Duyệt" successMessage={`Đã duyệt ${what}`} defaults={{ decision: "approve", note: "" }} action={(v) => action(id, v)}
           fields={[{ name: "note", label: "Ghi chú", type: "textarea" }]} />
       </FormDialog>

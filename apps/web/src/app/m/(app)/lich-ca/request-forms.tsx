@@ -39,7 +39,7 @@ export function SwapForm({ assignmentId, colleagues }: { assignmentId: string; c
       <SchemaForm schemaKey="swapRequest" submitLabel="Gửi đơn nhường ca" successMessage="Đã gửi. Chờ người nhận đồng ý và chỉ huy duyệt." action={requestSwapAction}
         defaults={{ fromAssignmentId: assignmentId, toEmployeeId: "", reason: "" }}
         fields={[
-          { name: "toEmployeeId", label: "Nhường cho", type: "select", required: true, span: 6, options: [{ value: "", label: "Chọn đồng nghiệp" }, ...colleagues] },
+          { name: "toEmployeeId", label: "Nhường cho", type: "select", required: true, span: 6, emptyLabel: "Chọn đồng nghiệp", options: colleagues },
           { name: "reason", label: "Lý do", type: "textarea", required: true },
         ]} />
     </BackToShifts>

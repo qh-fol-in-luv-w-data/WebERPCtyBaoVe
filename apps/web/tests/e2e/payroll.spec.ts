@@ -43,7 +43,7 @@ test("đơn giá giữa kỳ → tính lương → phiếu 2 dòng → CSV có B
   for await (const c of file) chunks.push(c as Buffer);
   const text = Buffer.concat(chunks).toString("utf8");
   expect(text.charCodeAt(0)).toBe(0xfeff);
-  expect(text.slice(1).split("\r\n")[0]).toBe("STT,Mã NV,Họ tên,Chức danh,Giờ thường,Giờ đêm,Giờ làm thêm,Giờ lễ,Lương giờ công,Phụ cấp,Tổng thu nhập,Khấu trừ,Thực lĩnh");
+  expect(text.slice(1).split("\r\n")[0]).toBe("STT,Mã NV,Họ tên,Giờ thường,Giờ đêm,Giờ làm thêm,Giờ lễ,Lương giờ công,Phụ cấp,Tổng thu nhập,Khấu trừ,Thực lĩnh");
   await page.goto("/luong/2026-12?tab=nhat-ky");
   await expect(page.getByRole("table")).toContainText("Xuất bảng lương 2026-12");
 });

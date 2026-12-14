@@ -14,9 +14,9 @@ import { createManualActionItemAction } from "@/app/actions/action-items";
 import { listActionItems } from "@/lib/data/action-items";
 import { getCtx } from "@/lib/data/context";
 import { listIncidents } from "@/lib/data/incidents";
-import { sitesInScope } from "@/lib/data/scope";
+import { siteTarget, sitesInScope } from "@/lib/data/scope";
 import { isActive } from "@/lib/domain/action-item";
-import { ROLE_LABEL, can } from "@/lib/domain/permissions";
+import { ROLE_LABEL, can, inScope } from "@/lib/domain/permissions";
 import { addDays, toIsoVn, toVnDate } from "@/lib/domain/time";
 
 export const metadata = { title: "Sự cố & việc cần xử lý" };
@@ -33,7 +33,12 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pa
   const items = listActionItems(ctx);
   const active = items.filter(isActive);
   const manage = can(ctx.user, "action.manage");
-  const assignees = ctx.db.users.filter((u) => ["admin", "branch_manager", "site_commander"].includes(u.role)).map((u) => ({ value: u.id, label: `${u.displayName} (${ROLE_LABEL[u.role]})` }));
+  const assignees = ctx.db.users
+    .filter((u) => u.status === "active" && ["admin", "branch_manager", "site_commander"].includes(u.role)
+      && (ctx.user.scope.type === "company" || u.role === "admin"
+        || (u.scope.type === "branch" && ctx.user.scope.type === "branch" && u.scope.branchId === ctx.user.scope.branchId)
+        || (u.scope.type === "site" && Boolean(u.scope.siteId) && inScope(ctx.user.scope, siteTarget(ctx.db, u.scope.siteId!)))))
+    .map((u) => ({ value: u.id, label: `${u.displayName} (${ROLE_LABEL[u.role]})` }));
   const addItem = manage && (
     <FormDialog title="Thêm việc cần xử lý" description="Việc không gắn với sự cố, báo cáo tuần hay khảo sát." trigger={<Button variant="outline"><Plus aria-hidden className="size-4" />Thêm việc</Button>}>
       <SchemaForm schemaKey="manualActionItem" submitLabel="Giao việc" successMessage="Đã giao việc" action={createManualActionItemAction}

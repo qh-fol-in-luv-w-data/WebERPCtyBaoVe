@@ -48,7 +48,12 @@ export function guardWeek(ctx: Ctx, weekStart?: ISODate): GuardWeekView {
     weekStart: ws, prevWeek: addDays(ws, -7), nextWeek: addDays(ws, 7), today,
     days: Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((date) => ({ date, shifts: cards.filter((c) => c.date === date) })),
     leaves: listLeaveRequests(ctx, { status: "all", employeeId: self }).slice(0, 10),
-    incoming: swaps.filter((s) => s.toEmployeeId === self && s.status === "pending"),
+    incoming: swaps.filter((s) => {
+      if (s.toEmployeeId !== self || s.status !== "pending") return false;
+      const raw = db.swapRequests.find((x) => x.id === s.id);
+      const a = raw ? db.shiftAssignments.find((x) => x.id === raw.fromAssignmentId) : undefined;
+      return Boolean(a && a.status === "planned" && Date.parse(a.plannedStart) > ctx.now.getTime());
+    }),
     outgoing: swaps.filter((s) => s.requesterId === self).slice(0, 10),
   };
 }

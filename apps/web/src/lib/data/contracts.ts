@@ -37,17 +37,17 @@ export interface ServiceContractDetail {
   customer: { id: ID; code: string; name: string; address: string; taxCode: string }; branchName: string; companyName: string;
   projects: { id: ID; code: string; name: string; sites: { id: ID; code: string; name: string }[] }[];
   documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>;
-  can: { manage: boolean; activate: boolean; terminate: boolean; edit: boolean; editCore: boolean };
+  can: { manage: boolean; activate: boolean; terminate: boolean; edit: boolean; editCore: boolean; addDoc: boolean };
 }
 export interface LaborContractDetail {
   contract: LaborContract; phase: ContractPhase; remindOn: ISODate | null;
   employee: { id: ID; code: string; name: string; jobTitle: string; status: string }; companyName: string;
-  documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>; can: { manage: boolean };
+  documents: DocumentRow[]; reminders: ReminderRow[]; activity: AuditEntry[]; userNames: Record<ID, string>; can: { manage: boolean; addDoc: boolean };
 }
 export interface DocumentDetail {
   doc: ContractDocument; contract: { type: ContractType; id: ID; contractNo: string; partyName: string; href: string };
   templateName: string | null; missing: string[]; createdByName: string; approvedByName: string | null; activity: AuditEntry[]; userNames: Record<ID, string>;
-  can: { approve: boolean; approveBlock: string | null; print: boolean };
+  can: { approve: boolean; approveBlock: string | null; print: boolean; editDraft: boolean };
 }
 export interface LaborContractRow { id: ID; contractNo: string; laborType: LaborContract["laborType"]; signedDate: ISODate; effectiveFrom: ISODate; effectiveTo: ISODate | null; phase: ContractPhase; documentCount: number }
 
@@ -82,6 +82,11 @@ function findLabor(ctx: Ctx, id: ID): LaborContract {
   if (!c) throw new NotFoundError("Không tìm thấy hợp đồng lao động.");
   if (!laborVisible(ctx, c)) throw new ForbiddenError();
   return c;
+}
+export function isTerminatedContract(db: Db, t: ContractTarget): boolean {
+  return t.type === "service"
+    ? db.serviceContracts.find((x) => x.id === t.id)?.status === "terminated"
+    : db.laborContracts.find((x) => x.id === t.id)?.status === "terminated";
 }
 /** Kiểm quyền đọc đối tượng của văn bản; trả số HĐ và tên bên kia */
 function targetInfo(ctx: Ctx, t: ContractTarget): { contractNo: string; partyName: string } {
@@ -192,7 +197,7 @@ export function getServiceContract(ctx: Ctx, id: ID): ServiceContractDetail {
       };
     }),
     documents: documentRows(db, t), reminders: reminderRows(ctx, t), activity: auditFor(db, "service_contract", id), userNames: userNames(db),
-    can: { manage, activate: manage && c.status === "draft" && hasApprovedMain, terminate: manage && c.status === "active", edit: manage && c.status !== "terminated", editCore: manage && c.status === "draft" },
+    can: { manage, activate: manage && c.status === "draft" && hasApprovedMain, terminate: manage && c.status === "active", edit: manage && c.status !== "terminated", editCore: manage && c.status === "draft", addDoc: manage && c.status !== "terminated" },
   };
 }
 
@@ -201,11 +206,12 @@ export function getLaborContract(ctx: Ctx, id: ID): LaborContractDetail {
   const { db } = ctx;
   const e = db.employees.find((x) => x.id === c.employeeId)!;
   const t: ContractTarget = { type: "labor", id };
+  const manage = can(ctx.user, "contract.labor.manage");
   return {
     contract: c, phase: laborPhase(c, toVnDate(ctx.now)), remindOn: reminderDate(c.effectiveTo, c.noticeDays || LABOR_NOTICE_DAYS),
     employee: { id: e.id, code: e.code, name: e.fullName, jobTitle: e.jobTitle, status: e.status }, companyName: db.settings.company.name,
     documents: documentRows(db, t), reminders: reminderRows(ctx, t), activity: auditFor(db, "labor_contract", id), userNames: userNames(db),
-    can: { manage: can(ctx.user, "contract.labor.manage") },
+    can: { manage, addDoc: manage && c.status !== "terminated" },
   };
 }
 
@@ -292,6 +298,7 @@ const lowerExt = (name: string) => { const i = name.lastIndexOf("."); return i <
 export function uploadWord(ctx: Ctx, t: ContractTarget, file: { name: string; bytes: Buffer }, meta: UploadMeta): ActionResult<{ id: ID; warnings: string[] }> {
   requirePerm(ctx, managePerm(t.type));
   const info = targetInfo(ctx, t);
+  if (isTerminatedContract(ctx.db, t)) return { ok: false, error: "Hợp đồng đã chấm dứt, không tải thêm văn bản." };
   const bad = checkMeta(meta);
   if (bad) return { ok: false, error: bad };
   if (lowerExt(file.name) !== ".docx") return { ok: false, error: "Chỉ nhận tệp Word dạng .docx. Tệp .doc cũ cần lưu lại thành .docx trước." };
@@ -310,6 +317,7 @@ export function uploadWord(ctx: Ctx, t: ContractTarget, file: { name: string; by
 export function uploadScan(ctx: Ctx, t: ContractTarget, file: { name: string; bytes: Buffer }, meta: UploadMeta): ActionResult<{ id: ID }> {
   requirePerm(ctx, managePerm(t.type));
   const info = targetInfo(ctx, t);
+  if (isTerminatedContract(ctx.db, t)) return { ok: false, error: "Hợp đồng đã chấm dứt, không tải thêm văn bản." };
   const bad = checkMeta(meta);
   if (bad) return { ok: false, error: bad };
   if (!(SCAN_EXTENSIONS as readonly string[]).includes(lowerExt(file.name))) return { ok: false, error: "Bản scan nhận PDF, JPG hoặc PNG." };
@@ -334,7 +342,9 @@ export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
   const info = targetInfo(ctx, t);
   const missing = missingPlaceholders(doc.contentMarkdown);
   const manage = can(ctx.user, managePerm(t.type));
+  const terminated = isTerminatedContract(db, t);
   const approveBlock = doc.status !== "draft" ? null
+    : terminated ? "Hợp đồng đã chấm dứt, không duyệt văn bản."
     : !manage ? "Bạn không có quyền duyệt văn bản này."
     : doc.createdBy === ctx.user.id ? SELF_APPROVE_MESSAGE
     : missing.length ? missingMessage(missing) : null;
@@ -343,7 +353,12 @@ export function getDocument(ctx: Ctx, id: ID): DocumentDetail {
     doc, contract: { type: t.type, id: t.id, ...info, href: contractHref(t) }, templateName: tpl ? `${tpl.name} (v${tpl.version})` : null, missing,
     createdByName: userName(db, doc.createdBy), approvedByName: doc.approvedBy ? userName(db, doc.approvedBy) : null,
     activity: auditFor(db, "contract_document", id), userNames: userNames(db),
-    can: { approve: doc.status === "draft" && manage, approveBlock, print: doc.contentMarkdown !== null && missing.length === 0 },
+    can: {
+      approve: doc.status === "draft" && manage && !terminated,
+      approveBlock,
+      print: doc.status === "approved" && doc.contentMarkdown !== null && missing.length === 0,
+      editDraft: doc.status === "draft" && doc.source === "generated" && doc.templateId !== null && manage && !terminated,
+    },
   };
 }
 
@@ -353,6 +368,7 @@ export const missingMessage = (keys: string[]) => `Còn ${keys.length} chỗ ch�
 export function approveDocument(ctx: Ctx, id: ID): ActionResult {
   const d = getDocument(ctx, id);
   requirePerm(ctx, managePerm(d.contract.type));
+  if (isTerminatedContract(ctx.db, { type: d.contract.type, id: d.contract.id })) return { ok: false, error: "Hợp đồng đã chấm dứt, không duyệt văn bản." };
   if (d.doc.status !== "draft") return { ok: false, error: "Văn bản đã duyệt." };
   if (d.doc.createdBy === ctx.user.id) return { ok: false, error: SELF_APPROVE_MESSAGE };
   if (d.missing.length) return { ok: false, error: missingMessage(d.missing) };
@@ -365,7 +381,8 @@ export function approveDocument(ctx: Ctx, id: ID): ActionResult {
 /** Tab "Hợp đồng dịch vụ" của trang khách hàng (H9). null khi không có quyền xem HĐ dịch vụ */
 export function contractsOfCustomer(ctx: Ctx, customerId: ID): ContractRow[] | null {
   if (!can(ctx.user, "contract.service.read")) return null;
-  return listContracts(ctx, { tab: "dich-vu" }).filter((r) => ctx.db.serviceContracts.find((c) => c.id === r.id)?.customerId === customerId);
+  const scoped = { ...ctx, scope: ctx.user.scope };
+  return listContracts(scoped, { tab: "dich-vu" }).filter((r) => ctx.db.serviceContracts.find((c) => c.id === r.id)?.customerId === customerId);
 }
 
 /** Phần Hợp đồng lao động trong hồ sơ nhân viên. Cần cả quyền xem thông tin nhạy cảm lẫn quyền xem HĐ lao động (spec mục 4, H8) */

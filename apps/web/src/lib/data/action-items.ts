@@ -106,7 +106,7 @@ export function assigneeOptions(db: Db, siteId: ID): { value: ID; label: string 
   if (!site) return [];
   const rank = (role: string) => ["site_commander", "branch_manager", "admin"].indexOf(role);
   return db.users
-    .filter((u) => u.role === "admin" || (u.role === "branch_manager" && u.scope.branchId === site.branchId) || (u.role === "site_commander" && u.scope.siteId === siteId))
+    .filter((u) => u.status === "active" && (u.role === "admin" || (u.role === "branch_manager" && u.scope.branchId === site.branchId) || (u.role === "site_commander" && u.scope.siteId === siteId)))
     .sort((a, b) => rank(a.role) - rank(b.role)).map((u) => ({ value: u.id, label: `${u.displayName} (${ROLE_LABEL[u.role]})` }));
 }
 

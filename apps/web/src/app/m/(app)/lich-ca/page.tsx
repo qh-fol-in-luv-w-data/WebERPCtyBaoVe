@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, CalendarOff } from "lucide-react";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { ASSIGNMENT_STATUS_META, dayLabel, REQUEST_STATUS_META, SOURCE_LABEL, SWAP_STATUS_META, weekRangeLabel } from "@/components/shift/shift-status";
 import { getCtx } from "@/lib/data/context";
-import { guardWeek, shiftTimes } from "@/lib/data/guard-shift";
+import { guardWeek } from "@/lib/data/guard-shift";
 import { guardPage } from "@/lib/data/page-guard";
 import { formatDate } from "@/lib/domain/format";
 import { isRealDate } from "@/lib/domain/time";
@@ -53,7 +53,7 @@ export default async function GuardShiftsPage({ searchParams }: { searchParams: 
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{s.label}</p>
-                    <p className="text-sm text-muted-foreground">{s.siteName} · {shiftTimes(s)}{SOURCE_LABEL[s.source] ? ` · ${SOURCE_LABEL[s.source]}` : ""}</p>
+                    <p className="text-sm text-muted-foreground">{s.siteName}{SOURCE_LABEL[s.source] ? ` · ${SOURCE_LABEL[s.source]}` : ""}</p>
                   </div>
                   {s.status !== "planned" && <StatusChip size="lg" {...ASSIGNMENT_STATUS_META[s.status]} />}
                   {s.swapStatus && <StatusChip size="lg" {...SWAP_STATUS_META[s.swapStatus]} />}
@@ -81,9 +81,12 @@ export default async function GuardShiftsPage({ searchParams }: { searchParams: 
               </li>
             ))}
             {w.outgoing.map((s) => (
-              <li key={s.id} className="surface-frame flex items-start justify-between gap-2 p-4" data-testid="don-nhuong">
-                <div><p className="font-medium">Nhường ca {dayLabel(s.shiftDate)}</p><p className="text-sm text-muted-foreground">Cho {s.toEmployeeName} · {s.shiftLabel}</p></div>
-                <StatusChip size="lg" {...SWAP_STATUS_META[s.status]} />
+              <li key={s.id} className="surface-frame space-y-2 p-4" data-testid="don-nhuong">
+                <div className="flex items-start justify-between gap-2">
+                  <div><p className="font-medium">Nhường ca {dayLabel(s.shiftDate)}</p><p className="text-sm text-muted-foreground">Cho {s.toEmployeeName} · {s.shiftLabel}</p></div>
+                  <StatusChip size="lg" {...SWAP_STATUS_META[s.status]} />
+                </div>
+                {s.decisionNote && <p className="text-sm">{s.decisionNote}</p>}
               </li>
             ))}
           </ul>

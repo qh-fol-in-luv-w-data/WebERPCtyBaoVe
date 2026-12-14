@@ -44,8 +44,8 @@ export function ShiftNowCard({ shift, serverNow, onCheckIn, onCheckOut }: { shif
       <div>
         <h2 id="ca-hien-tai" className="text-base font-semibold">Ca hiện tại</h2>
         {shift.shiftLabel ? (
-          <p className="text-sm text-muted-foreground">{shift.siteName} · {shift.shiftLabel}{shift.plannedStart && shift.plannedEnd ? ` (${formatTime(shift.plannedStart)} – ${formatTime(shift.plannedEnd)})` : ""}</p>
-        ) : <p className="text-sm text-muted-foreground">Không có ca sắp tới.</p>}
+          <p className="text-sm text-muted-foreground">{shift.siteName} · {shift.shiftLabel}</p>
+        ) : <p className="text-sm text-muted-foreground">{shift.reason ?? "Hôm nay bạn không có ca."}</p>}
         {shift.checkInAt && <p className="font-medium">Đã vào ca lúc {formatTime(shift.checkInAt)}</p>}
       </div>
       {!online && (shift.canCheckIn || shift.canCheckOut) && (
@@ -53,7 +53,7 @@ export function ShiftNowCard({ shift, serverNow, onCheckIn, onCheckOut }: { shif
       )}
       {shift.canCheckIn && <Button className={big} disabled={pending || !online} onClick={() => run(onCheckIn, "Đã vào ca")}><LogIn aria-hidden className="size-5" />Vào ca</Button>}
       {shift.canCheckOut && <Button className={big} variant="outline" disabled={pending || !online} onClick={tryCheckOut}><LogOut aria-hidden className="size-5" />Ra ca</Button>}
-      {!shift.canCheckIn && !shift.canCheckOut && shift.reason && <p className="text-sm">{shift.reason}</p>}
+      {shift.shiftLabel && !shift.canCheckIn && !shift.canCheckOut && shift.reason && <p className="text-sm">{shift.reason}</p>}
       <AlertDialog open={early !== null} onOpenChange={(o) => { if (!o) setEarly(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -62,7 +62,7 @@ export function ShiftNowCard({ shift, serverNow, onCheckIn, onCheckOut }: { shif
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="h-12">Ở lại</AlertDialogCancel>
-            <AlertDialogAction className="h-12" onClick={() => run(onCheckOut, "Đã ra ca")}>Vẫn ra ca</AlertDialogAction>
+            <AlertDialogAction className="h-12" disabled={pending || !online} onClick={() => run(onCheckOut, "Đã ra ca")}>Vẫn ra ca</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

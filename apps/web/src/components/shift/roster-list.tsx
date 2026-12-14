@@ -17,7 +17,7 @@ export function RosterList({ assignments, issues, onOpen }: { assignments: Assig
     { accessorKey: "templateCode", header: "Ca", meta: { label: "Ca" } },
     { accessorKey: "timeLabel", header: "Giờ", meta: { label: "Giờ" }, cell: ({ row: { original: a } }) => <span className="tabular-nums">{a.timeLabel}</span> },
     { accessorKey: "source", header: "Nguồn", meta: { label: "Nguồn" }, cell: ({ row: { original: a } }) => SOURCE_LABEL[a.source] || "Xếp lịch" },
-    { accessorKey: "status", header: "Trạng thái", meta: { label: "Trạng thái" }, cell: ({ row: { original: a } }) => <StatusChip {...ASSIGNMENT_STATUS_META[a.status]} /> },
+    { accessorKey: "status", header: "Trạng thái", meta: { label: "Trạng thái" }, cell: ({ row: { original: a } }) => <StatusChip {...ASSIGNMENT_STATUS_META[a.status]} detail={a.overdue ? "quá 24 giờ" : undefined} /> },
     { id: "loi", header: "Lỗi", meta: { label: "Lỗi", wrap: true }, cell: ({ row: { original: a } }) => { const m = messages(a); return m.length ? <span className="text-danger-fg">{m.join(" ")}</span> : "—"; } },
   ];
   const templates = [...new Set(assignments.map((a) => a.templateCode))].sort();

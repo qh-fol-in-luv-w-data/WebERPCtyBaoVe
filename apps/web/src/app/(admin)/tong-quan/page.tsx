@@ -10,6 +10,7 @@ import { CONTRACT_TYPE_LABEL } from "@/components/contract/contract-status";
 import { SectionCard } from "@/components/patterns/section-card";
 import { ensureContractReminders, myReminders } from "@/lib/data/contract-reminders";
 import { formatDate } from "@/lib/domain/format";
+import { AcknowledgeButton } from "../hop-dong/contract-actions";
 import { CertsPanel, CompliancePanel, ExceptionsPanel, KpiPanel, OverdueAbsencesPanel, PanelSkeleton } from "./panels";
 
 export const metadata = { title: "Tổng quan" };
@@ -28,8 +29,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {reminders.length > 0 && (
         <SectionCard title={`Hợp đồng sắp hết hạn cần bạn xử lý (${reminders.length})`}>
           <ul className="divide-y text-sm">{reminders.map((r) => (
-            <li key={r.id} className="py-2"><Link className="font-mono font-medium text-accent-foreground hover:underline" href={r.href}>{r.contractNo}</Link> · {r.partyName}
-              <span className="block text-[13px] text-muted-foreground">{CONTRACT_TYPE_LABEL[r.contractType]} · hết hạn {r.effectiveTo ? formatDate(r.effectiveTo) : "—"}</span></li>
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div><Link className="font-mono font-medium text-accent-foreground hover:underline" href={r.href}>{r.contractNo}</Link> · {r.partyName}
+                <span className="block text-[13px] text-muted-foreground">{CONTRACT_TYPE_LABEL[r.contractType]} · hết hạn {r.effectiveTo ? formatDate(r.effectiveTo) : "—"}</span></div>
+              <AcknowledgeButton id={r.id} />
+            </li>
           ))}</ul>
         </SectionCard>
       )}

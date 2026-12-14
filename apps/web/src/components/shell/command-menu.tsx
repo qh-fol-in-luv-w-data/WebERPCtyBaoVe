@@ -7,7 +7,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { normalizeVi } from "@/components/patterns/data-table/normalize";
 import { iconFor, type NavGroupData } from "./nav-config";
 
-export interface CommandEntity { id: string; label: string; hint: string; href: string; group: "Nhân viên" | "Mục tiêu" }
+export interface CommandEntity { id: string; label: string; hint: string; href: string; group: "Nhân viên" | "Mục tiêu" | "Khách hàng" | "Hợp đồng" }
 export interface CommandAction { label: string; href: string }
 
 /** Tìm không dấu: "nguyen" khớp "Nguyễn" */
@@ -34,8 +34,8 @@ export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; e
         <Search aria-hidden className="size-4" /><span className="max-sm:sr-only">Tìm hoặc chuyển trang</span>
         <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[11px] max-sm:hidden">Ctrl K</kbd>
       </Button>
-      <CommandDialog filter={viFilter} open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu hoặc chạy lệnh">
-        <CommandInput placeholder="Tìm nhân viên, mục tiêu hoặc lệnh" />
+      <CommandDialog filter={viFilter} open={open} onOpenChange={setOpen} title="Tìm nhanh" description="Tìm nhân viên, mục tiêu, khách hàng, hợp đồng hoặc chạy lệnh">
+        <CommandInput placeholder="Tìm nhân viên, mục tiêu, khách hàng, hợp đồng hoặc lệnh" />
         <CommandList>
           <CommandEmpty>Không tìm thấy kết quả phù hợp.</CommandEmpty>
           <CommandGroup heading="Đi tới">
@@ -47,7 +47,7 @@ export function CommandMenu({ nav, entities, actions }: { nav: NavGroupData[]; e
           <CommandGroup heading="Lệnh">
             {actions.map((a) => <CommandItem key={a.href} value={a.label} onSelect={() => go(a.href)}>{a.label}</CommandItem>)}
           </CommandGroup>
-          {(["Nhân viên", "Mục tiêu"] as const).map((group) => (
+          {(["Nhân viên", "Mục tiêu", "Khách hàng", "Hợp đồng"] as const).map((group) => (
             <CommandGroup key={group} heading={group}>
               {entities.filter((e) => e.group === group).map((e) => (
                 <CommandItem key={e.id} value={`${e.label} ${e.hint}`} onSelect={() => go(e.href)}>

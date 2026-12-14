@@ -35,39 +35,48 @@ export default async function ServiceContractPage({ params }: { params: Promise<
         ]}
         actions={d.can.manage ? <>
           <ContractStatusButtons id={c.id} contractNo={c.contractNo} activate={d.can.activate} terminate={d.can.terminate} />
-          {d.can.edit && <ServiceContractDialog id={c.id} activeOnly={!d.can.editCore} customers={customerOptions(ctx)} defaults={{ contractNo: c.contractNo, title: c.title, customerId: c.customerId, signedDate: c.signedDate ?? "", effectiveFrom: c.effectiveFrom,
+          {d.can.edit && <ServiceContractDialog id={c.id} activeOnly={!d.can.editCore} customers={customerOptions(ctx)} defaults={{ contractNo: c.contractNo, title: c.title, customerId: c.customerId, projectIds: c.projectIds, signedDate: c.signedDate ?? "", effectiveFrom: c.effectiveFrom,
             effectiveTo: c.effectiveTo ?? "", valueVnd: c.valueVnd === null ? "" : String(c.valueVnd), autoRenew: c.autoRenew ? "co" : "khong", noticeDays: String(c.noticeDays) }} />}
         </> : undefined} />
-      <SectionCard id="tong-quan" title="Tổng quan">
-        <div className="grid gap-6 md:grid-cols-3">
-          <div><h3 className="text-group mb-2">Các bên</h3><DefinitionList items={[
-            { label: "Bên A", value: d.customer.name }, { label: "Mã số thuế", value: d.customer.taxCode, mono: true }, { label: "Địa chỉ", value: d.customer.address },
-            { label: "Bên B", value: d.companyName }, { label: "Chi nhánh phụ trách", value: d.branchName },
-          ]} /></div>
-          <div><h3 className="text-group mb-2">Thời hạn và báo trước</h3><DefinitionList items={[
-            { label: "Ngày ký", value: c.signedDate ? formatDate(c.signedDate) : "Chưa ký" }, { label: "Hiệu lực từ", value: formatDate(c.effectiveFrom) },
-            { label: "Hết hạn", value: c.effectiveTo ? formatDate(c.effectiveTo) : "Không thời hạn" }, { label: "Báo trước", value: `${c.noticeDays} ngày` },
-            { label: "Tự gia hạn", value: c.autoRenew ? "Có" : "Không" },
-          ]} /></div>
-          <div><h3 className="text-group mb-2">Giá trị</h3><DefinitionList items={[{ label: "Giá trị hợp đồng", value: c.valueVnd !== null ? formatVnd(c.valueVnd) : "Chưa nhập" }]} /></div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
+          <SectionCard id="tong-quan" title="Tổng quan">
+            <div className="grid gap-6 md:grid-cols-3">
+              <div><h3 className="text-group mb-2">Các bên</h3><DefinitionList items={[
+                { label: "Bên A", value: d.customer.name }, { label: "Mã số thuế", value: d.customer.taxCode, mono: true }, { label: "Địa chỉ", value: d.customer.address },
+                { label: "Bên B", value: d.companyName }, { label: "Chi nhánh phụ trách", value: d.branchName },
+              ]} /></div>
+              <div><h3 className="text-group mb-2">Thời hạn và báo trước</h3><DefinitionList items={[
+                { label: "Ngày ký", value: c.signedDate ? formatDate(c.signedDate) : "Chưa ký" }, { label: "Hiệu lực từ", value: formatDate(c.effectiveFrom) },
+                { label: "Hết hạn", value: c.effectiveTo ? formatDate(c.effectiveTo) : "Không thời hạn" }, { label: "Báo trước", value: `${c.noticeDays} ngày` },
+                { label: "Tự gia hạn", value: c.autoRenew ? "Có" : "Không" },
+              ]} /></div>
+              <div><h3 className="text-group mb-2">Giá trị</h3><DefinitionList items={[{ label: "Giá trị hợp đồng", value: c.valueVnd !== null ? formatVnd(c.valueVnd) : "Chưa nhập" }]} /></div>
+            </div>
+          </SectionCard>
+          <SectionCard id="du-an" title="Dự án và mục tiêu áp dụng">
+            {d.projects.length === 0 ? <p className="text-sm text-muted-foreground">Chưa gắn dự án.</p> : (
+              <ul className="space-y-2 text-sm">{d.projects.map((p) => (
+                <li key={p.id}><span className="font-medium">{p.code} · {p.name}</span>
+                  {p.sites.length > 0 && <span className="block text-muted-foreground">{p.sites.map((s) => `${s.code} – ${s.name}`).join("; ")}</span>}</li>
+              ))}</ul>
+            )}
+          </SectionCard>
+          <SectionCard id="van-ban" title="Văn bản và phụ lục" action={d.can.addDoc ? <div className="flex flex-wrap gap-2">
+            <UploadDialog target={target} mode="word" primary={!d.can.activate} /><UploadDialog target={target} mode="scan" />
+            <Button asChild size="sm" variant="outline"><Link href={`/hop-dong/soan?loai=service&hd=${c.id}`}>Soạn từ mẫu</Link></Button>
+          </div> : undefined}>
+            <DocumentList documents={d.documents} />
+          </SectionCard>
+          <SectionCard id="nhac-han" title="Nhắc hạn"><ReminderList reminders={d.reminders} remindOn={d.remindOn} /></SectionCard>
         </div>
-      </SectionCard>
-      <SectionCard id="du-an" title="Dự án và mục tiêu áp dụng">
-        {d.projects.length === 0 ? <p className="text-sm text-muted-foreground">Chưa gắn dự án.</p> : (
-          <ul className="space-y-2 text-sm">{d.projects.map((p) => (
-            <li key={p.id}><span className="font-medium">{p.code} · {p.name}</span>
-              {p.sites.length > 0 && <span className="block text-muted-foreground">{p.sites.map((s) => `${s.code} – ${s.name}`).join("; ")}</span>}</li>
-          ))}</ul>
-        )}
-      </SectionCard>
-      <SectionCard id="van-ban" title="Văn bản và phụ lục" action={d.can.manage ? <div className="flex flex-wrap gap-2">
-        <UploadDialog target={target} mode="word" /><UploadDialog target={target} mode="scan" />
-        <Button asChild size="sm" variant="outline"><Link href={`/hop-dong/soan?loai=service&hd=${c.id}`}>Soạn từ mẫu</Link></Button>
-      </div> : undefined}>
-        <DocumentList documents={d.documents} />
-      </SectionCard>
-      <SectionCard id="nhac-han" title="Nhắc hạn"><ReminderList reminders={d.reminders} remindOn={d.remindOn} /></SectionCard>
-      <SectionCard id="hoat-dong" title="Hoạt động"><ActivityTimeline entries={d.activity} users={d.userNames} /></SectionCard>
+        <aside aria-label="Hoạt động">
+          <div className="xl:sticky xl:top-20 xl:border-l xl:pl-5">
+            <h2 className="mb-3 text-[13px] font-semibold">Hoạt động</h2>
+            <ActivityTimeline entries={d.activity} users={d.userNames} />
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -28,7 +28,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...TEMPLATE_STATUS_META[t.status]} />
           {d.can.compose && <Button asChild variant="outline"><Link href={`/hop-dong/soan?mau=${t.id}`}>Soạn từ mẫu này</Link></Button>}
-          {d.can.edit && t.status !== "retired" && !d.draftOfCode && <TemplateDialog edit={{ id: t.id, code: t.code, name: t.name, body: t.body, status: t.status }} />}
+          {d.can.edit && t.status !== "retired" && !d.draftOfCode && <TemplateDialog edit={{ id: t.id, code: t.code, contractType: t.contractType, name: t.name, body: t.body, status: t.status }} />}
           {d.can.approve && <ApproveTemplateButton id={t.id} code={t.code} version={t.version} />}
         </div>} />
       {d.can.edit && d.draftOfCode && t.status !== "draft" && (

@@ -14,7 +14,8 @@ import { guardPage } from "@/lib/data/page-guard";
 import { getSiteDetail } from "@/lib/data/sites";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
 import { coverageNote } from "@/lib/domain/patrol";
-import { addDays, toVnDate } from "@/lib/domain/time";
+import { can } from "@/lib/domain/permissions";
+import { addDays, toVnDate, weekStartOf } from "@/lib/domain/time";
 import { weekLabel } from "@/lib/domain/weekly-report";
 import { addPatrolPointAction } from "../actions";
 import { projectItems } from "./project-items";
@@ -71,12 +72,23 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         ))}
       </SectionCard>
     </>) },
-    { value: "nhan-su", label: "Nhân sự", content: (
+    { value: "nhan-su", label: "Nhân sự", content: (<>
       <SectionCard id="dang-dieu-dong" title="Đang điều động">
         <SimpleTable caption="Nhân sự đang điều động" columns={["Mã NV", "Họ tên", "Vai trò", "Từ ngày"]} empty="Chưa có nhân sự."
           rows={d.staff.map((s) => ({ key: s.employeeId, cells: [<span key="c" className="font-mono">{s.code}</span>, <Link key="n" className="underline" href={`/nhan-su/${s.employeeId}`}>{s.name}</Link>, s.role, formatDate(s.since)] }))} />
       </SectionCard>
-    ) },
+      {can(ctx.user, "shift.read") && (() => {
+        const today = toVnDate(ctx.now);
+        const week = weekStartOf(today);
+        const rules = ctx.db.staffing.filter((r) => r.siteId === d.site.id && (r.effectiveTo === null || r.effectiveTo >= today)).length;
+        return (
+          <SectionCard id="dinh-bien" title="Định biên ca trực" description="Định biên nhập và theo dõi cùng lịch trực tuần ở Phân ca."
+            action={<Link className="text-sm font-medium text-accent-foreground hover:underline" href={`/phan-ca/${d.site.id}/${week}#dinh-bien`}>Mở định biên ở Phân ca</Link>}>
+            <p className="text-sm text-muted-foreground">{rules > 0 ? `Mục tiêu đang có ${rules} quy tắc định biên theo ca.` : "Chưa có định biên. Thêm ở Phân ca để lịch tự cảnh báo thiếu người."}</p>
+          </SectionCard>
+        );
+      })()}
+    </>) },
     { value: "bao-cao", label: "Báo cáo", content: (<>
       <SectionCard id="bao-cao-ngay" title="Báo cáo ngày">
         <SimpleTable caption="Báo cáo ngày" columns={["Ngày", "Trạng thái", ""]} empty="Chưa có báo cáo."

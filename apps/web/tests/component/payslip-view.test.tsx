@@ -6,6 +6,7 @@ import type { PayslipDetail } from "@/lib/data/payslips";
 
 const detail: PayslipDetail = {
   id: "ps-2026-11-NV0002", periodCode: "2026-11", periodStart: "2026-11-01", periodEnd: "2026-11-30", periodStatus: "locked",
+  company: { name: "Công ty Dịch vụ Bảo vệ (demo)", hotline: "1900 0000 (demo)" },
   employee: { id: "e-0002", code: "NV0002", name: "Nguyễn Văn Demo", jobTitle: "Nhân viên bảo vệ", siteNames: ["Tòa nhà An Phú (demo)"] },
   minutes: { regular: 9600, night: 2400, overtime: 120, holiday: 0 },
   earnings: [
@@ -25,6 +26,7 @@ describe("PayslipView", () => {
     const ids = [...container.querySelectorAll("[data-testid^='phieu-']")].map((el) => el.getAttribute("data-testid"));
     expect(ids).toEqual(["phieu-dau-phieu", "phieu-gio-cong", "phieu-thu-nhap", "phieu-khau-tru", "phieu-thuc-linh", "phieu-can-cu"]);
     expect(screen.getByText("NV0002")).toBeInTheDocument();
+    expect(within(screen.getByTestId("phieu-dau-phieu")).getByText(/Công ty Dịch vụ Bảo vệ.*1900 0000/)).toBeInTheDocument();
     expect(within(screen.getByTestId("phieu-gio-cong")).getByText("160")).toBeInTheDocument();
     expect(within(screen.getByTestId("phieu-thu-nhap")).getAllByText(/Lương giờ công/)).toHaveLength(2);
     expect(within(screen.getByTestId("phieu-khau-tru")).getByText("Khấu trừ đồng phục")).toBeInTheDocument();

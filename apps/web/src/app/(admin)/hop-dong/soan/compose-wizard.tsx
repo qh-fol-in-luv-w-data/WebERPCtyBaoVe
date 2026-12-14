@@ -11,10 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fillTemplate } from "@/lib/domain/contract";
 import type { PrefillValue } from "@/lib/data/contract-templates";
-import { generateDocumentAction } from "../actions";
+import { generateDocumentAction, updateDraftDocumentAction } from "../actions";
 
 export interface ComposeProps {
-  templateId: string; templateLabel: string; contractType: "service" | "labor"; contractId: string; contractLabel: string; body: string; fields: PrefillValue[];
+  docId?: string; templateId: string; templateLabel: string; contractType: "service" | "labor"; contractId: string; contractLabel: string; body: string; fields: PrefillValue[];
 }
 
 const MULTILINE = new Set(["danh_sach_muc_tieu"]);
@@ -30,7 +30,9 @@ export function ComposeWizard(p: ComposeProps) {
   const locked = p.fields.filter((f) => f.locked), open = p.fields.filter((f) => !f.locked);
 
   const save = () => start(async () => {
-    const res = await generateDocumentAction({ templateId: p.templateId, contractType: p.contractType, contractId: p.contractId, values });
+    const res = p.docId
+      ? await updateDraftDocumentAction(p.docId, values)
+      : await generateDocumentAction({ templateId: p.templateId, contractType: p.contractType, contractId: p.contractId, values });
     if (!res.ok) { toast.error(res.error); return; }
     toast.success(res.data.missing.length ? `Đã lưu nháp. Còn ${res.data.missing.length} chỗ trống, điền đủ mới duyệt được.` : "Đã lưu nháp. Nhờ người khác duyệt văn bản.");
     router.push(`/hop-dong/van-ban/${res.data.id}`);

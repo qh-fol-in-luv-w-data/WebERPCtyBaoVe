@@ -47,10 +47,10 @@ function UploadForm({ target, mode }: { target: Target; mode: "word" | "scan" })
   );
 }
 
-export function UploadDialog({ target, mode }: { target: Target; mode: "word" | "scan" }) {
+export function UploadDialog({ target, mode, primary }: { target: Target; mode: "word" | "scan"; primary?: boolean }) {
   return (
     <FormDialog title={mode === "word" ? "Tải lên văn bản Word" : "Tải lên bản scan"} size="sheet"
-      trigger={<Button variant={mode === "word" ? "default" : "outline"} size="sm"><Upload aria-hidden className="size-4" />{mode === "word" ? "Tải Word" : "Tải bản scan"}</Button>}>
+      trigger={<Button variant={primary ? "default" : "outline"} size="sm"><Upload aria-hidden className="size-4" />{mode === "word" ? "Tải Word" : "Tải bản scan"}</Button>}>
       <UploadForm target={target} mode={mode} />
     </FormDialog>
   );

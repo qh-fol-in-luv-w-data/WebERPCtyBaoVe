@@ -19,7 +19,7 @@ it("L12: CSV có BOM, cột Mẫu 01-LĐTL, số không dấu phân cách, ô c�
   expect(csv.startsWith("﻿")).toBe(true);
   const lines = csv.slice(1).trimEnd().split("\r\n");
   expect(lines[0]).toBe(PAYROLL_CSV_HEADER.join(","));
-  expect(lines[0]).toBe("STT,Mã NV,Họ tên,Chức danh,Giờ thường,Giờ đêm,Giờ làm thêm,Giờ lễ,Lương giờ công,Phụ cấp,Tổng thu nhập,Khấu trừ,Thực lĩnh");
+  expect(lines[0]).toBe("STT,Mã NV,Họ tên,Giờ thường,Giờ đêm,Giờ làm thêm,Giờ lễ,Lương giờ công,Phụ cấp,Tổng thu nhập,Khấu trừ,Thực lĩnh");
   const row = lines.find((l) => l.includes("NV0002"))!;
   expect(row).toContain(`"Trần, Văn Demo"`);
   const slip = db.payslips.find((s) => s.id === "ps-2026-12-NV0002")!;

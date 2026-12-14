@@ -120,10 +120,11 @@ test("bản ghi chấm công: kế hoạch và thực tế, phút tách, lịch 
   await actions.getByRole("button", { name: "Duyệt công" }).click();
   await expect(sheet.getByText("Chờ duyệt lương")).toBeVisible();
   await expect(sheet.getByRole("region", { name: "Lịch sử" })).toContainText("Duyệt công");
-  await expect(actions.getByRole("button")).toHaveText(["Từ chối"]);
+  await expect(actions).toHaveCount(0);
 
   await loginAs(page, U.accountant);
   await page.goto(url);
+  await expect(actions.getByRole("button")).toHaveText(["Duyệt lương", "Trả lại", "Từ chối"]);
   await actions.getByRole("button", { name: "Trả lại" }).click();
   const reason = page.getByRole("dialog", { name: /Trả lại bản chấm công/ });
   await reason.getByLabel("Chỗ cần kiểm lại").fill("Kiểm lại giờ ra theo sổ trực");

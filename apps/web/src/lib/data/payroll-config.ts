@@ -40,7 +40,7 @@ export function listPayRates(ctx: Ctx, filter: { target?: "employee" | "job_titl
   return ctx.db.payRates
     .filter((r) => !filter.target || (filter.target === "employee") === (r.employeeId !== null))
     .map((r) => rateRow(ctx.db, r, today, through))
-    .sort((a, b) => a.label.localeCompare(b.label, "vi") || b.effectiveFrom.localeCompare(a.effectiveFrom));
+    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || a.label.localeCompare(b.label, "vi"));
 }
 
 /**

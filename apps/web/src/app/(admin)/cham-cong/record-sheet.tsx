@@ -42,9 +42,9 @@ export function RecordSheet({ row, can }: { row: AttendanceRow; can: { record: b
   const editable = can.record && !row.locked && (row.status === "open" || row.status === "pending");
   const approveTime = can.approveTime && row.status === "pending";
   const approvePay = can.approvePay && row.status === "time_approved";
-  const reject = approveTime || (row.status === "time_approved" && (can.approveTime || can.approvePay));
+  const reject = ((row.status === "open" || row.status === "pending") && can.approveTime) || (row.status === "time_approved" && can.approvePay);
   const giveBack = can.approvePay && (row.status === "time_approved" || row.status === "pay_approved");
-  const hasActions = !row.locked && (editable || approveTime || approvePay || reject || giveBack);
+  const hasActions = row.canWrite && !row.locked && (editable || approveTime || approvePay || reject || giveBack);
   const ci = row.checkInAt, co = row.checkOutAt;
   const notes = [row.lateMinutes > 0 && `Vào trễ ${row.lateMinutes} phút`, row.earlyLeaveMinutes > 0 && `Về sớm ${row.earlyLeaveMinutes} phút`].filter(Boolean).join(" · ");
   return (

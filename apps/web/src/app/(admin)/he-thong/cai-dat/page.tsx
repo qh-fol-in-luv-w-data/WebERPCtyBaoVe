@@ -5,6 +5,7 @@ import { StatusChip } from "@/components/patterns/status-chip";
 import { DOC_KIND_LABEL } from "@/components/contract/contract-status";
 import { getCtx } from "@/lib/data/context";
 import { SCAN_EXTENSIONS } from "@/lib/data/contracts";
+import { DOC_LABEL } from "@/lib/data/employees";
 import { settingsView } from "@/lib/data/settings";
 import { formatDate } from "@/lib/domain/format";
 import { INCIDENT_TYPES } from "@/lib/domain/incident";
@@ -56,9 +57,12 @@ export default async function SettingsPage() {
             h.past ? <span key="a" className="text-[13px] text-muted-foreground">Đã qua</span> : <span key="a" className="flex justify-end"><RemoveHolidayButton date={h.date} label={formatDate(h.date)} /></span>,
           ] }))} />
       </SectionCard>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <SectionCard title="Loại sự cố" description="Cố định trong bản demo.">
           <ul className="list-disc space-y-1 pl-5 text-sm">{INCIDENT_TYPES.map((t) => <li key={t}>{t}</li>)}</ul>
+        </SectionCard>
+        <SectionCard title="Loại giấy tờ" description="Cố định trong bản demo.">
+          <ul className="list-disc space-y-1 pl-5 text-sm">{Object.values(DOC_LABEL).map((l) => <li key={l}>{l}</li>)}</ul>
         </SectionCard>
         <SectionCard title="Loại văn bản hợp đồng" description="Cố định trong bản demo.">
           <ul className="list-disc space-y-1 pl-5 text-sm">

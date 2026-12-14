@@ -17,7 +17,7 @@ import { useUnsavedWarning } from "./use-unsaved-warning";
 
 export interface FieldSpec {
   name: string; label: string; type: "text" | "date" | "select" | "tel" | "email" | "number" | "textarea";
-  required?: boolean; hint?: string; options?: { value: string; label: string }[]; row?: string; autoComplete?: string; inputMode?: "numeric" | "tel" | "email"; span?: 2 | 3 | 6;
+  required?: boolean; hint?: string; emptyLabel?: string; options?: { value: string; label: string }[]; row?: string; autoComplete?: string; inputMode?: "numeric" | "tel" | "email"; span?: 2 | 3 | 6;
 }
 
 export const SPAN_CLASS: Record<2 | 3 | 6, string> = { 2: "col-span-6 sm:col-span-2", 3: "col-span-6 sm:col-span-3", 6: "col-span-6" };
@@ -79,7 +79,7 @@ export function FieldInput({ spec, form, id, className }: { spec: FieldSpec; for
   if (spec.type === "select") {
     control = (
       <select {...common} className={selectClass}>
-        <option value="">Chọn…</option>
+        <option value="">{spec.emptyLabel ?? "Chọn…"}</option>
         {spec.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     );

@@ -1,5 +1,6 @@
 import { LABOR_NOTICE_DAYS, reminderDate } from "@/lib/domain/contract";
 import { formatDate } from "@/lib/domain/format";
+import { can, inScope } from "@/lib/domain/permissions";
 import { toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { AppUser, ContractReminder, ID, ISODate } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
@@ -7,6 +8,7 @@ import { recordAudit } from "./audit";
 import { contractHref, laborPhase, servicePhase, type ContractType } from "./contracts";
 import { NotFoundError, type ActionResult } from "./errors";
 import { sendOutbox } from "./outbox";
+import { customerTarget, employeeTarget } from "./scope";
 import type { Ctx } from "./types";
 
 export interface MyReminder { id: ID; contractType: ContractType; contractNo: string; partyName: string; effectiveTo: ISODate | null; remindOn: ISODate; href: string }
@@ -64,18 +66,32 @@ export function ensureContractReminders(ctx: Ctx): number {
   return created;
 }
 
-/** Nhắc chưa xử lý của người đang đăng nhập (hiện ở trang Hợp đồng và Tổng quan) */
+/** Nhắc chưa xử lý của người đang đăng nhập (hiện ở trang Hợp đồng và Tổng quan). Luôn kiểm lại quyền và phạm vi hiện hành (H8, H-2). */
 export function myReminders(ctx: Ctx): MyReminder[] {
   const { db } = ctx;
-  return db.contractReminders.filter((r) => r.recipientUserId === ctx.user.id && r.acknowledgedAt === null).map((r) => {
-    const s = r.contractType === "service" ? db.serviceContracts.find((c) => c.id === r.contractId) : undefined;
-    const l = r.contractType === "labor" ? db.laborContracts.find((c) => c.id === r.contractId) : undefined;
-    const e = l ? db.employees.find((x) => x.id === l.employeeId) : undefined;
-    return {
-      id: r.id, contractType: r.contractType, contractNo: s?.contractNo ?? l?.contractNo ?? "", effectiveTo: s?.effectiveTo ?? l?.effectiveTo ?? null, remindOn: r.remindOn,
-      partyName: s ? db.customers.find((k) => k.id === s.customerId)?.name ?? "" : e ? `${e.code} · ${e.fullName}` : "", href: contractHref({ type: r.contractType, id: r.contractId }),
-    };
-  }).sort((a, b) => (a.effectiveTo ?? "").localeCompare(b.effectiveTo ?? ""));
+  const out: MyReminder[] = [];
+  for (const r of db.contractReminders) {
+    if (r.recipientUserId !== ctx.user.id || r.acknowledgedAt !== null) continue;
+    if (r.contractType === "service") {
+      if (!can(ctx.user, "contract.service.read")) continue;
+      const s = db.serviceContracts.find((c) => c.id === r.contractId);
+      if (!s || s.status === "terminated" || !inScope(ctx.user.scope, customerTarget(db, s.customerId))) continue;
+      out.push({
+        id: r.id, contractType: r.contractType, contractNo: s.contractNo, effectiveTo: s.effectiveTo, remindOn: r.remindOn,
+        partyName: db.customers.find((k) => k.id === s.customerId)?.name ?? "", href: contractHref({ type: r.contractType, id: r.contractId }),
+      });
+    } else {
+      if (!can(ctx.user, "contract.labor.read")) continue;
+      const l = db.laborContracts.find((c) => c.id === r.contractId);
+      if (!l || l.status === "terminated" || !inScope(ctx.user.scope, employeeTarget(db, l.employeeId))) continue;
+      const e = db.employees.find((x) => x.id === l.employeeId);
+      out.push({
+        id: r.id, contractType: r.contractType, contractNo: l.contractNo, effectiveTo: l.effectiveTo, remindOn: r.remindOn,
+        partyName: e ? `${e.code} · ${e.fullName}` : "", href: contractHref({ type: r.contractType, id: r.contractId }),
+      });
+    }
+  }
+  return out.sort((a, b) => (a.effectiveTo ?? "").localeCompare(b.effectiveTo ?? ""));
 }
 
 /** "Đã xử lý": chỉ người nhận tắt được nhắc của mình */

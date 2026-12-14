@@ -11,7 +11,7 @@ import { ATTENDANCE_STATUS_META, hoursLabel } from "@/app/(admin)/cham-cong/atte
 export function ShiftSection({ employeeId, data, period }: { employeeId: string; data: ReturnType<typeof recentShiftsOf> | null; period: string }) {
   if (!data) return null;
   return (
-    <SectionCard id="lich-ca" title="Lịch ca & chấm công gần đây" action={<Link className="text-sm text-accent-foreground hover:underline" href={`/cham-cong/bang-cong/${employeeId}?ky=${period}`}>Xem bảng công</Link>}>
+    <SectionCard id="lich-ca" title="Lịch ca & chấm công gần đây (Đề xuất)" action={<Link className="text-sm text-accent-foreground hover:underline" href={`/cham-cong/bang-cong/${employeeId}?ky=${period}`}>Xem bảng công</Link>}>
       <div className="grid gap-4 xl:grid-cols-2">
         <SimpleTable caption="7 ca gần nhất" columns={["Ngày", "Mục tiêu", "Ca", "Trạng thái"]} empty="Chưa có ca trực."
           rows={data.shifts.map((s) => ({ key: s.id, cells: [dayLabel(s.date), s.siteName, s.label, <StatusChip key="s" {...ASSIGNMENT_STATUS_META[s.status]} />] }))} />

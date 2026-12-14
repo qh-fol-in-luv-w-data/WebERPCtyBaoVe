@@ -44,8 +44,8 @@ export function AttendanceTable({ rows, can }: { rows: AttendanceRow[]; can: { r
       bulkActions={bulk ? (sel, clear) => {
         const ids = sel.map((r) => r.id);
         return (<>
-          {can.approveTime && <Button size="sm" disabled={pending} onClick={() => step(() => approveTimeAction(ids), clear)}>Duyệt công</Button>}
-          {can.approvePay && <Button size="sm" disabled={pending} onClick={() => step(() => approvePayAction(ids), clear)}>Duyệt lương</Button>}
+          {can.approveTime && <Button size="sm" variant="outline" disabled={pending} onClick={() => step(() => approveTimeAction(ids), clear)}>Duyệt công</Button>}
+          {can.approvePay && <Button size="sm" variant="outline" disabled={pending} onClick={() => step(() => approvePayAction(ids), clear)}>Duyệt lương</Button>}
           {(can.approveTime || can.approvePay) && <ReasonButton label="Từ chối" title={`Từ chối ${ids.length} bản chấm công`} field="Lý do từ chối" run={(v) => rejectAction(ids, v)} onDone={clear} />}
           {can.approvePay && <ReasonButton label="Trả lại" title={`Trả lại ${ids.length} bản về bước duyệt công`} field="Chỗ cần kiểm lại" run={(v) => returnAction(ids, v)} onDone={clear} />}
         </>);

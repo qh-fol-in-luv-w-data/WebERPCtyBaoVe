@@ -16,11 +16,18 @@ export function formulaForPeriod(db: Pick<Db, "payFormulas">, periodStartDate: I
  * điều chỉnh của kỳ, công thức của kỳ. Khóa kỳ đòi dấu này khớp lần tính gần nhất.
  */
 export function payrollInputHash(db: Db, period: Pick<PayrollPeriod, "id" | "startDate" | "endDate">): string {
-  const records = byId(db.attendance.filter((r) => r.status === "pay_approved" && r.workDate >= period.startDate && r.workDate <= period.endDate))
-    .map((r) => [r.id, r.employeeId, r.workDate, r.minutes.regular, r.minutes.night, r.minutes.overtime, r.minutes.holiday]);
+  const records = byId(db.attendance.filter((r) => r.status === "pay_approved" && r.workDate >= period.startDate && r.workDate <= period.endDate));
+  const adjustments = byId(db.payrollAdjustments.filter((a) => a.periodId === period.id));
+  const empIds = [...new Set([...records.map((r) => r.employeeId), ...adjustments.map((a) => a.employeeId)])].sort();
+  const jobTitles = empIds.map((id) => [id, db.employees.find((e) => e.id === id)?.jobTitle ?? ""]);
   const rates = byId(db.payRates.filter((r) => r.effectiveFrom <= period.endDate && (r.effectiveTo === null || r.effectiveTo >= period.startDate)))
     .map((r) => [r.id, r.employeeId, r.jobTitle, r.hourlyRateVnd, r.effectiveFrom, r.effectiveTo]);
-  const adjustments = byId(db.payrollAdjustments.filter((a) => a.periodId === period.id)).map((a) => [a.id, a.employeeId, a.componentId, a.amountVnd]);
   const formula = formulaForPeriod(db, period.startDate);
-  return sha256Hex(JSON.stringify({ records, rates, adjustments, formula: [formula.id, formula.version, formula.expression] }));
+  return sha256Hex(JSON.stringify({
+    records: records.map((r) => [r.id, r.employeeId, r.workDate, r.minutes.regular, r.minutes.night, r.minutes.overtime, r.minutes.holiday]),
+    jobTitles,
+    rates,
+    adjustments: adjustments.map((a) => [a.id, a.employeeId, a.componentId, a.amountVnd]),
+    formula: [formula.id, formula.version, formula.expression],
+  }));
 }

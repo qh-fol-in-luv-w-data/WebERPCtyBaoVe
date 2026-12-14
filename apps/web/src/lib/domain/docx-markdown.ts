@@ -26,7 +26,10 @@ export function readZipEntry(buf: Buffer, name: string): Buffer | null {
     if (start + csize > buf.length) throw new DocxError("Tệp .docx bị hỏng.");
     const data = buf.subarray(start, start + csize);
     if (method === 0) return Buffer.from(data);
-    if (method === 8) return inflateRawSync(data, { maxOutputLength: MAX_ENTRY_BYTES });
+    if (method === 8) {
+      try { return inflateRawSync(data, { maxOutputLength: MAX_ENTRY_BYTES }); }
+      catch { throw new DocxError("Tệp .docx bị hỏng hoặc quá lớn."); }
+    }
     throw new DocxError("Tệp .docx dùng kiểu nén không hỗ trợ.");
   }
   return null;
@@ -82,7 +85,7 @@ export function docxToMarkdown(buf: Buffer): { markdown: string; warnings: strin
   let images = 0, nested = false;
   const warn = (w: string) => { if (w === "image") images++; };
   const out: string[] = [];
-  for (const m of body.matchAll(/<w:tbl>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*\/>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
+  for (const m of body.matchAll(/<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*\/>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
     if (m[1] !== undefined) {
       if (/<w:tbl>/.test(m[1])) nested = true;
       const rows = [...m[1].matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)].map((tr) =>
@@ -107,5 +110,12 @@ export function docxToMarkdown(buf: Buffer): { markdown: string; warnings: strin
   const warnings: string[] = [];
   if (images) warnings.push(`Bỏ qua ${images} hình ảnh (xem ở tệp gốc).`);
   if (nested) warnings.push("Có bảng lồng trong bảng: phần lồng có thể hiển thị chưa đúng.");
-  return { markdown: out.join("\n\n").replace(/\n(- )/g, "\n$1").replace(/(^|\n)((?: {2})*- [^\n]*)\n\n(?=(?: {2})*- )/g, "$1$2\n"), warnings };
+  const isList = (s: string) => /^( {2})*- /.test(s);
+  let markdown = "";
+  for (let idx = 0; idx < out.length; idx++) {
+    const part = out[idx]!;
+    if (idx > 0) markdown += isList(part) && isList(out[idx - 1]!) ? "\n" : "\n\n";
+    markdown += part;
+  }
+  return { markdown, warnings };
 }

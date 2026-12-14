@@ -44,7 +44,9 @@ export default async function TodayPage() {
       )}
       {first && (
         <Link href={chupHref(first.slotId)}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-md bg-primary text-base font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none">
+          className={cur?.canCheckIn
+            ? "flex h-14 w-full items-center justify-center gap-2 rounded-md border-2 border-foreground/20 bg-card text-base font-semibold text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+            : "flex h-14 w-full items-center justify-center gap-2 rounded-md bg-primary text-base font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"}>
           <Camera aria-hidden className="size-5" />Chụp {first.pointName}
         </Link>
       )}

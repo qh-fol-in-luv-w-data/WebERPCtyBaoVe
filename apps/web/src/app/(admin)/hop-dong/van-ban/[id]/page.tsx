@@ -30,6 +30,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...DOC_STATUS_META[doc.status]} />
           {d.can.print && <Button asChild variant="outline"><Link href={`/hop-dong/van-ban/${doc.id}/in`}>Bản in</Link></Button>}
+          {d.can.editDraft && <Button asChild variant={d.can.approve && !d.can.approveBlock ? "outline" : "default"}><Link href={`/hop-dong/soan?sua=${doc.id}`}>Điền tiếp bản nháp</Link></Button>}
           {d.can.approve && !d.can.approveBlock && <ApproveDocumentButton id={doc.id} title={doc.title} />}
         </div>} />
       {d.can.approve && d.can.approveBlock && (

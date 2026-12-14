@@ -5,7 +5,7 @@ import { selectClass } from "@/components/patterns/schema-form";
 import { SectionCard } from "@/components/patterns/section-card";
 import { Button } from "@/components/ui/button";
 import { getCtx } from "@/lib/data/context";
-import { composeTemplates, prefillValues, templateBody } from "@/lib/data/contract-templates";
+import { composeTemplates, draftForEdit, prefillValues, templateBody } from "@/lib/data/contract-templates";
 import { contractOptions } from "@/lib/data/contracts";
 import { guardPage } from "@/lib/data/page-guard";
 import { can } from "@/lib/domain/permissions";
@@ -13,10 +13,21 @@ import { ComposeWizard } from "./compose-wizard";
 
 export const metadata = { title: "Soạn hợp đồng từ mẫu" };
 
-export default async function ComposePage({ searchParams }: { searchParams: Promise<{ mau?: string; hd?: string; loai?: string }> }) {
+export default async function ComposePage({ searchParams }: { searchParams: Promise<{ mau?: string; hd?: string; loai?: string; sua?: string }> }) {
   const sp = await searchParams;
   const ctx = await getCtx("contract.read");
   if (!can(ctx.user, "contract.service.manage") && !can(ctx.user, "contract.labor.manage")) redirect("/khong-co-quyen");
+  if (sp.sua) {
+    const edit = guardPage(() => draftForEdit(ctx, sp.sua!));
+    return (
+      <div className="space-y-6">
+        <nav aria-label="Đường dẫn" className="text-sm"><Link href="/hop-dong" className="text-accent-foreground underline">Hợp đồng</Link><span className="text-muted-foreground"> / Điền tiếp bản nháp</span></nav>
+        <PageHeader proposed title="Điền tiếp bản nháp" description="Điền các chỗ còn trống và lưu lại bản nháp trước khi nhờ người khác duyệt." />
+        <ComposeWizard docId={edit.docId} templateId={edit.templateId} templateLabel={edit.templateLabel} contractType={edit.contractType}
+          contractId={edit.contractId} contractLabel={edit.contractLabel} body={edit.body} fields={edit.fields} />
+      </div>
+    );
+  }
   const templates = composeTemplates(ctx);
   const service = contractOptions(ctx, "service"), labor = contractOptions(ctx, "labor");
   const tpl = templates.find((t) => t.value === sp.mau);

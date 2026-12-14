@@ -28,7 +28,7 @@ function useRun() {
 }
 
 export interface ServiceContractDefaults {
-  contractNo: string; title: string; customerId: string; signedDate: string; effectiveFrom: string; effectiveTo: string; valueVnd: string; autoRenew: "co" | "khong"; noticeDays: string;
+  contractNo: string; title: string; customerId: string; projectIds?: string[]; signedDate: string; effectiveFrom: string; effectiveTo: string; valueVnd: string; autoRenew: "co" | "khong"; noticeDays: string;
 }
 
 /** Thêm hoặc sửa HĐ dịch vụ. Khi đang hiệu lực chỉ sửa tên, báo trước và tự gia hạn (Ruling 3-2) */
@@ -44,7 +44,7 @@ export function ServiceContractDialog({ customers, defaults, id, activeOnly }: {
       description={activeOnly ? "Hợp đồng đang hiệu lực không sửa trực tiếp số hợp đồng, khách hàng, thời hạn hay giá trị. Lập phụ lục để thay đổi." : "Hợp đồng mới ở trạng thái Nháp. Đưa vào hiệu lực sau khi có văn bản chính đã duyệt."} size="sheet"
       trigger={id ? <Button variant="outline"><Pencil aria-hidden className="size-4" />Sửa</Button> : <Button><Plus aria-hidden className="size-4" />Thêm HĐ dịch vụ</Button>}>
       <SchemaForm schemaKey="serviceContract" submitLabel={id ? "Lưu thay đổi" : "Thêm hợp đồng"} successMessage={id ? "Đã lưu hợp đồng" : "Đã thêm hợp đồng nháp"} action={action}
-        defaults={{ ...(defaults ?? { contractNo: "", title: "", customerId: customers[0]?.value ?? "", signedDate: "", effectiveFrom: "", effectiveTo: "", valueVnd: "", autoRenew: "khong", noticeDays: "30" }), projectIds: [] }}
+        defaults={{ projectIds: defaults?.projectIds ?? [], ...(defaults ?? { contractNo: "", title: "", customerId: customers[0]?.value ?? "", signedDate: "", effectiveFrom: "", effectiveTo: "", valueVnd: "", autoRenew: "khong", noticeDays: "30" }) }}
         fields={activeOnly ? [
           { name: "title", label: "Tên hợp đồng", type: "text", required: true, span: 6 },
           { name: "noticeDays", label: "Báo trước (ngày)", type: "number", required: true, inputMode: "numeric", hint: "Nhắc hạn trước ngày hết hạn chừng này ngày." },
@@ -90,7 +90,7 @@ export function PrintButton({ label = "In văn bản" }: { label?: string }) {
 
 const TEMPLATE_FIELDS_HINT = "Chỗ điền viết {{ten_khoa}}: chữ thường không dấu, số, gạch dưới. Tiêu đề dùng #, danh sách dùng -, in đậm **chữ**.";
 
-export function TemplateDialog({ edit }: { edit?: { id: string; code: string; name: string; body: string; status: "draft" | "legal_approved" | "retired" } }) {
+export function TemplateDialog({ edit }: { edit?: { id: string; code: string; contractType: "service" | "labor"; name: string; body: string; status: "draft" | "legal_approved" | "retired" } }) {
   const router = useRouter();
   const action = async (values: Record<string, unknown>) => {
     const res = edit ? await editTemplateAction(edit.id, values) : await saveTemplateAction(values);
@@ -103,7 +103,7 @@ export function TemplateDialog({ edit }: { edit?: { id: string; code: string; na
       description={newVersion ? "Mẫu đã duyệt giữ nguyên. Thay đổi lưu thành phiên bản mới ở trạng thái Nháp, chờ quản trị duyệt." : TEMPLATE_FIELDS_HINT}
       trigger={edit ? <Button variant="outline"><Pencil aria-hidden className="size-4" />{newVersion ? "Sửa thành bản mới" : "Sửa bản nháp"}</Button> : <Button><Plus aria-hidden className="size-4" />Thêm mẫu</Button>}>
       <SchemaForm schemaKey="template" submitLabel={newVersion ? "Lưu phiên bản mới" : "Lưu bản nháp"} successMessage="Đã lưu mẫu" action={action}
-        defaults={edit ? { code: edit.code, contractType: "service", name: edit.name, body: edit.body } : { code: "", contractType: "service", name: "", body: "" }}
+        defaults={edit ? { code: edit.code, contractType: edit.contractType, name: edit.name, body: edit.body } : { code: "", contractType: "service", name: "", body: "" }}
         fields={[
           ...(edit ? [] : [
             { name: "code", label: "Mã mẫu", type: "text" as const, required: true, hint: "Ví dụ TPL-PLDV" },

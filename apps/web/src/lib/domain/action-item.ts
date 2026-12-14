@@ -42,10 +42,10 @@ export function carriedWeeks(itemId: ID, reports: Pick<WeeklyReport, "status" | 
 
 /** Người nhận mặc định (Q20): chỉ huy mục tiêu → quản lý chi nhánh của mục tiêu → quản trị. Chỉ chọn người xem được việc của mục tiêu đó. */
 export function pickDefaultAssignee(input: { users: AppUser[]; siteId: ID; siteBranchId: ID }): ID {
-  const { users } = input;
-  const found = users.find((u) => u.role === "site_commander" && u.scope.type === "site" && u.scope.siteId === input.siteId)
-    ?? users.find((u) => u.role === "branch_manager" && u.scope.type === "branch" && u.scope.branchId === input.siteBranchId)
-    ?? users.find((u) => u.role === "admin");
+  const active = input.users.filter((u) => u.status === "active");
+  const found = active.find((u) => u.role === "site_commander" && u.scope.type === "site" && u.scope.siteId === input.siteId)
+    ?? active.find((u) => u.role === "branch_manager" && u.scope.type === "branch" && u.scope.branchId === input.siteBranchId)
+    ?? active.find((u) => u.role === "admin");
   if (!found) throw new Error("Không có tài khoản nhận việc");
   return found.id;
 }

@@ -27,7 +27,7 @@ export function CancelLeaveButton({ id }: { id: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <ConfirmDialog title="Hủy đơn nghỉ?" description="Đơn chưa được duyệt sẽ bị hủy. Muốn nghỉ thì gửi đơn mới." confirmLabel="Hủy đơn" destructive
+    <ConfirmDialog title="Hủy đơn nghỉ?" description="Đơn chưa được duyệt sẽ bị hủy. Muốn nghỉ thì gửi đơn mới." confirmLabel="Hủy đơn" destructive buttonClassName="h-12"
       trigger={<Button variant="outline" className="h-12" disabled={pending}>Hủy đơn</Button>}
       onConfirm={() => start(async () => {
         const res = await cancelLeaveAction(id);

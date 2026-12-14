@@ -31,6 +31,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const withException = (e: AttendanceException) => rows.filter((r) => r.exceptions.includes(e)).length;
   const canRecord = can(ctx.user, "attendance.record");
   const shifts = canRecord ? ctx.db.shiftAssignments.filter((a) => a.status === "planned" && a.shiftDate >= addDays(today, -3) && a.shiftDate <= today && sites.some((s) => s.id === a.siteId)
+    && ctx.db.rosters.some((r) => r.id === a.rosterId && r.status === "published")
     && !ctx.db.attendance.some((r) => r.shiftAssignmentId === a.id && r.status !== "rejected")).map((a) => {
     const e = ctx.db.employees.find((x) => x.id === a.employeeId);
     const t = ctx.db.shiftTemplates.find((x) => x.id === a.shiftTemplateId);

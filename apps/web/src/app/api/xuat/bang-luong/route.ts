@@ -13,7 +13,7 @@ const deny = (status: number, msg: string) => new NextResponse(msg, { status, he
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return deny(401, "Chưa đăng nhập");
-  if (!can(user, "payroll.read")) return deny(403, "Không có quyền");
+  if (!can(user, "payroll.manage")) return deny(403, "Không có quyền");
   const code = new URL(req.url).searchParams.get("ky") ?? "";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(code)) return deny(400, "Mã kỳ phải có dạng yyyy-MM");
   try {

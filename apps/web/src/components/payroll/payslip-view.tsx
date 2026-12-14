@@ -14,7 +14,7 @@ function Block({ id, title, children, className }: { id: string; title: string; 
   );
 }
 
-function Lines({ lines, empty, total, totalLabel, negative }: { lines: PayslipLine[]; empty: string; total: number; totalLabel: string; negative?: boolean }) {
+function Lines({ lines, empty, total, totalLabel, negative, hasMultipliers }: { lines: PayslipLine[]; empty: string; total: number; totalLabel: string; negative?: boolean; hasMultipliers?: boolean }) {
   if (lines.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
     <table className="w-full text-sm">
@@ -23,7 +23,13 @@ function Lines({ lines, empty, total, totalLabel, negative }: { lines: PayslipLi
           <tr key={n} className="align-top">
             <td className="py-1 pr-3">
               <span className="block">{l.description}</span>
-              {l.quantity !== null && l.unitAmountVnd !== null && <span className="block text-xs text-muted-foreground">{l.quantity.toLocaleString("vi-VN")} giờ × {formatVnd(l.unitAmountVnd)}</span>}
+              {l.quantity !== null && l.unitAmountVnd !== null && (
+                <span className="block text-xs text-muted-foreground">
+                  {hasMultipliers && l.componentCode === "LUONG_GIO"
+                    ? `${l.quantity.toLocaleString("vi-VN")} giờ · đơn giá cơ bản ${formatVnd(l.unitAmountVnd)}/giờ`
+                    : `${l.quantity.toLocaleString("vi-VN")} giờ × ${formatVnd(l.unitAmountVnd)}`}
+                </span>
+              )}
             </td>
             <td className="py-1 text-right tabular-nums whitespace-nowrap">{negative ? "−" : ""}{formatVnd(l.amountVnd)}</td>
           </tr>
@@ -40,9 +46,11 @@ function Lines({ lines, empty, total, totalLabel, negative }: { lines: PayslipLi
  */
 export function PayslipView({ detail: d, variant }: { detail: PayslipDetail; variant: "web" | "app" }) {
   const gross = [...d.earnings, ...d.allowances];
+  const hasMultipliers = d.minutes.night + d.minutes.overtime + d.minutes.holiday > 0;
   return (
     <article aria-label={`Phiếu lương ${periodLabel(d.periodCode)}`} className={cn("space-y-4 rounded-lg border border-border bg-card p-4 print:border-0 print:p-0", variant === "web" && "max-w-3xl sm:p-6")}>
       <Block id="dau-phieu" title="Phiếu lương">
+        <p className="text-xs text-muted-foreground">{d.company.name} · Hotline: {d.company.hotline}</p>
         <p className="text-lg font-semibold">{d.employee.name}</p>
         <DefinitionList items={[
           { label: "Mã nhân viên", value: d.employee.code },
@@ -58,7 +66,7 @@ export function PayslipView({ detail: d, variant }: { detail: PayslipDetail; var
           ))}
         </dl>
       </Block>
-      <Block id="thu-nhap" title="Thu nhập"><Lines lines={gross} empty="Không có khoản thu nhập." total={d.grossVnd} totalLabel="Tổng thu nhập" /></Block>
+      <Block id="thu-nhap" title="Thu nhập"><Lines lines={gross} empty="Không có khoản thu nhập." total={d.grossVnd} totalLabel="Tổng thu nhập" hasMultipliers={hasMultipliers} /></Block>
       <Block id="khau-tru" title="Khấu trừ"><Lines lines={d.deductions} empty="Không có khoản khấu trừ." total={d.deductionVnd} totalLabel="Tổng khấu trừ" negative /></Block>
       <Block id="thuc-linh" title="Thực lĩnh">
         <p className="text-3xl font-bold tabular-nums" data-testid="thuc-linh">{formatVnd(d.netVnd)}</p>

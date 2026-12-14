@@ -27,7 +27,7 @@ export default async function RosterWeekPage({ params, searchParams }: { params:
   const warnings = d.issues.filter((i) => i.severity === "warning").map((i) => i.message);
   const canPublish = d.editable && d.roster !== null && d.assignments.length > 0;
   const canCopy = d.editable && d.assignments.length === 0 && d.previousWeekShifts > 0;
-  const weekHref = (n: number) => `/phan-ca/${d.siteId}/${addDays(d.weekStart, 7 * n)}`;
+  const weekHref = (n: number) => `/phan-ca/${d.siteId}/${addDays(d.weekStart, 7 * n)}${view === "danh-sach" ? "?dang=danh-sach" : ""}`;
   return (
     <>
       <nav aria-label="Đường dẫn" className="text-sm"><Link href={`/phan-ca?tuan=${d.weekStart}`} className="text-accent-foreground underline">Phân ca</Link><span className="text-muted-foreground"> / {d.siteName}</span></nav>
@@ -43,7 +43,7 @@ export default async function RosterWeekPage({ params, searchParams }: { params:
         {d.roster?.publishedAt && <span className="text-muted-foreground">Công bố lúc {formatDateTime(d.roster.publishedAt)}</span>}
         <span className="text-muted-foreground">{d.assignments.filter((a) => a.status !== "replaced").length} ca · {errors} lỗi · {warnings.length} cảnh báo</span>
       </div>
-      <SectionCard id="lich" title="Lịch" action={<ViewSwitch view={view} path={`/phan-ca/${d.siteId}/${d.weekStart}`} />} description={view === "danh-sach" ? "Bấm tên nhân viên để mở ca. Xếp ca mới ở dạng lưới." : d.editable ? "Bấm ô trống để xếp ca, bấm ca để xem hoặc bỏ. Dùng phím mũi tên để đi giữa các ô." : d.status === "published" ? "Lịch đã công bố. Bấm ca để đánh vắng và chọn người thay." : undefined}>
+      <SectionCard id="lich" title="Lịch" action={<ViewSwitch view={view} path={`/phan-ca/${d.siteId}/${d.weekStart}`} />} description={view === "danh-sach" ? "Bấm tên nhân viên để mở ca. Xếp ca mới ở dạng lưới." : d.editable ? "Bấm ô trống để xếp ca, bấm ca để xem hoặc bỏ. Dùng phím mũi tên để đi giữa các ô." : d.status === "published" ? (d.can.manage ? "Lịch đã công bố. Bấm ca để đánh vắng và chọn người thay." : "Lịch đã công bố. Bấm ca để xem chi tiết.") : undefined}>
         <RosterEditor detail={d} now={toIsoVn(ctx.now)} view={view} />
       </SectionCard>
       <div className="grid gap-4 lg:grid-cols-2">

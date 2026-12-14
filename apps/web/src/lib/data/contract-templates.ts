@@ -1,12 +1,12 @@
 import { fillTemplate, placeholdersOf } from "@/lib/domain/contract";
-import { generateDocSchema, templateSchema } from "@/lib/domain/dot3-schemas";
+import { docValuesSchema, generateDocSchema, templateSchema } from "@/lib/domain/dot3-schemas";
 import { formatDate, formatVnd } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
 import { toIsoVn } from "@/lib/domain/time";
 import type { AuditEntry, ContractDocument, ContractTemplate, ID, ISODateTime } from "@/lib/domain/types";
 import { nextId, type Db } from "@/lib/mock/store";
 import { auditFor, recordAudit } from "./audit";
-import { contractDocuments, contractTargetInfo, LABOR_TYPE_LABEL, type ContractTarget, type ContractType } from "./contracts";
+import { contractDocuments, contractTargetInfo, isTerminatedContract, LABOR_TYPE_LABEL, type ContractTarget, type ContractType } from "./contracts";
 import { NotFoundError, type ActionResult } from "./errors";
 import { requirePerm } from "./guards";
 import type { Ctx } from "./types";
@@ -170,13 +170,71 @@ export function generateDocument(ctx: Ctx, raw: unknown): ActionResult<{ id: ID;
   const filled = fillTemplate(t.body, values);
   const info = contractTargetInfo(ctx, target);
   const doc: ContractDocument = {
-    id: nextId("cd"), contractType: target.type, contractId: target.id, kind: contractDocuments(db, target).some((d) => d.kind === "main") ? "annex" : "main", source: "generated",
+    id: nextId("cd"), contractType: target.type, contractId: target.id, kind: contractDocuments(db, target).some((d) => d.kind === "main" && d.status === "approved") ? "annex" : "main", source: "generated",
     version: Math.max(0, ...contractDocuments(db, target).filter((d) => d.title === t.name).map((d) => d.version)) + 1, title: t.name, file: null,
     contentMarkdown: filled.text, warnings: [], templateId: t.id, filledValues: values, status: "draft", createdBy: ctx.user.id, createdAt: toIsoVn(ctx.now), approvedBy: null, approvedAt: null,
   };
   db.contractDocuments.push(doc);
   recordAudit(db, { userId: ctx.user.id, action: "contract.document.generate", entityType: "contract_document", entityId: doc.id,
     summary: `Soạn "${doc.title}" v${doc.version} cho HĐ ${info.contractNo} từ mẫu ${t.code} v${t.version}${filled.missing.length ? `, còn ${filled.missing.length} chỗ trống` : ""}`, before: null, after: { templateId: t.id, missing: filled.missing } });
+  return { ok: true, data: { id: doc.id, missing: filled.missing } };
+}
+
+export interface DraftEditData {
+  docId: ID; templateId: ID; templateLabel: string; contractType: ContractType; contractId: ID; contractLabel: string; body: string; fields: PrefillValue[];
+}
+
+/** Dữ liệu điền tiếp một văn bản nháp đã soạn từ mẫu (H5) */
+export function draftForEdit(ctx: Ctx, docId: ID): DraftEditData {
+  requirePerm(ctx, "contract.read");
+  const { db } = ctx;
+  const doc = db.contractDocuments.find((d) => d.id === docId);
+  if (!doc || doc.status !== "draft" || doc.source !== "generated" || !doc.templateId) throw new NotFoundError("Không tìm thấy bản nháp.");
+  const target: ContractTarget = { type: doc.contractType, id: doc.contractId };
+  requirePerm(ctx, target.type === "service" ? "contract.service.manage" : "contract.labor.manage");
+  const info = contractTargetInfo(ctx, target);
+  if (isTerminatedContract(db, target)) throw new NotFoundError("Hợp đồng đã chấm dứt.");
+  const t = db.contractTemplates.find((x) => x.id === doc.templateId);
+  if (!t) throw new NotFoundError("Không tìm thấy mẫu hợp đồng.");
+  const sys = systemValues(ctx, target);
+  const fields: PrefillValue[] = t.placeholders.map((key) => {
+    const lockedVal = sys[key] ?? "";
+    const locked = lockedVal !== "";
+    return { key, label: placeholderLabel(key), value: locked ? lockedVal : (doc.filledValues[key] ?? ""), locked };
+  });
+  return {
+    docId: doc.id, templateId: t.id, templateLabel: `${t.name} (v${t.version})`, contractType: target.type, contractId: target.id,
+    contractLabel: `${info.contractNo} · ${info.partyName}`, body: t.body, fields,
+  };
+}
+
+/** Cập nhật các chỗ điền còn trống của bản nháp văn bản soạn từ mẫu (H5) */
+export function updateDraftDocument(ctx: Ctx, docId: ID, rawValues: unknown): ActionResult<{ id: ID; missing: string[] }> {
+  requirePerm(ctx, "contract.read");
+  const { db } = ctx;
+  const doc = db.contractDocuments.find((d) => d.id === docId);
+  if (!doc) throw new NotFoundError("Không tìm thấy văn bản.");
+  const target: ContractTarget = { type: doc.contractType, id: doc.contractId };
+  requirePerm(ctx, target.type === "service" ? "contract.service.manage" : "contract.labor.manage");
+  const info = contractTargetInfo(ctx, target);
+  if (isTerminatedContract(db, target)) return { ok: false, error: "Hợp đồng đã chấm dứt, không sửa văn bản." };
+  if (doc.status !== "draft" || doc.source !== "generated" || !doc.templateId) return { ok: false, error: "Chỉ sửa được bản nháp soạn từ mẫu." };
+  const parsed = docValuesSchema.safeParse(rawValues);
+  if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
+  const t = db.contractTemplates.find((x) => x.id === doc.templateId);
+  if (!t) throw new NotFoundError("Không tìm thấy mẫu hợp đồng.");
+  const sys = systemValues(ctx, target);
+  const values: Record<string, string> = {};
+  for (const key of t.placeholders) {
+    const lockedVal = sys[key] ?? "";
+    values[key] = lockedVal !== "" ? lockedVal : (parsed.data[key] ?? "").trim();
+  }
+  const filled = fillTemplate(t.body, values);
+  const before = { filledValues: doc.filledValues };
+  Object.assign(doc, { filledValues: values, contentMarkdown: filled.text, createdBy: ctx.user.id });
+  recordAudit(db, { userId: ctx.user.id, action: "contract.document.update", entityType: "contract_document", entityId: doc.id,
+    summary: `Cập nhật bản nháp "${doc.title}" v${doc.version} cho HĐ ${info.contractNo}${filled.missing.length ? `, còn ${filled.missing.length} chỗ trống` : ""}`,
+    before, after: { filledValues: values, missing: filled.missing } });
   return { ok: true, data: { id: doc.id, missing: filled.missing } };
 }
 

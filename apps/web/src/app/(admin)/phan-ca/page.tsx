@@ -13,7 +13,7 @@ import { getCtx } from "@/lib/data/context";
 import { listRosterWeeks, openAbsences } from "@/lib/data/rosters";
 import { listLeaveRequests, listSwapRequests } from "@/lib/data/shift-requests";
 import { formatDateTime } from "@/lib/domain/format";
-import { addDays, toVnDate, weekStartOf } from "@/lib/domain/time";
+import { addDays, isRealDate, toVnDate, weekStartOf } from "@/lib/domain/time";
 import { RosterTable } from "./roster-table";
 
 export const metadata = { title: "Phân ca" };
@@ -22,12 +22,15 @@ export default async function ShiftPage({ searchParams }: { searchParams: Promis
   const { tuan } = await searchParams;
   const ctx = await getCtx("shift.read");
   const current = weekStartOf(toVnDate(ctx.now));
-  const weeks = [-4, -3, -2, -1, 0, 1, 2].map((n) => addDays(current, 7 * n));
-  const week = tuan && weeks.includes(tuan) ? tuan : current;
+  const baseWeeks = [-4, -3, -2, -1, 0, 1, 2].map((n) => addDays(current, 7 * n));
+  const week = tuan && isRealDate(tuan) && weekStartOf(tuan) === tuan ? tuan : current;
+  const weeks = baseWeeks.includes(week) ? baseWeeks : [...baseWeeks, week].sort();
   const rows = listRosterWeeks(ctx, week);
   const absences = openAbsences(ctx);
   const pending = listLeaveRequests(ctx, { status: "pending" }).length + listSwapRequests(ctx, { status: "accepted" }).length;
   const published = rows.filter((r) => r.status === "published").length;
+  const totalShifts = rows.reduce((n, r) => n + r.shifts, 0);
+  const totalGaps = rows.reduce((n, r) => n + r.gaps, 0);
   return (
     <>
       <PageHeader proposed title="Phân ca" description="Lịch trực theo tuần của từng mục tiêu. Bảo vệ chỉ thấy lịch đã công bố."
@@ -35,10 +38,10 @@ export default async function ShiftPage({ searchParams }: { searchParams: Promis
       <UrlSelect param="tuan" label="Tuần" value={week} options={weeks.map((w) => ({ value: w, label: `${weekRangeLabel(w)}${w === current ? " (tuần này)" : ""}` }))} />
       {rows.length === 0 ? <EmptyState icon={CalendarRange} title="Không có mục tiêu nào" description="Không có mục tiêu đang hoạt động trong phạm vi xem." /> : (<>
         <KpiStrip label="Tình hình lịch tuần" items={[
-          { id: "cong-bo", label: "Đã công bố", value: `${published}/${rows.length}`, primary: true },
-          { id: "nhap", label: "Còn nháp hoặc chưa lập", value: String(rows.length - published), tone: "late", alert: rows.length - published > 0 && week > current },
-          { id: "loi", label: "Lịch có lỗi", value: String(rows.filter((r) => r.errors > 0).length), tone: "missed" },
+          { id: "so-ca", label: "Số ca tuần này", value: String(totalShifts), context: `${published}/${rows.length} mục tiêu đã công bố`, primary: true },
+          { id: "ca-trong", label: "Ca trống", value: String(totalGaps), tone: "late", alert: totalGaps > 0 },
           { id: "vang", label: "Ca vắng chưa thay", value: String(absences.length), tone: "missed", alert: absences.some((a) => a.overdue) },
+          { id: "don-cho", label: "Đơn chờ duyệt", value: String(pending), tone: "pending-sync", href: "/phan-ca/don" },
         ]} />
         <RosterTable rows={rows} weekStart={week} />
       </>)}

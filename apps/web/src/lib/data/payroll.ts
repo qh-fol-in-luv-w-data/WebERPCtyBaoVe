@@ -1,5 +1,6 @@
 import { adjustmentSchema } from "@/lib/domain/dot3-schemas";
 import { formatDate } from "@/lib/domain/format";
+import { FormulaError } from "@/lib/domain/formula";
 import { monthPeriod, pickRate } from "@/lib/domain/payroll";
 import { toIsoVn, toVnDate } from "@/lib/domain/time";
 import type { AttendanceMinutes, AttendanceStatus, AuditEntry, ID, ISODate, PayComponent, PayrollAdjustment, PayrollPeriod, PayrollStatus, Payslip } from "@/lib/domain/types";
@@ -158,7 +159,13 @@ export function calculatePeriod(ctx: Ctx, code: string): ActionResult<{ payslips
   const missingRates = missingRatesFor(db, p);
   if (missingRates.length) return { ok: true, data: { missingRates } };
   const at = toIsoVn(ctx.now);
-  const slips = calcPayslips(db, p.id, at);
+  let slips: Payslip[];
+  try {
+    slips = calcPayslips(db, p.id, at);
+  } catch (e) {
+    if (e instanceof FormulaError) return { ok: false, error: `Lỗi tính công thức: ${e.message}` };
+    throw e;
+  }
   const before = { status: p.status, payslips: db.payslips.filter((s) => s.periodId === p.id).length };
   db.payslips = db.payslips.filter((s) => s.periodId !== p.id).concat(slips);
   Object.assign(p, { status: "calculated", calculatedAt: at, calculatedBy: ctx.user.id, inputHash: periodInputHash(db, p) });
@@ -218,7 +225,7 @@ export function removeAdjustment(ctx: Ctx, id: ID): ActionResult {
 
 /** Cột theo Mẫu 01-LĐTL, lược cột không áp dụng (spec giao diện 6.7) */
 export const PAYROLL_CSV_HEADER = [
-  "STT", "Mã NV", "Họ tên", "Chức danh", "Giờ thường", "Giờ đêm", "Giờ làm thêm", "Giờ lễ",
+  "STT", "Mã NV", "Họ tên", "Giờ thường", "Giờ đêm", "Giờ làm thêm", "Giờ lễ",
   "Lương giờ công", "Phụ cấp", "Tổng thu nhập", "Khấu trừ", "Thực lĩnh",
 ] as const;
 
@@ -226,9 +233,10 @@ const hours = (m: number) => String(Math.round((m / 60) * 100) / 100);
 
 /** CSV UTF-8 có BOM (L12), số tiền không dấu phân cách; ghi audit payroll.export */
 export function payrollCsv(ctx: Ctx, code: string): { csv: string; filename: string } {
+  requirePerm(ctx, "payroll.manage");
   const d = getPeriod(ctx, code);
   const rows = d.rows.map((r, i) => [
-    String(i + 1), r.employeeCode, r.employeeName, r.jobTitle,
+    String(i + 1), r.employeeCode, r.employeeName,
     hours(r.minutes.regular), hours(r.minutes.night), hours(r.minutes.overtime), hours(r.minutes.holiday),
     String(r.hourlyPayVnd), String(r.allowanceVnd), String(r.grossVnd), String(r.deductionVnd), String(r.netVnd),
   ]);

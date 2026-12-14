@@ -6,20 +6,42 @@ export type MdBlock =
   | { t: "ul"; items: { level: number; content: Inline[] }[] }
   | { t: "table"; head: Inline[][]; rows: Inline[][][] };
 
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+function hasClosingUnderscore(s: string, from: number): boolean {
+  for (let j = from; j < s.length; j++) {
+    const ch = s[j]!;
+    if (ch === "\n") return false;
+    if (ch === "\\" && j + 1 < s.length) { j++; continue; }
+    if (ch === "_" && s[j - 1] !== " " && (j + 1 >= s.length || !WORD_CHAR.test(s[j + 1]!))) return true;
+  }
+  return false;
+}
+
 export function parseInline(s: string): Inline[] {
   const out: Inline[] = [];
-  let b = false, i = false, buf = "";
-  const flush = () => { if (buf) { out.push({ text: buf, b, i }); buf = ""; } };
+  let b = false, iMark: "*" | "_" | null = null, buf = "";
+  const flush = () => { if (buf) { out.push({ text: buf, b, i: iMark !== null }); buf = ""; } };
   for (let k = 0; k < s.length; k++) {
     const c = s[k]!;
     if (c === "\\" && k + 1 < s.length) { buf += s[++k]; continue; }
-    if (c === "\n") { flush(); out.push({ br: true }); continue; }
+    if (c === "\n") { flush(); iMark = null; out.push({ br: true }); continue; }
     if (c === "*") {
       const n = s.startsWith("***", k) ? 3 : s.startsWith("**", k) ? 2 : 1;
       flush();
-      if (n === 3) { b = !b; i = !i; } else if (n === 2) b = !b; else i = !i;
+      if (n === 3) { b = !b; iMark = iMark === "*" ? null : "*"; }
+      else if (n === 2) b = !b;
+      else iMark = iMark === "*" ? null : "*";
       k += n - 1;
       continue;
+    }
+    if (c === "_") {
+      if (iMark === "_" && (k + 1 >= s.length || !WORD_CHAR.test(s[k + 1]!))) {
+        flush(); iMark = null; continue;
+      }
+      if (iMark === null && (k === 0 || !WORD_CHAR.test(s[k - 1]!)) && k + 1 < s.length && s[k + 1] !== " " && hasClosingUnderscore(s, k + 1)) {
+        flush(); iMark = "_"; continue;
+      }
     }
     buf += c;
   }

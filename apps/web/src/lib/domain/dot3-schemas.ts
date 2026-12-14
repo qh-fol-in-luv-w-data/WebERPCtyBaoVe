@@ -77,7 +77,7 @@ export const payRateSchema = z.object({
 export const payFormulaSchema = z.object({
   name: text(3, 100, "Nhập tên công thức"),
   expression: z.string().trim().min(1, "Nhập công thức").superRefine((v, ctx) => {
-    try { parseFormula(v); } catch (e) { if (e instanceof FormulaError) ctx.addIssue({ code: "custom", message: e.message }); else throw e; }
+    try { parseFormula(v); } catch (e) { if (e instanceof FormulaError) ctx.addIssue({ code: "custom", message: e.pos >= 0 ? `${e.message} (vị trí ${e.pos + 1})` : e.message }); else throw e; }
   }),
 });
 export const payComponentSchema = z.object({
@@ -113,11 +113,12 @@ export const templateSchema = z.object({
   body: z.string().min(20, "Nội dung mẫu ít nhất 20 ký tự").max(50_000, "Nội dung mẫu tối đa 50.000 ký tự")
     .refine((v) => [...v.matchAll(/\{\{([^}]*)\}\}/g)].every((m) => /^\s*[a-z0-9_]+\s*$/.test(m[1]!)), "Chỗ điền dạng {{ten_khoa}}: chữ thường không dấu, số, gạch dưới"),
 });
+export const docValuesSchema = z.record(z.string(), z.string().max(2000, "Tối đa 2000 ký tự"));
 export const generateDocSchema = z.object({
   templateId: z.string().min(1, "Chọn mẫu"),
   contractType: z.enum(["service", "labor"]),
   contractId: z.string().min(1, "Chọn hợp đồng"),
-  values: z.record(z.string(), z.string().max(2000, "Tối đa 2000 ký tự")),
+  values: docValuesSchema,
 });
 
 // ===== Hệ thống =====

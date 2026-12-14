@@ -192,7 +192,7 @@ export function ComplianceTab({ d }: { d: EmployeeDetail }) {
           </ul>
         ) : <p className="text-sm text-muted-foreground">Không áp dụng cho nhân viên văn phòng.</p>}
       </SectionCard>
-      <SectionCard id="giay-to-dinh-kem" title="Giấy tờ đính kèm" description="Tải tệp lên có ở đợt sau; đợt này xem và xóa.">
+      <SectionCard id="giay-to-dinh-kem" title="Giấy tờ đính kèm" description="Bản demo không lưu tệp thật; chỉ xem và xóa danh mục giấy tờ.">
         <SimpleTable caption="Giấy tờ đính kèm" columns={["Loại", "Số", "Ngày cấp", "Hết hạn", "Tệp", ""]} empty="Chưa có giấy tờ."
           rows={d.documents.map((doc) => ({ key: doc.id, cells: [DOC_LABEL[doc.docType], doc.docNo ?? "", doc.issueDate ? formatDate(doc.issueDate) : "", doc.expiryDate ? formatDate(doc.expiryDate) : "", <span key="f" className="font-mono text-xs">{doc.fileName}</span>,
             d.can.write ? <DeleteDocumentButton key="x" employeeId={e.id} documentId={doc.id} label={DOC_LABEL[doc.docType]} /> : null] }))} />

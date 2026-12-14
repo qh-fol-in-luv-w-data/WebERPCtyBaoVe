@@ -141,11 +141,15 @@ test("cài đặt: đổi tên công ty hiện ngay trên trang báo cáo khách
   await page.goto(`/r/${DEMO_TOKENS.s1Yesterday}`);
   await expect(page.getByText("Công ty Bảo vệ Demo Mới").first()).toBeVisible();
 
+  await page.goto("/luong/phieu/ps-2026-11-NV0002");
+  await expect(page.getByTestId("phieu-dau-phieu")).toContainText("Công ty Bảo vệ Demo Mới");
+
   await page.goto("/muc-tieu/s-01?tab=tuan-tra");
   await page.getByRole("button", { name: /Thêm lịch/ }).click();
   await expect(page.getByRole("dialog").getByLabel("Ân hạn (phút)")).toHaveValue("12");
 
   await page.goto("/he-thong/cai-dat");
+  await expect(page.getByRole("heading", { name: "Loại giấy tờ" })).toBeVisible();
   await page.locator("#ngay-le").getByRole("button", { name: "Thêm ngày lễ" }).click();
   await page.getByRole("dialog").getByRole("textbox", { name: /^Ngày/ }).fill("01/12/2026");
   await page.getByRole("dialog").getByLabel("Tên ngày lễ").fill("Ngày thử");

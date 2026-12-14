@@ -11,7 +11,7 @@ import { lockedThrough } from "@/lib/data/payroll-guard";
 import { ASSUMPTION_NOTE, listComponents, listFormulas, listPayRates } from "@/lib/data/payroll-config";
 import { formatDate, formatDateTime, formatVnd } from "@/lib/domain/format";
 import { can } from "@/lib/domain/permissions";
-import { addDays } from "@/lib/domain/time";
+import { addDays, toVnDate } from "@/lib/domain/time";
 import { ActivateFormulaButton, ComponentDialog, ComponentToggle, FormulaDialog, FormulaTester, PayRateDialog } from "../config-actions";
 
 export const metadata = { title: "Cấu hình lương" };
@@ -28,7 +28,7 @@ export default async function PayrollConfigPage({ searchParams }: { searchParams
   const through = lockedThrough(ctx.db);
   const formulas = tab === "cong-thuc" ? listFormulas(ctx) : [];
   const active = formulas.find((f) => f.status === "active");
-  const firstOpen = ctx.db.payrollPeriods.filter((p) => p.status !== "locked").map((p) => p.startDate).sort()[0] ?? (through ? addDays(through, 1) : "");
+  const firstOpen = ctx.db.payrollPeriods.filter((p) => p.status !== "locked").map((p) => p.startDate).sort()[0] ?? (through ? addDays(through, 1) : toVnDate(ctx.now));
   return (
     <>
       <nav aria-label="Đường dẫn" className="text-sm"><Link href="/luong" className="text-accent-foreground underline">Kỳ lương</Link><span className="text-muted-foreground"> / Cấu hình</span></nav>
@@ -37,7 +37,7 @@ export default async function PayrollConfigPage({ searchParams }: { searchParams
 
       {tab === "" && (() => {
         const rates = listPayRates(ctx, { target });
-        const employees = ctx.db.employees.filter((e) => e.status !== "terminated").sort((a, b) => a.code.localeCompare(b.code)).map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` }));
+        const employees = ctx.db.employees.filter((e) => e.status !== "terminated" || (firstOpen && (e.terminationDate ?? "") >= firstOpen)).sort((a, b) => a.code.localeCompare(b.code)).map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` }));
         const jobTitles = [...new Set(ctx.db.employees.map((e) => e.jobTitle))].sort((a, b) => a.localeCompare(b, "vi"));
         return (
           <SectionCard id="don-gia" title="Đơn giá theo giờ" description="Mới nhất trước. Đơn giá bắt đầu trong kỳ đã khóa không sửa được."

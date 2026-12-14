@@ -16,7 +16,7 @@ export function ReasonButton({ label, title, field, run, onDone }: { label: stri
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setReason(""); setError(undefined); } }}>
       <DialogTrigger asChild><Button size="sm" variant="outline">{label}</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>Người chấm công sẽ thấy ghi chú này.</DialogDescription></DialogHeader>
@@ -26,7 +26,7 @@ export function ReasonButton({ label, title, field, run, onDone }: { label: stri
           <Button disabled={pending} onClick={() => start(async () => {
             const res = await run({ reason });
             if (!res.ok) { setError(res.fieldErrors?.reason ?? res.error); return; }
-            toast.success("Đã cập nhật"); setOpen(false); onDone(); router.refresh();
+            toast.success("Đã cập nhật"); setReason(""); setError(undefined); setOpen(false); onDone(); router.refresh();
           })}>{label}</Button>
         </div>
       </DialogContent>

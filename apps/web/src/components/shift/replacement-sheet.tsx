@@ -106,7 +106,7 @@ export function ShiftDetailSheet({ shift, open, onOpenChange, draft, canEdit, ca
                 onConfirm={async () => { const res = await actions.remove(shift.id); if (!res.ok) { toast.error(res.error); return; } toast.success("Đã bỏ ca"); close(); router.refresh(); }} />
             )}
             {!draft && canHandleAbsence && shift.status === "planned" && !ended && <AbsentForm id={shift.id} action={actions.markAbsent} onDone={close} />}
-            {!draft && canHandleAbsence && shift.status === "absent" && (
+            {!draft && canHandleAbsence && shift.status === "absent" && !ended && (
               <section className="space-y-2" aria-labelledby="chon-nguoi-thay"><h3 id="chon-nguoi-thay" className="text-group">Chọn người thay</h3><ReplacementPicker assignmentId={shift.id} actions={actions} onDone={close} /></section>
             )}
           </div>

@@ -8,7 +8,7 @@ import { dayLabel } from "./shift-status";
 /** Xếp một ca vào lịch nháp. Mở từ ô trống của lưới (người và ngày điền sẵn). */
 export function AssignmentSheet({ open, onOpenChange, defaults, people, templates, action }: {
   open: boolean; onOpenChange: (open: boolean) => void; defaults: { employeeId: string; shiftDate: string };
-  people: { id: string; name: string; code: string }[]; templates: { id: string; code: string; name: string; startTime: string; endTime: string }[];
+  people: { id: string; name: string; code: string; member?: boolean }[]; templates: { id: string; code: string; name: string; startTime: string; endTime: string }[];
   action: (values: Record<string, unknown>) => Promise<ActionResult<unknown>>;
 }) {
   return (
@@ -20,7 +20,7 @@ export function AssignmentSheet({ open, onOpenChange, defaults, people, template
             <SchemaForm key={`${defaults.employeeId}-${defaults.shiftDate}`} schemaKey="shiftAssignment" submitLabel="Xếp ca" successMessage="Đã xếp ca" action={action}
               defaults={{ employeeId: defaults.employeeId, shiftTemplateId: templates[0]?.id ?? "", shiftDate: defaults.shiftDate, note: "" }}
               fields={[
-                { name: "employeeId", label: "Nhân viên", type: "select", required: true, span: 6, options: people.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` })) },
+                { name: "employeeId", label: "Nhân viên", type: "select", required: true, span: 6, options: people.map((p) => ({ value: p.id, label: `${p.name} (${p.code})${p.member === false ? " · Mục tiêu khác" : ""}` })) },
                 { name: "shiftTemplateId", label: "Ca", type: "select", required: true, options: templates.map((t) => ({ value: t.id, label: `${t.code} · ${t.startTime}–${t.endTime}` })) },
                 { name: "shiftDate", label: "Ngày trực", type: "date", required: true },
                 { name: "note", label: "Ghi chú", type: "textarea" },

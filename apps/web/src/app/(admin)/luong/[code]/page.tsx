@@ -25,6 +25,7 @@ const money = (n: number) => <span className="tabular-nums whitespace-nowrap">{f
 function lockReason(c: PeriodChecks, endDate: string): string {
   if (!c.calculated) return "Tính lương trước khi khóa kỳ.";
   if (c.pendingTotal > 0) return `Còn ${c.pendingTotal} bản chấm công chưa duyệt lương.`;
+  if (c.missingRates.length > 0) return `Còn ${c.missingRates.length} nhân viên thiếu đơn giá.`;
   if (c.stale) return "Dữ liệu đã đổi sau lần tính. Tính lại trước khi khóa.";
   if (!c.periodEnded) return `Chưa qua ngày cuối kỳ (${formatDate(endDate)}).`;
   return "";
@@ -55,7 +56,7 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
         description={`${PERIOD_RANGE(p)} · chốt công ${formatDate(p.cutoffDate)}${p.calculatedAt ? ` · tính lúc ${formatDateTime(p.calculatedAt)}` : ""}${p.lockedAt ? ` · khóa lúc ${formatDateTime(p.lockedAt)}` : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <StatusChip {...PAYROLL_STATUS_META[p.status]} />
-          {d.rows.length > 0 && <Button asChild variant="outline"><a href={`/api/xuat/bang-luong?ky=${p.code}`} download><Download aria-hidden className="size-4" />Xuất CSV</a></Button>}
+          {manage && d.rows.length > 0 && <Button asChild variant="outline"><a href={`/api/xuat/bang-luong?ky=${p.code}`} download><Download aria-hidden className="size-4" />Xuất CSV</a></Button>}
           {manage && open && <CalculateButton code={p.code} recalc={p.status === "calculated"} />}
           {manage && p.status === "calculated" && <LockButton code={p.code} canLock={c.canLock} reason={reason} description={LOCK_CONFIRM} />}
         </div>} />
@@ -68,7 +69,7 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
       ]} />
       <LinkTabs label="Nội dung kỳ" tabs={(Object.keys(TABS) as Tab[]).map((t) => ({
         href: `/luong/${p.code}${t ? `?tab=${t}` : ""}`, label: TABS[t], active: tab === t,
-        count: t === "dieu-chinh" ? d.adjustments.length : t === "kiem-tra" ? c.pendingTotal + c.missingRates.length + (c.stale ? 1 : 0) + (c.periodEnded ? 0 : 1) : undefined,
+        count: t === "dieu-chinh" ? d.adjustments.length : t === "kiem-tra" ? c.pendingTotal + c.missingRates.length + (c.calculated && !c.stale ? 0 : 1) + (c.periodEnded ? 0 : 1) : undefined,
       }))} />
 
       {tab === "" && (

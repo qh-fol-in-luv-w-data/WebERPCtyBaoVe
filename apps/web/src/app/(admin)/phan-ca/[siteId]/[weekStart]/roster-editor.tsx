@@ -82,8 +82,12 @@ export function StaffingDialog({ siteId, templates, today }: { siteId: string; t
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const toggle = (d: number) => setV((x) => ({ ...x, daysOfWeek: x.daysOfWeek.includes(d) ? x.daysOfWeek.filter((y) => y !== d) : [...x.daysOfWeek, d] }));
+  const reset = () => {
+    setV({ shiftTemplateId: templates[0]?.id ?? "", daysOfWeek: [0, 1, 2, 3, 4, 5, 6], headcount: "1", effectiveFrom: today, effectiveTo: "" });
+    setErrors({});
+  };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild><Button variant="outline" size="sm"><Plus aria-hidden className="size-4" />Thêm định biên</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Thêm định biên</DialogTitle><DialogDescription>Số người cần cho một ca vào các ngày trong tuần. Lịch báo thiếu người theo định biên này.</DialogDescription></DialogHeader>
@@ -129,7 +133,7 @@ export function StaffingRowActions({ id, label, canDelete, effectiveTo }: { id: 
   const [pending, start] = useTransition();
   return (
     <span className="flex justify-end gap-1">
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setEndDate(effectiveTo ?? ""); setErr(undefined); } }}>
         <DialogTrigger asChild><Button variant="ghost" size="sm">Kết thúc</Button></DialogTrigger>
         <DialogContent>
           <DialogHeader><DialogTitle>Kết thúc định biên {label}</DialogTitle><DialogDescription>Từ sau ngày kết thúc, lịch không còn báo thiếu người cho định biên này.</DialogDescription></DialogHeader>

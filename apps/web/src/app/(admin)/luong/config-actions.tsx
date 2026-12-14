@@ -36,7 +36,7 @@ export function PayRateDialog({ employees, jobTitles, minDate }: { employees: { 
 export function FormulaDialog({ current }: { current: string }) {
   return (
     <FormDialog title="Tạo bản nháp công thức" description={`Biến dùng được: ${FORMULA_VARIABLES.join(", ")}. Hàm: min, max, round. Bản nháp chưa áp dụng cho tới khi kích hoạt.`} size="sheet"
-      trigger={<Button variant="outline"><Plus aria-hidden className="size-4" />Tạo bản nháp</Button>}>
+      trigger={<Button><Plus aria-hidden className="size-4" />Tạo bản nháp</Button>}>
       <SchemaForm schemaKey="payFormula" submitLabel="Lưu bản nháp" successMessage="Đã lưu bản nháp" action={createFormulaDraftAction}
         defaults={{ name: "Lương giờ công", expression: current }}
         fields={[
@@ -52,7 +52,7 @@ export function ActivateFormulaButton({ id, version, from }: { id: string; versi
   const [pending, start] = useTransition();
   return (
     <ConfirmDialog title={`Kích hoạt phiên bản ${version}?`} description={`Áp dụng từ ${formatDate(from)} (đầu kỳ đang mở sớm nhất). Phiên bản đang dùng chuyển sang Ngừng dùng. Phiếu của kỳ đã khóa giữ nguyên.`}
-      confirmLabel="Kích hoạt" trigger={<Button size="sm" disabled={pending}>Kích hoạt</Button>}
+      confirmLabel="Kích hoạt" trigger={<Button size="sm" variant="outline" disabled={pending}>Kích hoạt</Button>}
       onConfirm={() => start(async () => {
         const res = await activateFormulaAction(id);
         if (!res.ok) { toast.error(res.error); return; }
@@ -62,6 +62,13 @@ export function ActivateFormulaButton({ id, version, from }: { id: string; versi
 }
 
 const SAMPLE_LABEL: Record<(typeof FORMULA_VARIABLES)[number], string> = { gio_thuong: "Giờ thường", gio_dem: "Giờ đêm", gio_them: "Giờ làm thêm", gio_le: "Giờ lễ", don_gia: "Đơn giá" };
+
+function caretLine(expr: string, pos: number): { line: string; col: number } {
+  const start = expr.lastIndexOf("\n", Math.max(0, pos - 1)) + 1;
+  const endIdx = expr.indexOf("\n", pos);
+  const line = expr.slice(start, endIdx < 0 ? undefined : endIdx);
+  return { line, col: Math.max(0, pos - start) };
+}
 
 /** Ô thử: nhập giờ và đơn giá → kết quả, hoặc lỗi kèm vị trí (L2). Không ghi gì. */
 export function FormulaTester({ initial }: { initial: string }) {
@@ -73,13 +80,15 @@ export function FormulaTester({ initial }: { initial: string }) {
   const run = () => start(async () => {
     setResult(await testFormulaAction(expr, Object.fromEntries(Object.entries(sample).map(([k, v]) => [k, Number(v.replace(",", "."))]))));
   });
+  const hasPos = result !== null && !result.ok && result.pos >= 0;
+  const caret = hasPos ? caretLine(expr, result.pos) : null;
   return (
     <div className="space-y-3">
-      <Field label="Công thức cần thử" htmlFor={`${id}-expr`} error={result && !result.ok ? `${result.error} (vị trí ${result.pos + 1})` : undefined}>
+      <Field label="Công thức cần thử" htmlFor={`${id}-expr`} error={result && !result.ok ? (hasPos ? `${result.error} (vị trí ${result.pos + 1})` : result.error) : undefined}>
         <Textarea id={`${id}-expr`} value={expr} onChange={(e) => { setExpr(e.target.value); setResult(null); }} rows={3} className="font-mono" aria-invalid={result !== null && !result.ok} />
       </Field>
-      {result && !result.ok && (
-        <pre aria-hidden className="overflow-x-auto rounded bg-muted p-2 text-xs" data-testid="vi-tri-loi">{expr}{"\n"}{" ".repeat(Math.max(0, result.pos))}^</pre>
+      {caret && (
+        <pre aria-hidden className="overflow-x-auto rounded bg-muted p-2 text-xs" data-testid="vi-tri-loi">{caret.line}{"\n"}{" ".repeat(caret.col)}^</pre>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {FORMULA_VARIABLES.map((k) => (

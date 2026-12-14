@@ -24,6 +24,15 @@ const MODULE_LABEL: Record<string, string> = {
   payroll: "Lương", pay_rate: "Đơn giá", formula: "Công thức lương", pay_component: "Khoản lương", contract: "Hợp đồng",
 };
 const moduleLabel = (m: string) => (MODULE_LABEL[m] ? `${MODULE_LABEL[m]} (${m})` : m);
+const ENTITY_LABEL: Record<string, string> = {
+  user: "Người dùng", settings: "Cài đặt", employee: "Nhân sự", customer: "Khách hàng", site: "Mục tiêu", patrol: "Tuần tra", daily_report: "Báo cáo ngày",
+  incident: "Sự cố", action_item: "Việc cần xử lý", weekly_report: "Báo cáo tuần", weekly_template: "Mẫu báo cáo tuần",
+  training_course: "Khóa học", training_path: "Lộ trình đào tạo", enrollment: "Học tập", survey_schedule: "Lịch khảo sát", survey_template: "Mẫu khảo sát",
+  survey_invitation: "Thư mời khảo sát", roster: "Lịch trực", shift_assignment: "Ca trực", leave_request: "Đơn nghỉ", swap_request: "Nhường ca",
+  attendance: "Chấm công", payroll_period: "Kỳ lương", pay_rate: "Đơn giá", pay_formula: "Công thức lương", pay_component: "Khoản lương",
+  service_contract: "HĐ dịch vụ", labor_contract: "HĐ lao động", contract_document: "Văn bản hợp đồng", contract_template: "Mẫu hợp đồng",
+};
+const entityLabel = (t: string) => (ENTITY_LABEL[t] ? `${ENTITY_LABEL[t]} (${t})` : t);
 
 export function listAudit(ctx: Ctx, filter: AuditFilter = {}, page = 1): AuditPage {
   requirePerm(ctx, "audit.read");
@@ -46,7 +55,7 @@ export function listAudit(ctx: Ctx, filter: AuditFilter = {}, page = 1): AuditPa
     options: {
       users: db.users.map((u) => ({ value: u.id, label: `${u.displayName} (${u.username})` })),
       modules: uniq(db.audit.map((e) => moduleOf(e.action))).map((m) => ({ value: m, label: moduleLabel(m) })),
-      entityTypes: uniq(db.audit.map((e) => e.entityType)).map((t) => ({ value: t, label: t })),
+      entityTypes: uniq(db.audit.map((e) => e.entityType)).map((t) => ({ value: t, label: entityLabel(t) })),
     },
   };
 }
