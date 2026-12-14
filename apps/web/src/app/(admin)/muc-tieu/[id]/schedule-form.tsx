@@ -18,13 +18,13 @@ import { addPatrolScheduleAction } from "../actions";
 const SCHEDULE_FIELD_ORDER = ["patrolPointId", "daysOfWeek", "windowStart", "windowEnd", "intervalMinutes", "graceMinutes", "minPhotos", "checklistTemplateId", "effectiveFrom", "effectiveTo"];
 const DAYS = [{ v: "1", l: "T2" }, { v: "2", l: "T3" }, { v: "3", l: "T4" }, { v: "4", l: "T5" }, { v: "5", l: "T6" }, { v: "6", l: "T7" }, { v: "0", l: "CN" }];
 
-export function ScheduleForm({ siteId, points, checklists, tomorrow }: { siteId: string; points: { value: string; label: string }[]; checklists: { value: string; label: string }[]; tomorrow: string }) {
+export function ScheduleForm({ siteId, points, checklists, tomorrow, defaultGrace = 10 }: { siteId: string; points: { value: string; label: string }[]; checklists: { value: string; label: string }[]; tomorrow: string; defaultGrace?: number }) {
   const router = useRouter();
   const { close } = useFormHost();
   const [pending, start] = useTransition();
   const form = useForm<FieldValues>({
     resolver: zodResolver(patrolScheduleSchema as never) as unknown as Resolver<FieldValues>,
-    defaultValues: { patrolPointId: "", daysOfWeek: [], windowStart: "", windowEnd: "", intervalMinutes: "60", graceMinutes: "10", minPhotos: "1", checklistTemplateId: "", effectiveFrom: tomorrow, effectiveTo: "" },
+    defaultValues: { patrolPointId: "", daysOfWeek: [], windowStart: "", windowEnd: "", intervalMinutes: "60", graceMinutes: String(defaultGrace), minPhotos: "1", checklistTemplateId: "", effectiveFrom: tomorrow, effectiveTo: "" },
   });
   const v = useWatch({ control: form.control });
   const dates = useDateErrorGate();

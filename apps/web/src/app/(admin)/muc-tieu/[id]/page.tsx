@@ -9,6 +9,7 @@ import { DefinitionList, SectionCard } from "@/components/patterns/section-card"
 import { SimpleTable } from "@/components/patterns/simple-table";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { getCtx } from "@/lib/data/context";
+import { getCompany } from "@/lib/data/settings";
 import { guardPage } from "@/lib/data/page-guard";
 import { getSiteDetail } from "@/lib/data/sites";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
@@ -58,7 +59,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
       </SectionCard>
       <SectionCard id="lich-tuan-tra" title="Lịch tuần tra" action={d.can.configure ? (
         <FormDialog title="Thêm lịch tuần tra" size="sheet" trigger={<Button variant="link" size="sm" className="h-7 px-0"><Plus aria-hidden className="size-3.5" />Thêm lịch tuần tra</Button>}>
-          <ScheduleForm siteId={d.site.id} tomorrow={tomorrow} points={d.points.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} checklists={d.checklists.map((c) => ({ value: c.id, label: c.name }))} />
+          <ScheduleForm siteId={d.site.id} tomorrow={tomorrow} defaultGrace={getCompany(ctx.db).defaultGraceMinutes} points={d.points.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} checklists={d.checklists.map((c) => ({ value: c.id, label: c.name }))} />
         </FormDialog>) : undefined}>
         <SimpleTable caption="Lịch tuần tra" columns={["Điểm", "Ngày", "Cửa sổ giờ", "Chu kỳ", "Ân hạn", "Ảnh tối thiểu", "Checklist", "Hiệu lực"]} empty="Chưa có lịch tuần tra."
           rows={d.schedules.map((s) => ({ key: s.id, cells: [s.pointName, s.daysOfWeek.length === 7 ? "Mọi ngày" : s.daysOfWeek.map((x) => DAY_LABEL[x]).join(", "), `${s.windowStart}–${s.windowEnd}`, `${s.intervalMinutes} phút`, `${s.graceMinutes} phút`, String(s.minPhotos), s.checklistName, `${formatDate(s.effectiveFrom)} – ${s.effectiveTo ? formatDate(s.effectiveTo) : "…"}`] }))} />

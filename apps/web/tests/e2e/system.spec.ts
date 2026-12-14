@@ -1,0 +1,104 @@
+import { expect, test } from "@playwright/test";
+import { DEMO_TOKENS, IDS } from "@/lib/mock/fixtures";
+import { loginAs, resetData } from "./helpers";
+
+const U = IDS.users;
+test.beforeEach(async ({ request }) => { await resetData(request); });
+
+test("phân quyền: admin đổi kế toán thành nhân sự, quyền mới có ở lần tải kế tiếp; ma trận chỉ đọc", async ({ page, browser }) => {
+  await loginAs(page, U.admin);
+  await page.goto(`/he-thong/nguoi-dung/${U.accountant}`);
+  await page.getByRole("button", { name: "Sửa" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Vai trò").selectOption({ label: "Nhân sự" });
+  await expect(sheet.getByLabel("Phạm vi")).toHaveValue("company");
+  await sheet.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(page.getByText(/Đã lưu tài khoản/)).toBeVisible();
+
+  const other = await browser.newPage();
+  await loginAs(other, U.accountant);
+  await other.goto("/nhan-su");
+  await expect(other).toHaveURL(/\/nhan-su$/);
+
+  await page.getByRole("link", { name: "Vai trò" }).click();
+  const matrix = page.getByTestId("ma-tran-quyen");
+  await expect(matrix.getByRole("img", { name: "Có" }).first()).toBeVisible();
+  await expect(page.getByText("Quyền cố định trong bản demo.")).toBeVisible();
+  await expect(matrix.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("khóa tài khoản: bảo vệ bị đưa về đăng nhập; admin không tự khóa mình", async ({ page, browser }) => {
+  const guard = await browser.newPage();
+  await loginAs(guard, U.guardS1);
+  await guard.goto("/m");
+
+  await loginAs(page, U.admin);
+  await page.goto(`/he-thong/nguoi-dung/${U.guardS1}`);
+  await page.getByRole("button", { name: "Khóa tài khoản" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Khóa" }).click();
+  await expect(page.getByText(/Đã khóa/).first()).toBeVisible();
+
+  await guard.reload();
+  await expect(guard).toHaveURL(/\/dang-nhap/);
+
+  await page.goto(`/he-thong/nguoi-dung/${U.admin}`);
+  await expect(page.getByRole("button", { name: "Khóa tài khoản" })).toBeDisabled();
+  await expect(page.getByText("Không tự khóa tài khoản của mình.")).toBeVisible();
+});
+
+test("audit log: lọc module lương, mở so sánh trước/sau, không có nút sửa hay xóa", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-10T21:32:00+07:00"));
+  await loginAs(page, U.accountant);
+  await page.goto("/luong/2026-12");
+  await page.getByRole("button", { name: "Tính lương" }).click();
+  await expect(page.getByText(/Đã tính \d+ phiếu lương/)).toBeVisible();
+
+  await loginAs(page, U.admin);
+  await page.goto("/he-thong/cai-dat");
+  await page.locator("#cong-ty").getByRole("button", { name: "Sửa" }).click();
+  await page.getByRole("dialog").getByLabel(/Ân hạn tuần tra/).fill("15");
+  await page.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
+  await expect(page.getByText("Đã lưu thông tin công ty")).toBeVisible();
+
+  await page.goto("/he-thong/audit-log?module=settings");
+  await page.getByRole("link", { name: "Sửa thông tin công ty" }).first().click();
+  const diff = page.getByTestId("so-sanh");
+  await expect(diff.locator("[data-changed]")).toContainText("defaultGraceMinutes");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/he-thong/audit-log");
+  await page.getByLabel("Module").selectOption("payroll");
+  await expect(page).toHaveURL(/module=payroll/);
+  await expect(page.getByRole("row").nth(1)).toContainText("payroll.calculate");
+  await expect(page.getByRole("row", { name: /settings\./ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Xóa|Sửa/ })).toHaveCount(0);
+
+  await loginAs(page, U.accountant);
+  await page.goto("/he-thong/audit-log");
+  await expect(page).toHaveURL(/\/khong-co-quyen/);
+});
+
+test("cài đặt: đổi tên công ty hiện ngay trên trang báo cáo khách; ân hạn mặc định điền sẵn ở lịch tuần tra", async ({ page }) => {
+  await loginAs(page, U.admin);
+  await page.goto("/he-thong/cai-dat");
+  await page.locator("#cong-ty").getByRole("button", { name: "Sửa" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Tên công ty").fill("Công ty Bảo vệ Demo Mới");
+  await dialog.getByLabel(/Ân hạn tuần tra/).fill("12");
+  await dialog.getByRole("button", { name: "Lưu" }).click();
+  await expect(page.getByText("Đã lưu thông tin công ty")).toBeVisible();
+
+  await page.goto(`/r/${DEMO_TOKENS.s1Yesterday}`);
+  await expect(page.getByText("Công ty Bảo vệ Demo Mới").first()).toBeVisible();
+
+  await page.goto("/muc-tieu/s-01");
+  await page.getByRole("button", { name: /Thêm lịch/ }).click();
+  await expect(page.getByRole("dialog").getByLabel("Ân hạn (phút)")).toHaveValue("12");
+
+  await page.goto("/he-thong/cai-dat");
+  await page.locator("#ngay-le").getByRole("button", { name: "Thêm ngày lễ" }).click();
+  await page.getByRole("dialog").getByLabel("Ngày").fill("01/12/2026");
+  await page.getByRole("dialog").getByLabel("Tên ngày lễ").fill("Ngày thử");
+  await page.getByRole("dialog").getByRole("button", { name: "Thêm" }).click();
+  await expect(page.getByText("Chỉ thêm ngày lễ trong tương lai")).toBeVisible();
+});

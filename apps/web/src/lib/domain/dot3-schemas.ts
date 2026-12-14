@@ -132,6 +132,11 @@ export const companySchema = z.object({
   hotline: z.string().trim().regex(/^(0\d{9,10}|1[89]00 ?\d{4}( \(demo\))?)$/, "Số điện thoại gồm 10–11 số bắt đầu bằng 0, hoặc dạng 1900 xxxx"),
   defaultGraceMinutes: intIn(0, 60, "Ân hạn từ 0 đến 60 phút"),
 });
+export const branchSchema = z.object({
+  name: text(3, 100, "Nhập tên chi nhánh"),
+  address: text(5, 200, "Nhập địa chỉ"),
+  phone: z.string().trim().refine((v) => /^0\d{9,10}$/.test(v.replace(/\s/g, "")), "Số điện thoại gồm 10–11 số, bắt đầu bằng 0"),
+});
 export const holidaySchema = z.object({ date: requiredDate("Chọn ngày lễ"), name: text(3, 100, "Nhập tên ngày lễ") });
 export const shiftTemplateSchema = z.object({
   code: z.string().trim().regex(/^[A-Z][A-Z0-9-]{1,14}$/, "Mã viết hoa không dấu, ví dụ CA-N12"),
@@ -145,5 +150,5 @@ export const DOT3_FORM_SCHEMAS = {
   shiftAssignment: shiftAssignmentSchema, staffing: staffingSchema, leaveRequest: leaveRequestSchema, swapRequest: swapRequestSchema, decision: decisionSchema,
   attendanceManual: attendanceManualSchema, attendanceEdit: attendanceEditSchema, attendanceReject: attendanceRejectSchema,
   payRate: payRateSchema, payFormula: payFormulaSchema, payComponent: payComponentSchema, adjustment: adjustmentSchema,
-  serviceContract: serviceContractSchema, template: templateSchema, user: userSchema, company: companySchema, holiday: holidaySchema, shiftTemplate: shiftTemplateSchema,
+  serviceContract: serviceContractSchema, template: templateSchema, user: userSchema, company: companySchema, branch: branchSchema, holiday: holidaySchema, shiftTemplate: shiftTemplateSchema,
 } as const;
