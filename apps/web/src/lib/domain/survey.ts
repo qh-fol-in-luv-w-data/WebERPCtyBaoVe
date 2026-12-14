@@ -19,7 +19,8 @@ export function dueSurveyPeriod(s: SurveySchedule, p: Project, now: Date): strin
   if (!s.active || !scheduleMatches(s, p)) return null;
   const today = toVnDate(now);
   const createdOn = toVnDate(new Date(s.createdAt));
-  if (s.triggerType === "project_end") return p.status === "ended" && p.endDate !== null && p.endDate >= createdOn ? SURVEY_END_PERIOD : null;
+  // Dự án bị kết thúc trước ngày bắt đầu thì khách chưa dùng dịch vụ, không hỏi đánh giá
+  if (s.triggerType === "project_end") return p.status === "ended" && p.endDate !== null && p.endDate >= createdOn && p.startDate <= p.endDate ? SURVEY_END_PERIOD : null;
   if (p.status === "ended" || p.startDate > today || s.dayOfMonth === null) return null;
   const period = monthKey(today);
   const sendOn = `${period}-${String(s.dayOfMonth).padStart(2, "0")}`;

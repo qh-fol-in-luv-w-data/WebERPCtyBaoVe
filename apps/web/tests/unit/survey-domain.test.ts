@@ -31,6 +31,8 @@ describe("kỳ gửi khảo sát (Q16)", () => {
     expect(dueSurveyPeriod(s, project(), now)).toBeNull();
     expect(dueSurveyPeriod(s, project({ status: "ended", endDate: "2026-12-10" }), now)).toBe(SURVEY_END_PERIOD);
     expect(dueSurveyPeriod(s, project({ status: "ended", endDate: "2026-11-01" }), now)).toBeNull();
+    expect(dueSurveyPeriod(s, project({ status: "ended", startDate: "2027-01-01", endDate: "2026-12-10" }), now)).toBeNull(); // chưa chạy ngày nào
+    expect(dueSurveyPeriod(s, project({ status: "ended", startDate: "2026-12-10", endDate: "2026-12-10" }), now)).toBe(SURVEY_END_PERIOD);
   });
   it("phạm vi lịch và nhãn kỳ", () => {
     expect(scheduleMatches(schedule(), project())).toBe(true);

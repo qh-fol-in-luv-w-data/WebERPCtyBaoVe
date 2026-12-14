@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createSite } from "@/lib/data/customers";
 import { ForbiddenError } from "@/lib/data/errors";
 import { createProject, endProject, freeSiteOptions, getProject, listProjects } from "@/lib/data/projects";
+import { runSurveySchedules } from "@/lib/data/surveys";
 import { DEMO_NOW, IDS } from "@/lib/mock/fixtures";
-import { ensureSlotsFor, getDb, resetDb, setNow } from "@/lib/mock/store";
+import { ensureSlotsFor, getDb, getNow, resetDb, setNow } from "@/lib/mock/store";
 import { ctxFor } from "./helpers";
 
 const mgr = () => ctxFor(IDS.users.managerHn);
@@ -32,6 +33,19 @@ describe("data/projects", () => {
     expect(freeSiteOptions(mgr(), "c-01")).toEqual([]);
     setNow("2027-01-01T08:00:00+07:00");
     expect(listProjects(mgr()).find((p) => p.code === "DA04")!.status).toBe("active");
+  });
+  it("kết thúc dự án chưa bắt đầu: không gửi khảo sát cuối dự án, mục tiêu được giải phóng", () => {
+    const siteId = newSite();
+    const r = createProject(mgr(), "c-01", values([siteId]));
+    if (!r.ok) throw new Error(r.error);
+    expect(endProject(mgr(), r.data.id).ok).toBe(true);
+    const before = getDb().surveyInvitations.length;
+    runSurveySchedules(getDb(), getNow());
+    expect(getDb().surveyInvitations).toHaveLength(before);
+    expect(endProject(mgr(), P1).ok).toBe(true); // dự án đã chạy thì vẫn gửi
+    runSurveySchedules(getDb(), getNow());
+    expect(getDb().surveyInvitations.slice(before).map((i) => [i.projectId, i.periodLabel])).toEqual([[P1, "END"]]);
+    expect(freeSiteOptions(mgr(), "c-01").map((o) => o.value)).toContain(siteId);
   });
   it("kết thúc dự án: đóng mục tiêu, dừng lịch tuần tra từ mai, ô hôm nay giữ nguyên; không kết thúc hai lần", () => {
     ensureSlotsFor("2026-12-10"); ensureSlotsFor("2026-12-11");

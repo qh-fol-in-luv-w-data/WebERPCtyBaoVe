@@ -104,6 +104,22 @@ describe("data/surveys", () => {
     expect(() => getResponse(ctxFor(IDS.users.hr), "sr-1")).toThrow(ForbiddenError);
     expect(() => getResponse(admin(), "sr-la")).toThrow(NotFoundError);
   });
+  it("mục tiêu ở chi nhánh khác với dự án: chi nhánh của mục tiêu thấy kết quả và mở được phản hồi, chỉ thấy câu của mình (R6)", () => {
+    const base = admin();
+    const scope = { type: "branch" as const, branchId: IDS.branches.hcm };
+    const hcm = () => ({ ...base, user: { ...base.user, role: "branch_manager" as const, scope }, scope });
+    // S04 ở TP.HCM, thuộc dự án của chi nhánh Hà Nội
+    const s = surveySummary(hcm(), { period: "2026-12" });
+    expect(s.period).toBe("2026-12");
+    expect(s.sites).toMatchObject([{ siteId: IDS.sites.s4, passed: 2, failed: 0, responses: [{ id: "sr-4", contactName: "Lê Thu Hà" }] }]);
+    const d = getResponse(hcm(), "sr-4");
+    const site = getDb().sites.find((x) => x.id === IDS.sites.s4)!.name;
+    expect(new Set(d.answers.map((a) => a.siteName))).toEqual(new Set([null, site]));
+    expect(d).toMatchObject({ hiddenAnswers: 2, canOpenCustomer: false });
+    // Quản lý HN cũng không thấy câu của S04
+    expect(getResponse(mgr(), "sr-4").answers.some((a) => a.siteName === site)).toBe(false);
+    expect(() => getResponse(hcm(), "sr-1")).toThrow(ForbiddenError); // dự án chỉ có mục tiêu ở Hà Nội
+  });
   it("sửa mẫu đã gửi tạo phiên bản mới và lịch chuyển sang bản mới (Q28)", () => {
     const questions = [{ questionType: "pass_fail", content: "Dịch vụ đạt yêu cầu", perSite: false, required: true }];
     const r = saveTemplate(admin(), DOT2.surveyTemplate, { name: "Mẫu gọn", questions });
