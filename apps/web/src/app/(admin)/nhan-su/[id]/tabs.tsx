@@ -163,7 +163,7 @@ export function ConductTab({ d, sites }: { d: EmployeeDetail; sites: { value: st
 const LABOR_TYPE = { indefinite: "Không xác định thời hạn", definite: "Xác định thời hạn", probation: "Thử việc" } as const;
 const CONTRACT_STATUS = { active: "Hiệu lực", expired: "Hết hạn", terminated: "Đã chấm dứt" } as const;
 
-export function ContractTab({ d }: { d: EmployeeDetail }) {
+export function ContractTab({ d, payRateSection }: { d: EmployeeDetail; payRateSection?: React.ReactNode }) {
   const contracts = d.contracts ?? [];
   return (
     <>
@@ -171,9 +171,7 @@ export function ContractTab({ d }: { d: EmployeeDetail }) {
         <SimpleTable caption="Hợp đồng lao động" columns={["Số HĐ", "Loại", "Ngày ký", "Từ", "Đến", "Trạng thái"]} empty="Chưa có hợp đồng."
           rows={contracts.map((c) => ({ key: c.id, cells: [<span key="n" className="font-mono">{c.contractNo}</span>, LABOR_TYPE[c.laborType], formatDate(c.signedDate), formatDate(c.effectiveFrom), c.effectiveTo ? formatDate(c.effectiveTo) : "—", c.status === "active" ? current : CONTRACT_STATUS[c.status]] }))} />
       </SectionCard>
-      <SectionCard id="don-gia" title="Đơn giá theo giờ" description="Đề xuất – có khi triển khai module Lương (đợt 3).">
-        <p className="text-sm text-muted-foreground">Chưa cấu hình đơn giá.</p>
-      </SectionCard>
+      {payRateSection}
       <SectionCard id="bao-hiem" title="Bảo hiểm">
         <DefinitionList items={[
           { label: "Mã số BHXH", value: d.employee.socialInsuranceNo, mono: true },

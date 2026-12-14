@@ -12,7 +12,7 @@ test("chấm hộ → duyệt công (chỉ huy) → duyệt lương (kế toán)
   await page.goto("/cham-cong");
   await page.getByRole("button", { name: "Chấm hộ" }).click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Nhân viên").selectOption({ label: /NV0005/ });
+  await sheet.getByLabel("Nhân viên").selectOption("e-0005");
   await sheet.getByLabel("Ngày vào").fill("09/12/2026");
   await sheet.getByLabel("Giờ vào").fill("08:00");
   await sheet.getByLabel("Ngày ra").fill("09/12/2026");

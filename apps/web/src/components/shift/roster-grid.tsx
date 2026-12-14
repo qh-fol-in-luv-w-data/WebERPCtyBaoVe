@@ -52,7 +52,7 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
                         <button key={a.id} type="button" data-testid="chip-ca" onClick={() => onOpen?.(a)}
                           aria-label={`${row.name}, ${dayLabel(d)}, ca ${a.templateCode} ${a.timeLabel}${a.status === "absent" ? ", vắng" : a.status === "replaced" ? ", đã có người thay" : ""}${errs.length ? ", có lỗi" : ""}`}
                           className={cn("flex min-h-9 w-full items-center gap-1 rounded border bg-card px-2 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-                            a.status === "absent" && "border-status-missed-mark text-status-missed-fg", a.status === "replaced" && "text-muted-foreground line-through")}>
+                            a.status === "absent" && "border-status-missed-mark text-danger-fg", a.status === "replaced" && "text-muted-foreground line-through")}>
                           {errs.length > 0 && <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-destructive" />}
                           <span className="font-semibold">{a.templateCode}</span>
                           <span className="tabular-nums text-muted-foreground">{a.timeLabel}</span>
@@ -75,7 +75,7 @@ export function RosterGrid({ days, rows, gaps, issues, editable, today, onAdd, o
             <th scope="row" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">Ca trống</th>
             {days.map((d) => {
               const g = gaps.filter((x) => x.date === d);
-              return <td key={d} className="border-l px-2 py-2 align-top text-xs">{g.length === 0 ? <span className="text-muted-foreground">—</span> : g.map((x) => <span key={x.templateId} className="block font-medium text-status-missed-fg">{x.templateCode} thiếu {x.missing}</span>)}</td>;
+              return <td key={d} className="border-l px-2 py-2 align-top text-xs">{g.length === 0 ? <span className="text-muted-foreground">—</span> : g.map((x) => <span key={x.templateId} className="block font-medium text-danger-fg">{x.templateCode} thiếu {x.missing}</span>)}</td>;
             })}
           </tr>
         </tbody>

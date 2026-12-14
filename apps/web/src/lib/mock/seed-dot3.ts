@@ -236,8 +236,8 @@ function seedPayroll(db: Db, now: Date, today: ISODate): void {
   db.payRates.push(
     { id: "pr-bv", employeeId: null, jobTitle: "Nhân viên bảo vệ", hourlyRateVnd: 28_000, effectiveFrom: "2026-01-01", effectiveTo: null, createdBy: IDS.users.accountant, createdAt },
     { id: "pr-ch", employeeId: null, jobTitle: "Chỉ huy mục tiêu", hourlyRateVnd: 35_000, effectiveFrom: "2026-01-01", effectiveTo: null, createdBy: IDS.users.accountant, createdAt },
-    { id: "pr-nv0002-a", employeeId: guardS1, jobTitle: null, hourlyRateVnd: 30_000, effectiveFrom: `${lastMonth}-01`, effectiveTo: `${thisMonth}-15`, createdBy: IDS.users.accountant, createdAt: at(addMinutes(now, -40 * 24 * 60)) },
-    { id: "pr-nv0002-b", employeeId: guardS1, jobTitle: null, hourlyRateVnd: 32_000, effectiveFrom: `${thisMonth}-16`, effectiveTo: null, createdBy: IDS.users.accountant, createdAt: at(addMinutes(now, -2 * 24 * 60)) },
+    { id: "pr-nv0002-a", employeeId: guardS1, jobTitle: null, hourlyRateVnd: 30_000, effectiveFrom: `${lastMonth}-01`, effectiveTo: `${thisMonth}-04`, createdBy: IDS.users.accountant, createdAt: at(addMinutes(now, -40 * 24 * 60)) },
+    { id: "pr-nv0002-b", employeeId: guardS1, jobTitle: null, hourlyRateVnd: 32_000, effectiveFrom: `${thisMonth}-05`, effectiveTo: null, createdBy: IDS.users.accountant, createdAt: at(addMinutes(now, -2 * 24 * 60)) },
   );
   db.payFormulas.push({ id: DOT3.formula, code: "LUONG_GIO", name: "Lương giờ công", version: 1, expression: DEFAULT_FORMULA, status: "active", effectiveFrom: "2026-01-01", createdBy: IDS.users.admin, createdAt });
   db.payComponents.push(

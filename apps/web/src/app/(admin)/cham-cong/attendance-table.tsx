@@ -24,7 +24,7 @@ const columns: ColumnDef<AttendanceRow, unknown>[] = [
   { id: "gio", header: "Vào – ra", meta: { label: "Vào – ra" }, cell: ({ row: { original: r } }) => <span className="tabular-nums">{formatTime(r.checkInAt)} – {r.checkOutAt ? formatTime(r.checkOutAt) : "…"}</span> },
   { accessorKey: "totalMinutes", header: "Giờ công", meta: { label: "Giờ công", numeric: true }, cell: ({ row: { original: r } }) => hoursLabel(r.totalMinutes) },
   { accessorKey: "method", header: "Cách chấm", meta: { label: "Cách chấm" }, cell: ({ row: { original: r } }) => METHOD_LABEL[r.method] },
-  { id: "ngoai-le", header: "Ngoại lệ", meta: { label: "Ngoại lệ" }, cell: ({ row: { original: r } }) => (r.exceptions.length ? <span className="whitespace-normal text-status-late-fg">{r.exceptions.map((e) => EXCEPTION_LABEL[e]).join(", ")}</span> : "—") },
+  { id: "ngoai-le", header: "Ngoại lệ", meta: { label: "Ngoại lệ" }, cell: ({ row: { original: r } }) => (r.exceptions.length ? <span className="whitespace-normal text-warning-fg">{r.exceptions.map((e) => EXCEPTION_LABEL[e]).join(", ")}</span> : "—") },
   { accessorKey: "status", header: "Trạng thái", meta: { label: "Trạng thái" }, cell: ({ row: { original: r } }) => <StatusChip {...ATTENDANCE_STATUS_META[r.status]} /> },
 ];
 
