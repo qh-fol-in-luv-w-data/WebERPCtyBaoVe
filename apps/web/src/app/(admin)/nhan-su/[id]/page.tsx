@@ -4,7 +4,10 @@ import { RecordLayout } from "@/components/patterns/record-layout";
 import { getCtx } from "@/lib/data/context";
 import { getEmployeeDetail } from "@/lib/data/employees";
 import { guardPage } from "@/lib/data/page-guard";
-import { inScope } from "@/lib/domain/permissions";
+import { can, inScope } from "@/lib/domain/permissions";
+import { recentShiftsOf } from "@/lib/data/attendance";
+import { ShiftSection } from "@/components/employee/shift-section";
+import { toVnDate } from "@/lib/domain/time";
 import { EmployeeHeader } from "./employee-header";
 import { ComplianceTab, ConductTab, ContractTab, PersonalTab, TrainingTab, WorkTab } from "./tabs";
 
@@ -17,8 +20,10 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
   if (sp.tab === "hop-dong-luong" && !d.can.sensitive) redirect("/khong-co-quyen");
   const branches = ctx.db.branches.filter((b) => inScope(ctx.user.scope, { branchId: b.id, siteIds: [] })).map((b) => ({ value: b.id, label: b.name }));
   const sites = [...new Map(d.history.map((h) => [h.siteId, { value: h.siteId, label: h.siteName }])).values()];
+  const shifts = can(ctx.user, "attendance.read") ? recentShiftsOf(ctx, d.employee.id) : null;
+  const shiftSection = <ShiftSection employeeId={d.employee.id} data={shifts} period={toVnDate(ctx.now).slice(0, 7)} />;
   const tabs = [
-    { value: "cong-tac", label: "Công tác", content: <WorkTab d={d} branches={branches} /> },
+    { value: "cong-tac", label: "Công tác", content: <WorkTab d={d} branches={branches} shiftSection={shiftSection} /> },
     { value: "ca-nhan", label: "Cá nhân", content: <PersonalTab d={d} /> },
     { value: "dao-tao", label: "Đào tạo & chứng chỉ", content: <TrainingTab d={d} /> },
     { value: "khen-thuong-ky-luat", label: "Khen thưởng & kỷ luật", content: <ConductTab d={d} sites={sites} /> },

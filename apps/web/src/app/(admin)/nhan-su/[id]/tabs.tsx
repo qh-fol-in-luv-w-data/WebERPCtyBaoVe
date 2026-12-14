@@ -20,7 +20,7 @@ import { DeleteDocumentButton } from "./qualification-dialog";
 const current = <StatusChip size="sm" tone="on-time" icon={CircleCheck} label="Hiện hành" />;
 const s = (v: unknown) => (v === null || v === undefined || v === "" ? "" : String(v));
 
-export function WorkTab({ d, branches }: { d: EmployeeDetail; branches: { value: string; label: string }[] }) {
+export function WorkTab({ d, branches, shiftSection }: { d: EmployeeDetail; branches: { value: string; label: string }[]; shiftSection?: React.ReactNode }) {
   const e = d.employee;
   return (
     <>
@@ -40,9 +40,7 @@ export function WorkTab({ d, branches }: { d: EmployeeDetail; branches: { value:
             <span key="p">{h.projectName}<span className="block text-xs text-muted-foreground">{h.customerName}</span></span>, h.role, h.current ? current : null,
           ] }))} />
       </SectionCard>
-      <SectionCard id="lich-ca" title="Lịch ca & chấm công gần đây" description="Đề xuất – có khi triển khai module Ca & công (đợt 3).">
-        <p className="text-sm text-muted-foreground">Chưa có dữ liệu ca trực.</p>
-      </SectionCard>
+      {shiftSection}
     </>
   );
 }
