@@ -178,7 +178,8 @@ function seedRequests(db: Db, now: Date, today: ISODate, ctx: RosterCtx): void {
     const shift = db.shiftAssignments
       .filter((a) => a.siteId === siteId && a.status === "planned" && a.employeeId !== toEmployeeId && published.has(a.rosterId) && Date.parse(a.plannedStart) > now.getTime() + 24 * 3_600_000)
       .sort((a, b) => a.plannedStart.localeCompare(b.plannedStart))
-      .find((a) => canPublish(rosterIssues(rosterCheckInput(db, siteId, weekStartOf(a.shiftDate), { removeIds: [a.id], add: [{ ...toPlanned(a), id: "thu", employeeId: toEmployeeId }] }))))!;
+      .find((a) => canPublish(rosterIssues(rosterCheckInput(db, siteId, weekStartOf(a.shiftDate), { removeIds: [a.id], add: [{ ...toPlanned(a), id: "thu", employeeId: toEmployeeId }] }))));
+    if (!shift) return; // seed theo giờ thật: cuối tuần có thể không còn ca phù hợp
     db.swapRequests.push({ id, fromAssignmentId: shift.id, requesterId: shift.employeeId, toEmployeeId, reason, status, createdAt: at(addMinutes(now, -5 * 60)),
       acceptedAt: status === "accepted" ? at(addMinutes(now, -3 * 60)) : null, decidedBy: null, decidedAt: null, decisionNote: "" });
   };
