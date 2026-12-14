@@ -12,15 +12,15 @@ export const NAV: NavGroup[] = [
   { label: null, items: [{ title: "Tổng quan", href: "/tong-quan", icon: LayoutDashboard, permission: "dashboard.read", batch: 1 }] },
   { label: "Vận hành", items: [
     { title: "Giám sát tuần tra", href: "/tuan-tra", icon: Footprints, permission: "patrol.read", batch: 1 },
-    { title: "Sự cố & việc cần xử lý", href: "/su-co", icon: Siren, permission: "patrol.read", batch: 2 },
+    { title: "Sự cố & việc cần xử lý", href: "/su-co", icon: Siren, permission: "incident.read", batch: 2 },
     { title: "Báo cáo ngày", href: "/bao-cao-ngay", icon: FileText, permission: "report.read", batch: 1 },
-    { title: "Báo cáo tuần", href: "/bao-cao-tuan", icon: ClipboardList, permission: "report.read", batch: 2 },
+    { title: "Báo cáo tuần", href: "/bao-cao-tuan", icon: ClipboardList, permission: "weekly_report.read", batch: 2 },
   ] },
   { label: "Nhân sự", items: [
     { title: "Hồ sơ nhân sự", href: "/nhan-su", icon: Users, permission: "employee.read", batch: 1 },
     { title: "Lý lịch", href: "/nhan-su/ly-lich", icon: IdCard, permission: "profile.export", batch: 1 },
     { title: "Sổ quản lý lao động", href: "/nhan-su/so-quan-ly-lao-dong", icon: BookUser, permission: "labor_book.read", batch: 1 },
-    { title: "Đào tạo", href: "/dao-tao", icon: GraduationCap, permission: "employee.read", batch: 2 },
+    { title: "Đào tạo", href: "/dao-tao", icon: GraduationCap, permission: "training.read", batch: 2 },
   ] },
   { label: "Ca & công", items: [
     { title: "Phân ca", href: "/phan-ca", icon: CalendarRange, permission: "employee.read", proposed: true, batch: 3 },
@@ -30,7 +30,7 @@ export const NAV: NavGroup[] = [
   { label: "Khách hàng", items: [
     { title: "Khách hàng", href: "/khach-hang", icon: Building2, permission: "site.read", batch: 2 },
     { title: "Dự án & mục tiêu", href: "/muc-tieu", icon: MapPin, permission: "site.read", batch: 1 },
-    { title: "Khảo sát", href: "/khao-sat", icon: MessageSquareHeart, permission: "report.read", batch: 2 },
+    { title: "Khảo sát", href: "/khao-sat", icon: MessageSquareHeart, permission: "survey.read", batch: 2 },
     { title: "Hợp đồng", href: "/hop-dong", icon: FileSignature, permission: "employee.read_sensitive", proposed: true, batch: 3 },
   ] },
   { label: "Hệ thống", items: [

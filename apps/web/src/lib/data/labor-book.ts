@@ -7,6 +7,7 @@ import { toVnDate } from "@/lib/domain/time";
 import { recordAudit } from "./audit";
 import { ForbiddenError } from "./errors";
 import { requirePerm } from "./guards";
+import { courseResultsOf } from "./training-results";
 import type { Ctx } from "./types";
 
 /** NĐ 145/2020/NĐ-CP Điều 3 – thứ tự nội dung sổ quản lý lao động ([VN-5], mức xác minh [S], pháp chế cần xác nhận) */
@@ -48,7 +49,7 @@ export function laborBookRows(ctx: Ctx, filter: { branchId: ID | null }): { empl
     .map((e) => {
       const cert = db.qualifications.find((q) => q.employeeId === e.id && q.qualType === "security_guard_cert");
       const contract = db.laborContracts.filter((c) => c.employeeId === e.id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-      const courses = db.courseResults.filter((c) => c.employeeId === e.id && c.completedAt);
+      const courses = courseResultsOf(db, e.id).filter((c) => c.completedAt);
       const disciplines = db.conduct.filter((c) => c.employeeId === e.id && c.kind === "discipline");
       return {
         employeeId: e.id,

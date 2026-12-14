@@ -13,6 +13,7 @@ import { auditFor, recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
 import { assertEmployeeInScope, assertSiteInScope, requirePerm } from "./guards";
 import { employeesInScope, employeeTarget } from "./scope";
+import { courseResultsOf } from "./training-results";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
@@ -124,7 +125,7 @@ export function getEmployeeDetail(ctx: Ctx, id: ID): EmployeeDetail {
     emergency: db.employeeContacts.find((c) => c.employeeId === id && c.kind === "emergency") ?? null,
     family: db.employeeContacts.filter((c) => c.employeeId === id && c.kind === "family"),
     guardCert, otherQualifications: quals.filter((q) => q.id !== guardCert?.id).sort((a, b) => b.issueDate.localeCompare(a.issueDate)),
-    courses: db.courseResults.filter((c) => c.employeeId === id),
+    courses: courseResultsOf(db, id),
     rewards: conduct.filter((c) => c.kind === "reward"), disciplines: conduct.filter((c) => c.kind === "discipline"),
     contracts: sensitive ? db.laborContracts.filter((c) => c.employeeId === id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)) : null,
     compliance: complianceOf(db, e, today, !sensitive), isGuard: isGuardEmployee(db, e),

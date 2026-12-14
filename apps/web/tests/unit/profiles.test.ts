@@ -19,7 +19,7 @@ describe("lý lịch", () => {
   it("phiếu lấy đúng dữ liệu hồ sơ; chỉ khóa đã hoàn thành; mục tiêu mới nhất trước", () => {
     const [sheet] = buildProfileSheets(ctxFor(IDS.users.hr), [id("NV0002")]);
     const db = getDb();
-    const done = db.courseResults.filter((c) => c.employeeId === id("NV0002") && c.completedAt);
+    const done = db.enrollments.filter((c) => c.employeeId === id("NV0002") && c.completedAt);
     expect(sheet!.training).toHaveLength(done.length);
     expect(sheet!.qualifications.some((q) => q.name === "Chứng chỉ nghiệp vụ bảo vệ")).toBe(true);
     const froms = sheet!.sites.map((s) => s.from);

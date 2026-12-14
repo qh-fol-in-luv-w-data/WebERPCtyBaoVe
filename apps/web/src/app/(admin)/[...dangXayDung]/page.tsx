@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/data/session";
 export default async function ComingSoon({ params }: { params: Promise<{ dangXayDung: string[] }> }) {
   const { dangXayDung } = await params;
   const item = findNav(`/${dangXayDung.join("/")}`);
-  if (!item || item.batch === 1) notFound();
+  if (!item || item.batch < 3) notFound();
   const user = await requireUser();
   if (item.permission && !can(user, item.permission)) redirect("/khong-co-quyen");
   return (

@@ -2,11 +2,17 @@ import type { AppUser, ID, RoleCode, Scope } from "./types";
 
 export type Permission =
   | "dashboard.read" | "employee.read" | "employee.write" | "employee.read_sensitive" | "profile.export" | "labor_book.read"
-  | "site.read" | "patrol.read" | "patrol.configure" | "patrol.submit" | "report.read" | "report.approve" | "system.admin";
+  | "site.read" | "patrol.read" | "patrol.configure" | "patrol.submit" | "report.read" | "report.approve" | "system.admin"
+  | "incident.read" | "incident.write" | "action.read" | "action.manage" | "action.update"
+  | "weekly_report.read" | "weekly_report.submit" | "weekly_report.review" | "weekly_report.configure"
+  | "training.read" | "training.manage" | "training.learn" | "customer.write" | "survey.read" | "survey.manage";
 
 const ALL: Permission[] = [
   "dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read",
   "site.read", "patrol.read", "patrol.configure", "patrol.submit", "report.read", "report.approve", "system.admin",
+  "incident.read", "incident.write", "action.read", "action.manage", "action.update",
+  "weekly_report.read", "weekly_report.submit", "weekly_report.review", "weekly_report.configure",
+  "training.read", "training.manage", "training.learn", "customer.write", "survey.read", "survey.manage",
 ];
 
 export const ROLE_LABEL: Record<RoleCode, string> = {
@@ -16,11 +22,13 @@ export const ROLE_LABEL: Record<RoleCode, string> = {
 
 export const ROLE_PERMISSIONS: Record<RoleCode, Permission[]> = {
   admin: ALL,
-  branch_manager: ["dashboard.read", "employee.read", "employee.write", "profile.export", "labor_book.read", "site.read", "patrol.read", "patrol.configure", "report.read", "report.approve"],
-  hr: ["dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read", "site.read"],
+  branch_manager: ["dashboard.read", "employee.read", "employee.write", "profile.export", "labor_book.read", "site.read", "patrol.read", "patrol.configure", "report.read", "report.approve",
+    "incident.read", "incident.write", "action.read", "action.manage", "weekly_report.read", "weekly_report.review", "training.read", "customer.write", "survey.read"],
+  hr: ["dashboard.read", "employee.read", "employee.write", "employee.read_sensitive", "profile.export", "labor_book.read", "site.read", "training.read", "training.manage"],
   accountant: ["dashboard.read", "employee.read", "employee.read_sensitive"],
-  site_commander: ["dashboard.read", "employee.read", "site.read", "patrol.read", "patrol.submit", "report.read"],
-  guard: ["patrol.submit"],
+  site_commander: ["dashboard.read", "employee.read", "site.read", "patrol.read", "patrol.submit", "report.read",
+    "incident.read", "incident.write", "action.read", "action.update", "weekly_report.read", "weekly_report.submit", "training.learn"],
+  guard: ["patrol.submit", "training.learn"],
 };
 
 export function can(user: Pick<AppUser, "role">, perm: Permission): boolean {

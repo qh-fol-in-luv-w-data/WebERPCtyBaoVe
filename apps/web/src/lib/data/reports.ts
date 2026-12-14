@@ -125,7 +125,7 @@ export function getDailyReport(ctx: Ctx, id: ID) {
   const data = dailyReportDataFor(db, r, ctx.now);
   return {
     data,
-    links: db.accessLinks.filter((l) => l.siteId === r.siteId && l.reportDate === r.reportDate).map((l) => ({ id: l.id, contactName: db.contacts.find((c) => c.id === l.customerContactId)?.fullName ?? "", expiresAt: l.expiresAt, state: linkState(l, ctx.now) })),
+    links: db.accessLinks.filter((l) => l.purpose === "daily_report" && l.siteId === r.siteId && l.reportDate === r.reportDate).map((l) => ({ id: l.id, contactName: db.contacts.find((c) => c.id === l.customerContactId)?.fullName ?? "", expiresAt: l.expiresAt, state: linkState(l, ctx.now) })),
     contacts: !can(ctx.user, "report.approve") ? [] : db.contacts.filter((c) => c.customerId === db.sites.find((s) => s.id === r.siteId)!.customerId && c.receiveDailyReport).map((c) => ({ value: c.id, label: `${c.fullName} – ${c.email}` })),
     can: { approve: can(ctx.user, "report.approve") },
   };
@@ -170,7 +170,7 @@ export function createReportLink(ctx: Ctx, id: ID, raw: unknown): ActionResult<{
 export function revokeReportLink(ctx: Ctx, reportId: ID, linkId: ID): ActionResult {
   requirePerm(ctx, "report.approve");
   const r = findReport(ctx, reportId);
-  const l = ctx.db.accessLinks.find((x) => x.id === linkId && x.siteId === r.siteId && x.reportDate === r.reportDate);
+  const l = ctx.db.accessLinks.find((x) => x.id === linkId && x.purpose === "daily_report" && x.siteId === r.siteId && x.reportDate === r.reportDate);
   if (!l) throw new NotFoundError("Không tìm thấy link.");
   if (l.revokedAt) return { ok: true, data: undefined };
   l.revokedAt = toIsoVn(ctx.now);
@@ -182,7 +182,7 @@ export function resolveAccessToken(db: Db, token: string, now: Date): { link: Ac
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) return null;
   const hash = sha256Hex(token);
   const link = db.accessLinks.find((l) => l.tokenHash === hash);
-  if (!link || link.revokedAt || Date.parse(link.expiresAt) <= now.getTime()) return null;
+  if (!link || link.purpose !== "daily_report" || link.revokedAt || Date.parse(link.expiresAt) <= now.getTime()) return null;
   const report = db.dailyReports.find((r) => r.siteId === link.siteId && r.reportDate === link.reportDate);
   if (!report || report.status === "draft") return null;
   return { link, report };
