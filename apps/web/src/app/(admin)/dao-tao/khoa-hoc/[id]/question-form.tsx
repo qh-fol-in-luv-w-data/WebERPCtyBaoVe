@@ -3,7 +3,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Field } from "@/components/patterns/field";
@@ -14,18 +14,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { quizQuestionSchema } from "@/lib/domain/training-schema";
-import type { QuestionType } from "@/lib/domain/types";
-import { addQuestionAction, publishCourseAction, removeLessonAction, removeQuestionAction } from "../../actions";
+import type { QuestionType, QuizQuestion, QuizType } from "@/lib/domain/types";
+import { addQuestionAction, publishCourseAction, removeLessonAction, removeQuestionAction, updateQuestionAction } from "../../actions";
+import { useCourseSaved } from "./course-edit";
 import { QUESTION_LABEL } from "./question-label";
 
 interface Values { questionType: QuestionType; content: string; points: string; options: { content: string; isCorrect: boolean }[] }
 const blank = () => ({ content: "", isCorrect: false });
 
-function QuestionForm({ courseId }: { courseId: string }) {
-  const router = useRouter();
+interface FormProps { courseId: string; quizType: QuizType; question?: QuizQuestion }
+
+function QuestionForm({ courseId, quizType, question }: FormProps) {
+  const saved = useCourseSaved(courseId);
   const { close } = useFormHost();
   const [pending, start] = useTransition();
-  const form = useForm<Values>({ resolver: zodResolver(quizQuestionSchema as never) as unknown as Resolver<Values>, defaultValues: { questionType: "single", content: "", points: "1", options: [blank(), blank()] } });
+  const form = useForm<Values>({ resolver: zodResolver(quizQuestionSchema as never) as unknown as Resolver<Values>, defaultValues: question
+    ? { questionType: question.questionType, content: question.content, points: String(question.points), options: question.options.map((o) => ({ content: o.content, isCorrect: o.isCorrect })) }
+    : { questionType: quizType === "checklist" ? "checklist" : "single", content: "", points: "1", options: [blank(), blank()] } });
   const options = useFieldArray({ control: form.control, name: "options" });
   const type = useWatch({ control: form.control, name: "questionType" });
   const { errors } = form.formState;
@@ -33,11 +38,12 @@ function QuestionForm({ courseId }: { courseId: string }) {
   const typeField = form.register("questionType");
   const groupError = errors.options?.root?.message ?? errors.options?.message;
   const submit = form.handleSubmit(() => start(async () => {
-    const res = await addQuestionAction(courseId, form.getValues() as unknown as Record<string, unknown>);
-    if (!res.ok) { toast.error(res.error); return; }
-    toast.success("Đã thêm câu hỏi");
+    const values = form.getValues() as unknown as Record<string, unknown>;
+    const res = question ? await updateQuestionAction(courseId, question.id, values) : await addQuestionAction(courseId, values);
+    if (!res.ok) { toast.error(Object.values(res.fieldErrors ?? {})[0] ?? res.error); return; }
+    toast.success(question ? "Đã lưu câu hỏi" : "Đã thêm câu hỏi");
     close();
-    router.refresh();
+    saved(res.data);
   }));
   return (
     <form noValidate onSubmit={submit} className="space-y-4">
@@ -46,7 +52,7 @@ function QuestionForm({ courseId }: { courseId: string }) {
           <select id="questionType" className={selectClass} {...typeField} onChange={(e) => {
             void typeField.onChange(e);
             options.replace(e.target.value === "true_false" ? [{ content: "Đúng", isCorrect: true }, { content: "Sai", isCorrect: false }] : form.getValues("options").map((o) => ({ ...o, isCorrect: false })));
-          }}>{Object.entries(QUESTION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          }}>{Object.entries(QUESTION_LABEL).filter(([v]) => quizType === "test" || v === "checklist").map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </Field>
         <Field label="Điểm" htmlFor="points" required error={errors.points?.message}><Input id="points" inputMode="numeric" aria-invalid={errors.points ? true : undefined} aria-describedby={errors.points ? "points-loi" : undefined} {...form.register("points")} /></Field>
       </div>
@@ -74,22 +80,28 @@ function QuestionForm({ courseId }: { courseId: string }) {
         {groupError && <p id="options-loi" role="alert" className="text-[13px] text-destructive">{groupError}</p>}
         {type !== "true_false" && options.fields.length < 8 && <Button type="button" variant="outline" size="sm" onClick={() => options.append(blank())}><Plus aria-hidden className="size-4" />Thêm phương án</Button>}
       </fieldset>
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={pending} onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>Thêm câu hỏi</Button></div>
+      <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={pending} onClick={close}>Hủy</Button><Button type="submit" disabled={pending}>{question ? "Lưu câu hỏi" : "Thêm câu hỏi"}</Button></div>
     </form>
   );
 }
 
-export function QuestionDialog({ courseId }: { courseId: string }) {
-  return <FormDialog size="sheet" title="Thêm câu hỏi" trigger={<Button size="sm" variant="outline">Thêm câu hỏi</Button>}><QuestionForm courseId={courseId} /></FormDialog>;
+export function QuestionDialog(props: FormProps) {
+  const { question } = props;
+  return (
+    <FormDialog size="sheet" title={question ? `Sửa câu ${question.seq}` : "Thêm câu hỏi"}
+      trigger={question ? <Button variant="ghost" size="icon" aria-label={`Sửa câu ${question.seq}`}><Pencil aria-hidden className="size-4" /></Button> : <Button size="sm" variant="outline">Thêm câu hỏi</Button>}>
+      <QuestionForm {...props} />
+    </FormDialog>
+  );
 }
 
 export function RemoveButton({ kind, courseId, itemId, name }: { kind: "lesson" | "question"; courseId: string; itemId: string; name: string }) {
-  const router = useRouter();
+  const saved = useCourseSaved(courseId);
   return <ConfirmDialog destructive title={kind === "lesson" ? "Xóa bài học?" : "Xóa câu hỏi?"} description={`Xóa ${name} khỏi khóa học. Kết quả đã có của học viên không đổi.`} confirmLabel="Xóa"
     trigger={<Button variant="ghost" size="icon" aria-label={`Xóa ${name}`}><Trash2 aria-hidden className="size-4" /></Button>}
     onConfirm={async () => {
       const res = await (kind === "lesson" ? removeLessonAction : removeQuestionAction)(courseId, itemId);
-      if (res.ok) { toast.success("Đã xóa"); router.refresh(); } else toast.error(res.error);
+      if (res.ok) { toast.success("Đã xóa"); saved(res.data); } else toast.error(res.error);
     }} />;
 }
 

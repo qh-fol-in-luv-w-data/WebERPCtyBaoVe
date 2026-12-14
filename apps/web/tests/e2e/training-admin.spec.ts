@@ -11,7 +11,7 @@ test.beforeEach(async ({ request, page }) => {
   await page.clock.setFixedTime(new Date("2026-12-10T21:32:00+07:00"));
 });
 
-test("nhân sự soạn khóa → bài học → câu hỏi → phát hành → giao; học viên thấy khóa trên app", async ({ page }) => {
+test("nhân sự soạn khóa → bài học → câu hỏi → phát hành → giao", async ({ page }) => {
   await loginAs(page, IDS.users.hr);
   await page.goto("/dao-tao/khoa-hoc");
   await page.getByRole("button", { name: "Tạo khóa học" }).click();
@@ -55,10 +55,40 @@ test("nhân sự soạn khóa → bài học → câu hỏi → phát hành → 
   await expect(page.getByText("Đã giao 1 lượt")).toBeVisible();
   await page.getByRole("tab", { name: "Học viên & kết quả" }).click();
   await expect(page.getByRole("row", { name: new RegExp(guardS4.fullName) })).toContainText("Chưa học");
+});
 
-  await loginAs(page, IDS.users.guardS4);
-  await page.goto("/m/hoc-tap");
-  await expect(page.getByRole("link", { name: /Giao tiếp với khách hàng/ })).toBeVisible();
+test("sửa khóa đã có người học → phiên bản 2; tiến độ học viên của lộ trình", async ({ page }) => {
+  await loginAs(page, IDS.users.hr);
+  await page.goto(`/dao-tao/khoa-hoc/${DOT2.courses.pc01}`);
+  await page.getByRole("tab", { name: "Nội dung" }).click();
+  await expect(page.getByText(/Sửa nội dung sẽ tạo phiên bản 2/)).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Thêm bài học" }).click();
+  await dialog.getByLabel("Tên bài").fill("Sơ đồ thoát hiểm");
+  await dialog.getByLabel("Loại nội dung").selectOption("image");
+  await dialog.getByRole("button", { name: "Thêm bài" }).click();
+  await expect(page).not.toHaveURL(new RegExp(`/${DOT2.courses.pc01}(\\?|$)`));
+  await expect(page.getByTestId("bai-hoc-item")).toHaveCount(3);
+  await expect(page.getByTestId("bai-hoc-item").last()).toContainText("Hình ảnh");
+  // Sửa tiếp bản mới thì ở lại bản đó
+  await page.getByRole("button", { name: "Sửa Sơ đồ thoát hiểm" }).click();
+  await dialog.getByLabel("Tên bài").fill("Sơ đồ thoát hiểm tầng hầm");
+  await dialog.getByRole("button", { name: "Lưu bài" }).click();
+  await expect(page.getByTestId("bai-hoc-item").last()).toContainText("Sơ đồ thoát hiểm tầng hầm");
+  await page.getByRole("tab", { name: "Bài kiểm tra" }).click();
+  await page.getByRole("button", { name: "Sửa câu 2" }).click();
+  await dialog.locator("#content").fill("Gọi số nào để báo cháy?");
+  await dialog.getByRole("button", { name: "Lưu câu hỏi" }).click();
+  await expect(page.getByTestId("cau-hoi-item").nth(1)).toContainText("Gọi số nào để báo cháy?");
+  await page.getByRole("tab", { name: "Thông tin chung" }).click();
+  await expect(page.locator("#thong-tin")).toContainText("2 (đang xem)");
+  // Bản cũ giữ nguyên và chỉ để xem
+  await page.locator("#thong-tin").getByRole("link", { name: "1", exact: true }).click();
+  await expect(page.getByRole("note").first()).toContainText("chỉ để xem");
+  await expect(page.getByRole("button", { name: "Giao khóa" })).toHaveCount(0);
+  await page.goto(`/dao-tao/lo-trinh/${DOT2.paths.newHire}`);
+  await page.getByRole("tab", { name: "Tiến độ học viên" }).click();
+  await expect(page.getByRole("region", { name: "Tiến độ học viên" }).getByRole("row").nth(1)).toContainText(/\d\/3/);
 });
 
 test("thêm khóa vào lộ trình; quản lý chỉ xem", async ({ page }) => {

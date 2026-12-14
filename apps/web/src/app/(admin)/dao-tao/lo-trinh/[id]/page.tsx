@@ -13,6 +13,7 @@ import { getPath, learnerOptions } from "@/lib/data/training-admin";
 import { addDays, toVnDate } from "@/lib/domain/time";
 import { addPathCourseAction, assignPathAction } from "../../actions";
 import { AssignDialog } from "../../assign-dialog";
+import { PathProgressTable } from "../../tables";
 import { TARGET_LABEL, YES_NO } from "../../training-tabs";
 
 export const metadata = { title: "Chi tiết lộ trình" };
@@ -35,5 +36,5 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
       ] }))} />
     </SectionCard>
   );
-  return <RecordLayout header={header} tabs={[{ value: "khoa-hoc", label: "Khóa học", content }]} activity={p.activity} users={p.userNames} />;
+  return <RecordLayout header={header} tabs={[{ value: "khoa-hoc", label: "Khóa học", content }, { value: "tien-do", label: "Tiến độ học viên", content: <PathProgressTable rows={p.progress} /> }]} activity={p.activity} users={p.userNames} />;
 }
