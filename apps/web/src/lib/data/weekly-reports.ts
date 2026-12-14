@@ -32,7 +32,7 @@ export interface WeeklyReportDetail {
   answers: { id: ID; content: string; itemType: WeeklyItemType; value: string; note: string }[]; templateVersion: number; summary: WeeklySummary | null;
   /** Sự cố xảy ra trong tuần; null khi người xem không có quyền xem sự cố */
   incidents: { id: ID; code: string; incidentType: string; occurredAt: ISODateTime; severity: Incident["severity"]; status: Incident["status"] }[] | null;
-  backlog: { id: ID; code: string; title: string; decision: WeeklyBacklogEntry["decision"]; note: string; carriedWeeks: number; pending: boolean }[]; newItems: ActionItemRow[]; recommendation: string;
+  backlog: { id: ID; code: string; title: string; decision: WeeklyBacklogEntry["decision"]; note: string; carriedWeeks: number; pending: boolean; outcome: string }[]; newItems: ActionItemRow[]; recommendation: string;
   reviewNote: string | null; reviewerName: string | null; reviewedAt: ISODateTime | null; returned: boolean; activity: AuditEntry[]; userNames: Record<ID, string>; can: { review: boolean };
 }
 
@@ -68,8 +68,11 @@ export function ensureWeeklyReminders(db: Db, now: Date): void {
   }
 }
 
-/** Việc khảo sát đã báo xong trong báo cáo nhưng quản lý chưa xác nhận: vẫn là tồn đọng (Q4) */
-const awaiting = (db: Db, actionItemId: ID) => db.actionItems.find((a) => a.id === actionItemId)?.status === "pending_confirm";
+/** Việc còn mở sau khi báo cáo tuần (chờ xác nhận hoặc đã bị trả lại/mở lại): vẫn là tồn đọng (Q4) */
+const stillActive = (db: Db, actionItemId: ID) => {
+  const it = db.actionItems.find((a) => a.id === actionItemId);
+  return Boolean(it && isActive(it));
+};
 
 /** Các tuần chọn được trên web: tuần này và tối đa 12 tuần trước, không trước tuần đầu tiên dùng hệ thống */
 export function weekOptions(ctx: Ctx): ISODate[] {
@@ -87,7 +90,7 @@ export function listWeeklyReports(ctx: Ctx, filter: { weekStart: ISODate }): Wee
     return {
       siteId: s.id, siteName: s.name, commanderName: employeeName(db, r?.commanderId ?? commanderOf(db, s.id)), reportId: r?.id ?? null, state: weeklyState(r, filter.weekStart, ctx.now),
       submittedAt: r?.submittedAt ?? null, lateDays: r?.firstSubmittedAt ? lateDays(r.firstSubmittedAt, filter.weekStart) : 0,
-      backlog: r && r.status !== "draft" ? r.backlog.filter((b) => b.decision === "carry" || awaiting(db, b.actionItemId)).length : db.actionItems.filter((a) => a.siteId === s.id && isActive(a)).length,
+      backlog: r && r.status !== "draft" ? r.backlog.filter((b) => b.decision === "carry" || stillActive(db, b.actionItemId)).length : db.actionItems.filter((a) => a.siteId === s.id && isActive(a)).length,
       remindedAt: outboxFor(db, "weekly_report", `${s.id}:${filter.weekStart}`)[0]?.createdAt ?? null,
     };
   });
@@ -258,7 +261,12 @@ export function getWeeklyReport(ctx: Ctx, id: ID): WeeklyReportDetail {
     summary: r.summary,
     incidents: !can(ctx.user, "incident.read") ? null : db.incidents.filter((i) => i.siteId === r.siteId && inWeek(i.occurredAt, r.weekStart)).sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
       .map((i) => ({ id: i.id, code: incidentCode(i.id), incidentType: i.incidentType, occurredAt: i.occurredAt, severity: i.severity, status: i.status })),
-    backlog: r.backlog.map((b) => { const it = db.actionItems.find((a) => a.id === b.actionItemId); return { id: b.actionItemId, code: it?.code ?? "", title: it?.title ?? "", decision: b.decision, note: b.note, carriedWeeks: carriedWeeks(b.actionItemId, db.weeklyReports), pending: awaiting(db, b.actionItemId) }; }),
+    backlog: r.backlog.map((b) => {
+      const it = db.actionItems.find((a) => a.id === b.actionItemId);
+      const pending = b.decision === "done" && Boolean(it && isActive(it));
+      const outcome = b.decision === "carry" ? "Chuyển tuần sau" : !pending ? "Đã xử lý xong" : it!.status === "pending_confirm" ? "Đã báo xong, chờ xác nhận" : "Đã báo xong, nay đang mở lại";
+      return { id: b.actionItemId, code: it?.code ?? "", title: it?.title ?? "", decision: b.decision, note: b.note, carriedWeeks: carriedWeeks(b.actionItemId, db.weeklyReports), pending, outcome };
+    }),
     newItems: can(ctx.user, "action.read") ? listActionItems(ctx, { weeklyReportId: id }) : [], recommendation: r.recommendation,
     reviewNote: r.reviewNote, reviewerName: db.users.find((u) => u.id === r.reviewedBy)?.displayName ?? null, reviewedAt: r.reviewedAt, returned: r.returnedAt !== null,
     activity: auditFor(db, "weekly_report", id), userNames: Object.fromEntries(db.users.map((u) => [u.id, u.displayName])),

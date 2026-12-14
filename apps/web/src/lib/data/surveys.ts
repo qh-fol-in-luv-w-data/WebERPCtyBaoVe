@@ -15,7 +15,7 @@ import { auditFor, recordAudit } from "./audit";
 import { ForbiddenError, NotFoundError, type ActionResult } from "./errors";
 import { requirePerm } from "./guards";
 import { outboxFor, sendOutbox } from "./outbox";
-import { customerTarget, projectTarget, sitesInScope } from "./scope";
+import { customerTarget, projectTarget, siteTarget, sitesInScope } from "./scope";
 import type { Ctx } from "./types";
 import { fieldErrorsOf, INVALID_MESSAGE } from "./validation";
 
@@ -114,15 +114,48 @@ export function listInvitations(ctx: Ctx, filter: { period?: string }): Invitati
 /** Tổng hợp một kỳ; kỳ không có dữ liệu thì lấy kỳ mới nhất */
 export function surveySummary(ctx: Ctx, filter: { period?: string }): SurveySummary {
   requirePerm(ctx, "survey.read");
-  runSurveySchedules(ctx.db, ctx.now);
-  // Kỳ có dự án trong phạm vi, hoặc có mục tiêu trong phạm vi đã được đánh giá ở dự án của chi nhánh khác
-  const periods = [...new Set(ctx.db.surveyInvitations.filter((i) => inScope(ctx.scope, projectTarget(ctx.db, i.projectId)) || siteAnswered(ctx.db, i.id, ctx.scope)).map((i) => i.periodLabel))].sort().reverse();
+  const { db, scope } = ctx;
+  runSurveySchedules(db, ctx.now);
+  const periods = [...new Set(db.surveyInvitations.filter((i) => invitationTouchesScope(db, i, scope)).map((i) => i.periodLabel))].sort().reverse();
   // "END" xếp sau các tháng
   periods.sort((a, b) => Number(a === "END") - Number(b === "END"));
   const period = filter.period && periods.includes(filter.period) ? filter.period : periods[0] ?? "";
   const rows = period ? listInvitations(ctx, { period }).filter((r) => r.state !== "revoked") : [];
   const sites = period ? siteResults(ctx, period) : [];
-  return { period, periods, sent: rows.length, answered: rows.filter((r) => r.responseId).length, passed: rows.filter((r) => r.pass === true).length, failed: rows.filter((r) => r.pass === false).length, openItems: rows.length ? rows.reduce((n, r) => n + r.openItems, 0) : sites.reduce((n, x) => n + x.openItems, 0), rows, sites };
+  const scoped = period ? db.surveyInvitations.filter((i) => i.periodLabel === period && i.status !== "revoked" && invitationTouchesScope(db, i, scope)) : [];
+  let answered = 0, passed = 0, failed = 0;
+  const visibleAnsIds = new Set<ID>();
+  for (const inv of scoped) {
+    const res = db.surveyResponses.find((r) => r.invitationId === inv.id);
+    if (!res) continue;
+    answered++;
+    const vis = visibleAnswersFor(db, res, scope);
+    if (overallPass(vis)) passed++; else failed++;
+    for (const a of vis) visibleAnsIds.add(a.id);
+  }
+  const openItems = db.actionItems.filter((a) => a.surveyAnswerId !== null && visibleAnsIds.has(a.surveyAnswerId) && isActive(a) && inScope(scope, siteTarget(db, a.siteId))).length;
+  return { period, periods, sent: scoped.length, answered, passed, failed, openItems, rows, sites };
+}
+
+function visibleAnswersFor(db: Db, r: { answers: SurveyAnswer[] }, scope: Scope): SurveyAnswer[] {
+  const ids = new Set(sitesInScope(db, scope).map((s) => s.id));
+  return r.answers.filter((a) => a.siteId === null || ids.has(a.siteId));
+}
+
+function hasScopedSite(db: Db, projectId: ID, scope: Scope): boolean {
+  const ids = new Set(sitesInScope(db, scope).map((s) => s.id));
+  return surveySites(db, projectId).some((s) => ids.has(s.id));
+}
+
+function hasScopedActionItem(db: Db, r: { answers: SurveyAnswer[] }, scope: Scope): boolean {
+  const ansIds = new Set(r.answers.map((a) => a.id));
+  return db.actionItems.some((a) => a.surveyAnswerId !== null && ansIds.has(a.surveyAnswerId) && inScope(scope, siteTarget(db, a.siteId)));
+}
+
+function invitationTouchesScope(db: Db, inv: SurveyInvitation, scope: Scope): boolean {
+  if (inScope(scope, projectTarget(db, inv.projectId)) || siteAnswered(db, inv.id, scope) || hasScopedSite(db, inv.projectId, scope)) return true;
+  const r = db.surveyResponses.find((x) => x.invitationId === inv.id);
+  return r ? hasScopedActionItem(db, r, scope) : false;
 }
 
 /** Lời mời đã được trả lời cho ít nhất một mục tiêu trong phạm vi */
@@ -181,14 +214,13 @@ export function getResponse(ctx: Ctx, id: ID): ResponseDetail {
   const r = db.surveyResponses.find((x) => x.id === id);
   if (!r) throw new NotFoundError("Không tìm thấy phản hồi khảo sát.");
   const i = db.surveyInvitations.find((x) => x.id === r.invitationId)!;
-  // Mở được khi dự án trong phạm vi, hoặc có mục tiêu trong phạm vi được đánh giá. Chỉ thấy câu của mục tiêu mình và câu chung của dự án.
-  if (!inScope(ctx.user.scope, projectTarget(db, i.projectId)) && !siteAnswered(db, i.id, ctx.user.scope)) throw new ForbiddenError();
-  const visibleSites = new Set(sitesInScope(db, ctx.user.scope).map((s) => s.id));
-  const visible = r.answers.filter((a) => a.siteId === null || visibleSites.has(a.siteId));
+  // Mở được khi dự án trong phạm vi, hoặc có mục tiêu / việc trong phạm vi. Chỉ thấy câu của mục tiêu mình và câu chung của dự án.
+  if (!inScope(ctx.user.scope, projectTarget(db, i.projectId)) && !siteAnswered(db, i.id, ctx.user.scope) && !hasScopedActionItem(db, r, ctx.user.scope)) throw new ForbiddenError();
+  const visible = visibleAnswersFor(db, r, ctx.user.scope);
   const p = projectOf(db, i.projectId);
   const questions = new Map(db.surveyTemplates.find((t) => t.id === i.templateId)!.questions.map((q) => [q.id, q]));
   return {
-    id, invitationId: i.id, pass: r.overallPass, submittedAt: r.submittedAt, periodLabel: periodLabel(i.periodLabel), projectId: p.id, projectName: p.name, customerId: p.customerId, customerName: db.customers.find((c) => c.id === p.customerId)!.name,
+    id, invitationId: i.id, pass: overallPass(visible), submittedAt: r.submittedAt, periodLabel: periodLabel(i.periodLabel), projectId: p.id, projectName: p.name, customerId: p.customerId, customerName: db.customers.find((c) => c.id === p.customerId)!.name,
     canOpenCustomer: can(ctx.user, "site.read") && inScope(ctx.user.scope, customerTarget(db, p.customerId)),
     contactName: db.contacts.find((c) => c.id === i.customerContactId)!.fullName, generalComment: r.generalComment,
     hiddenAnswers: r.answers.length - visible.length,

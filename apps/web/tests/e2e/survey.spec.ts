@@ -56,12 +56,13 @@ test("tạo lịch → lời mời trong hộp thư → khách trả lời Khôn
   await expect(work).toContainText("Đổi ca trễ 20 phút, cửa kho không người trực");
   await work.getByRole("button", { name: /^Bắt đầu/ }).click();
   await expect(work).toContainText("Đang xử lý");
+  await expect(work.getByRole("button", { name: /^Hủy việc/ })).toHaveCount(0); // người được giao không tự hủy
   // Báo xong chưa phải là đóng: chờ người khác có quyền quản lý việc xác nhận (Q4)
   await work.getByRole("button", { name: /^Báo xong/ }).click();
   await page.getByRole("dialog").getByLabel("Kết quả xử lý").fill("Đã bố trí người thay ca sớm 15 phút");
   await page.getByRole("dialog").getByRole("button", { name: "Báo xong" }).click();
   await expect(work).toContainText("Chờ xác nhận");
-  await expect(work.getByRole("button", { name: /^Xác nhận/ })).toHaveCount(0);
+  await expect(work.getByRole("button", { name: /^(Xác nhận|Trả lại|Hủy việc)/ })).toHaveCount(0);
   const url = page.url();
   await page.goto("/khao-sat");
   await expect(site.getByRole("cell").nth(4)).toHaveText("1"); // vẫn là việc đang mở

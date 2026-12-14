@@ -106,7 +106,11 @@ function pathProgress(ctx: Ctx, p: TrainingPath): PathProgressRow[] {
   const needed = courses.some((c) => c.required) ? courses.filter((c) => c.required) : courses;
   return employeesInScope(db, ctx.scope).filter((e) => enrolled.has(e.id)).map((emp) => {
     const mine = db.enrollments.filter((e) => e.employeeId === emp.id);
-    const of = (family: ID) => representative(mine.filter((e) => courseFamily(db, e.courseId) === family));
+    const of = (family: ID) => {
+      const list = mine.filter((e) => courseFamily(db, e.courseId) === family);
+      if (p.target === "new_hire") return representative(list);
+      return list.length ? list.reduce((best, cur) => (cur.assignedAt >= best.assignedAt ? cur : best)) : undefined;
+    };
     const states = needed.map((c) => of(c.family)?.status ?? "assigned");
     const open = mine.filter((e) => isOpen(e.status) && courses.some((c) => c.family === courseFamily(db, e.courseId)) && e.dueDate !== null).map((e) => e.dueDate!).sort();
     const status: EnrollmentStatus = states.length > 0 && states.every((x) => x === "passed") ? "passed" : states.includes("failed") ? "failed" : states.every((x) => x === "assigned") ? "assigned" : "in_progress";

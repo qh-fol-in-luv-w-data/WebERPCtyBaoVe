@@ -154,6 +154,23 @@ describe("data/training-admin", () => {
     expect(addLesson(hr(), C.vh01, draftLesson)).toMatchObject({ ok: true, data: { version: 2 } });
     expect(getPath(hr(), DOT2.paths.newHire).progress.find((r) => r.employeeId === done.employeeId)).toMatchObject({ passed: 3, status: "passed" });
   });
+  it("tiến độ lộ trình định kỳ: đã đạt năm trước, giao lại thì tính lượt mới nhất; lộ trình nhân viên mới vẫn giữ kết quả đạt", () => {
+    const employeeId = empOf(IDS.users.guardS1);
+    const row = (path: string) => getPath(hr(), path).progress.find((r) => r.employeeId === employeeId);
+    const pass = (at: string) => Object.assign(getDb().enrollments.filter((e) => e.employeeId === employeeId && e.courseId === C.pc01).at(-1)!, { status: "passed", passed: true, bestScore: 90, completedAt: at });
+    pass("2026-12-08");
+    expect(row(DOT2.paths.periodic)).toMatchObject({ passed: 1, total: 1, status: "passed" });
+    expect(assignPath(hr(), DOT2.paths.periodic, { employeeIds: [employeeId], dueDate: "2026-12-31" })).toEqual({ ok: true, data: { assigned: 1, skipped: 0 } });
+    expect(row(DOT2.paths.periodic)).toMatchObject({ passed: 0, total: 1, status: "assigned", dueDate: "2026-12-31" });
+    // Hồ sơ vẫn ghi kết quả đã đạt
+    expect(courseResultsOf(getDb(), employeeId).find((r) => r.courseCode === "PC01")).toMatchObject({ passed: true, completedAt: "2026-12-08" });
+    pass("2026-12-10");
+    expect(row(DOT2.paths.periodic)).toMatchObject({ passed: 1, status: "passed" });
+
+    const done = getPath(hr(), DOT2.paths.newHire).progress.find((r) => r.status === "passed")!;
+    expect(assignCourse(hr(), C.vh01, { employeeIds: [done.employeeId], dueDate: "2026-12-31" })).toMatchObject({ ok: true, data: { assigned: 1 } });
+    expect(getPath(hr(), DOT2.paths.newHire).progress.find((r) => r.employeeId === done.employeeId)).toMatchObject({ passed: 3, status: "passed" });
+  });
   it("học viên theo phạm vi: quản lý HN không thấy người chi nhánh HCM", () => {
     const branch = (id: string) => getDb().employees.find((e) => e.id === id)!.branchId;
     const rows = listLearners(mgr(), {});

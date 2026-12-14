@@ -33,14 +33,32 @@ function rights(ctx: Ctx, it: ActionItem): { canManage: boolean; canUpdate: bool
   return { canManage, canUpdate: canManage || (can(ctx.user, "action.update") && it.assigneeUserId === ctx.user.id) };
 }
 
+function lastReporterId(db: Db, it: ActionItem): ID | null {
+  if (it.reportedBy) return it.reportedBy;
+  for (let i = db.audit.length - 1; i >= 0; i--) {
+    const a = db.audit[i]!;
+    if (a.entityType !== "action_item" || a.entityId !== it.id || a.action !== "action_item.status") continue;
+    const st = (a.after as { status?: string } | null)?.status;
+    if (st === "pending_confirm") return a.userId;
+    if (st === "open" || st === "done" || st === "cancelled") break;
+  }
+  return null;
+}
+
+/** Người được giao hoặc người báo xong việc khảo sát không tự trả lại, không tự hủy (Q4) */
+function involvedInSurvey(ctx: Ctx, it: ActionItem): boolean {
+  return it.sourceType === "survey" && ctx.user.role !== "admin" && (it.assigneeUserId === ctx.user.id || lastReporterId(ctx.db, it) === ctx.user.id);
+}
+
 /** Người báo xong không tự xác nhận việc của mình, trừ quản trị (Q4) */
 function nextStatuses(ctx: Ctx, it: ActionItem): ActionStatus[] {
   const r = rights(ctx, it);
   if (!r.canUpdate) return [];
   const right: ActionRight = r.canManage ? "manage" : "update";
   const next = allowedTransitions(it.status, right, it.sourceType);
-  const own = it.status === "pending_confirm" && it.reportedBy === ctx.user.id && ctx.user.role !== "admin";
-  return own ? next.filter((s) => s === "in_progress") : next;
+  if (!involvedInSurvey(ctx, it)) return next;
+  if (it.status === "pending_confirm") return [];
+  return next.filter((s) => s !== "cancelled");
 }
 
 function responseIdOf(db: Db, answerId: ID): ID | null {
@@ -179,6 +197,10 @@ export function setActionItemStatus(ctx: Ctx, id: ID, raw: unknown): ActionResul
   const parsed = reviewing ? actionReviewSchema.safeParse(raw) : actionStatusSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: INVALID_MESSAGE, fieldErrors: fieldErrorsOf(parsed.error) };
   const { status, resolution } = parsed.data;
+  if (involvedInSurvey(ctx, it)) {
+    if (status === "cancelled") return { ok: false, error: "Bạn được giao hoặc đã báo xong việc khảo sát này nên không tự hủy được. Nhờ quản trị hoặc quản lý khác hủy." };
+    if (reviewing && status === "in_progress") return { ok: false, error: "Bạn được giao hoặc đã báo xong việc khảo sát này nên không tự trả lại được. Nhờ quản trị hoặc quản lý khác trả lại." };
+  }
   if (reviewing && status === "done" && !nextStatuses(ctx, it).includes("done")) return { ok: false, error: "Người báo xong không tự xác nhận được. Nhờ quản trị hoặc quản lý khác xác nhận." };
   if (!nextStatuses(ctx, it).includes(status)) return { ok: false, error: `Không chuyển được từ "${ACTION_STATUS_LABEL[it.status]}" sang "${ACTION_STATUS_LABEL[status]}".` };
   const before = { status: it.status, resolution: it.resolution };

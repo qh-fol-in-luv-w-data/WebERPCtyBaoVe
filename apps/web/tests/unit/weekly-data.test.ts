@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listActionItems } from "@/lib/data/action-items";
+import { listActionItems, setActionItemStatus } from "@/lib/data/action-items";
 import { ForbiddenError, NotFoundError } from "@/lib/data/errors";
 import {
   commanderWeeks, ensureWeeklyReminders, getWeeklyForm, getWeeklyReport, getWeeklyTemplates, listWeeklyReports, reviewWeeklyReport, saveWeeklyDraft, submitWeeklyReport, updateWeeklyTemplate, weekOptions,
@@ -159,6 +159,20 @@ describe("data/weekly-reports", () => {
     expect(next.values.backlog[i]).toEqual({ actionItemId: item.id, decision: "carry", note: "Đã báo xong, chờ quản lý xác nhận" });
     const bad = { ...filled(), backlog: next.values.backlog.map((b) => ({ ...b, decision: "done" as const, note: "Báo lại lần nữa" })) };
     expect(submitWeeklyReport(cmd(), "2026-12-07", bad)).toMatchObject({ ok: false, fieldErrors: { [`backlog.${i}.decision`]: expect.stringContaining("chờ quản lý xác nhận") } });
+  });
+  it("việc khảo sát báo xong trong báo cáo rồi bị quản lý trả lại: lại tính là tồn đọng, đóng hẳn thì hết (Q4)", () => {
+    const item = getDb().actionItems.find((a) => a.sourceType === "survey")!;
+    Object.assign(item, { siteId: S.s1, assigneeUserId: U.commanderS1, status: "in_progress" });
+    const body = filled();
+    body.backlog = body.backlog.map((b) => (b.actionItemId === item.id ? { ...b, decision: "done" as const, note: "Đã bổ sung người ca đêm" } : b));
+    expect(submitWeeklyReport(cmd(), W1, body).ok).toBe(true);
+    const seen = () => ({ count: listWeeklyReports(mgr(), { weekStart: W1 })[0]!.backlog, row: getWeeklyReport(mgr(), reportId()).backlog.find((b) => b.id === item.id) });
+    expect(seen()).toMatchObject({ count: 2, row: { pending: true, outcome: "Đã báo xong, chờ xác nhận" } });
+    expect(setActionItemStatus(mgr(), item.id, { status: "in_progress", resolution: "Chưa thấy danh sách ca" }).ok).toBe(true);
+    expect(seen()).toMatchObject({ count: 2, row: { pending: true, outcome: "Đã báo xong, nay đang mở lại" } });
+    setActionItemStatus(cmd(), item.id, { status: "pending_confirm", resolution: "Đã gửi danh sách ca" });
+    expect(setActionItemStatus(mgr(), item.id, { status: "done", resolution: "" }).ok).toBe(true);
+    expect(seen()).toMatchObject({ count: 1, row: { pending: false, outcome: "Đã xử lý xong" } });
   });
   it("chi tiết liệt kê sự cố xảy ra trong tuần của đúng mục tiêu", () => {
     const db = getDb();

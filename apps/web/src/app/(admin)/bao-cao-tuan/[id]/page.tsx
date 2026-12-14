@@ -57,7 +57,7 @@ export default async function WeeklyReportPage({ params }: { params: Promise<{ i
       </SectionCard>
     )}
     <SectionCard id="ton-dong" title="Việc tồn đọng">
-      <SimpleTable caption="Việc tồn đọng" columns={["Mã", "Việc", "Cách xử lý", "Ghi chú", "Số tuần tồn"]} empty="Không có việc tồn đọng." rows={d.backlog.map((b) => ({ key: b.id, cells: [<span key="m" className="font-mono text-xs">{b.code}</span>, wrap(b.title), b.pending ? "Đã báo xong, chờ xác nhận" : b.decision === "done" ? "Đã xử lý xong" : "Chuyển tuần sau", wrap(b.note), <span key="n" className="tabular">{b.carriedWeeks}</span>] }))} />
+      <SimpleTable caption="Việc tồn đọng" columns={["Mã", "Việc", "Cách xử lý", "Ghi chú", "Số tuần tồn"]} empty="Không có việc tồn đọng." rows={d.backlog.map((b) => ({ key: b.id, cells: [<span key="m" className="font-mono text-xs">{b.code}</span>, wrap(b.title), b.outcome, wrap(b.note), <span key="n" className="tabular">{b.carriedWeeks}</span>] }))} />
     </SectionCard>
     <SectionCard id="viec-moi" title="Việc mới ghi trong báo cáo"><ActionItemList items={d.newItems} empty="Không có việc mới." /></SectionCard>
     <SectionCard id="de-xuat" title="Đề xuất, kiến nghị"><p className="text-sm whitespace-pre-line">{d.recommendation || "Không có đề xuất."}</p></SectionCard>

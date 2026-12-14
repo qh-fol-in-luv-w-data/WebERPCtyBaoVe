@@ -89,6 +89,34 @@ describe("data/action-items", () => {
     expect(setActionItemStatus(admin, it.id, { status: "pending_confirm", resolution: "Đã có biên bản" }).ok).toBe(true);
     expect(setActionItemStatus(admin, it.id, { status: "done", resolution: "" }).ok).toBe(true);
   });
+  it("việc khảo sát: người được giao hoặc người báo xong không tự trả lại, không tự hủy; quản trị và quản lý khác thì được (Q4)", () => {
+    const it = getDb().actionItems.find((a) => a.sourceType === "survey")!;
+    const mgr = ctxFor(U.managerHn), cmd = ctxFor(U.commanderS1), admin = ctxFor(U.admin);
+    const next = () => listActionItems(mgr, {}).find((r) => r.id === it.id)!.next;
+    const noCancel = { ok: false, error: "Bạn được giao hoặc đã báo xong việc khảo sát này nên không tự hủy được. Nhờ quản trị hoặc quản lý khác hủy." };
+    // Quản lý là người được giao
+    expect(it.assigneeUserId).toBe(U.managerHn);
+    expect(next()).toEqual(["open", "pending_confirm"]);
+    expect(setActionItemStatus(mgr, it.id, { status: "cancelled", resolution: "Không cần nữa" })).toEqual(noCancel);
+    setActionItemStatus(mgr, it.id, { status: "pending_confirm", resolution: "Đã đổi đội trưởng" });
+    expect(next()).toEqual([]);
+    expect(setActionItemStatus(mgr, it.id, { status: "in_progress", resolution: "Làm lại từ đầu" })).toEqual({ ok: false, error: "Bạn được giao hoặc đã báo xong việc khảo sát này nên không tự trả lại được. Nhờ quản trị hoặc quản lý khác trả lại." });
+    expect(setActionItemStatus(mgr, it.id, { status: "cancelled", resolution: "Không cần nữa" })).toEqual(noCancel);
+    expect(it.status).toBe("pending_confirm");
+    // Giao cho chỉ huy sau khi bị trả lại: quản lý vẫn là người báo xong gần nhất
+    Object.assign(it, { siteId: S.s1 });
+    expect(setActionItemStatus(admin, it.id, { status: "in_progress", resolution: "Bổ sung biên bản" }).ok).toBe(true);
+    expect(reassignActionItem(mgr, it.id, { assigneeUserId: U.commanderS1, dueDate: "2026-12-20" }).ok).toBe(true);
+    expect(next()).not.toContain("cancelled");
+    expect(setActionItemStatus(mgr, it.id, { status: "cancelled", resolution: "Không cần nữa" })).toEqual(noCancel);
+    // Chỉ huy báo xong thì quản lý là người thứ hai
+    expect(setActionItemStatus(cmd, it.id, { status: "pending_confirm", resolution: "Đã có biên bản" }).ok).toBe(true);
+    expect(next()).toEqual(["done", "in_progress", "cancelled"]);
+    expect(setActionItemStatus(mgr, it.id, { status: "cancelled", resolution: "Khách rút phản hồi" }).ok).toBe(true);
+    expect(setActionItemStatus(admin, it.id, { status: "open", resolution: "" }).ok).toBe(true);
+    expect(setActionItemStatus(admin, it.id, { status: "pending_confirm", resolution: "Đã có biên bản" }).ok).toBe(true);
+    expect(setActionItemStatus(admin, it.id, { status: "cancelled", resolution: "Khách rút phản hồi" }).ok).toBe(true);
+  });
   it("sự cố sinh đúng một việc; mở lại việc của sự cố đã đóng thì sự cố mở lại (Q5)", () => {
     const db = getDb();
     const incident = { id: "inc-x", siteId: S.s4, projectId: IDS.projects.p2, submissionId: null, reportedBy: "", occurredAt: DEMO_NOW, severity: "high" as const, incidentType: "Cháy nổ, chập điện", description: "Chập tủ điện", status: "open" as "open" | "in_progress" | "resolved" };
