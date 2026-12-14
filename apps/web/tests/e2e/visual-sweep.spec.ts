@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { can } from "@/lib/domain/permissions";
-import { DEMO_TOKENS, IDS } from "@/lib/mock/fixtures";
+import { DEMO_TOKENS, DOT2, IDS } from "@/lib/mock/fixtures";
 import { loginAs, resetData } from "./helpers";
 import { seedNow } from "./seed-expect";
 
 const db = seedNow();
 const nv = (code: string) => db.employees.find((e) => e.code === code)!.id;
 const firstSubmittedSlot = db.submissions.find((s) => s.slotId.includes(":2026-12-09:"))!.slotId;
+const openIncident = db.incidents.find((i) => i.status === "open")!.id;
 
 const ROUTES: { name: string; path: string; user: string | null; status?: number; heading?: RegExp }[] = [
   { name: "dang-nhap", path: "/dang-nhap", user: null, heading: /Đăng nhập bản demo/ },
@@ -25,6 +26,42 @@ const ROUTES: { name: string; path: string; user: string | null; status?: number
   { name: "muc-tieu-chi-tiet", path: `/muc-tieu/${IDS.sites.s1}?tab=tuan-tra`, user: IDS.users.managerHn },
   { name: "bao-cao-ngay", path: "/bao-cao-ngay", user: IDS.users.managerHn },
   { name: "bao-cao-chi-tiet", path: "/bao-cao-ngay/dr-S01-2026-12-09", user: IDS.users.managerHn },
+  // Đợt 2
+  { name: "su-co", path: "/su-co", user: IDS.users.managerHn },
+  { name: "viec-bang", path: "/su-co?muc=viec&kieu=bang", user: IDS.users.managerHn },
+  { name: "viec-board", path: "/su-co?muc=viec", user: IDS.users.managerHn },
+  { name: "su-co-moi", path: "/su-co/moi", user: IDS.users.managerHn },
+  { name: "su-co-chi-tiet", path: `/su-co/${openIncident}`, user: IDS.users.admin },
+  { name: "bao-cao-tuan", path: "/bao-cao-tuan", user: IDS.users.managerHn },
+  { name: "bao-cao-tuan-chi-tiet", path: `/bao-cao-tuan/wr-${IDS.sites.s3}-2026-11-30`, user: IDS.users.managerHn },
+  { name: "bao-cao-tuan-mau", path: "/bao-cao-tuan/mau", user: IDS.users.admin },
+  { name: "dao-tao", path: "/dao-tao", user: IDS.users.hr },
+  { name: "lo-trinh-chi-tiet", path: `/dao-tao/lo-trinh/${DOT2.paths.newHire}`, user: IDS.users.hr },
+  { name: "khoa-hoc", path: "/dao-tao/khoa-hoc", user: IDS.users.hr },
+  { name: "khoa-hoc-noi-dung", path: `/dao-tao/khoa-hoc/${DOT2.courses.pc01}?tab=noi-dung`, user: IDS.users.hr },
+  { name: "khoa-hoc-kiem-tra", path: `/dao-tao/khoa-hoc/${DOT2.courses.pc01}?tab=kiem-tra`, user: IDS.users.hr },
+  { name: "khoa-hoc-ket-qua", path: `/dao-tao/khoa-hoc/${DOT2.courses.vh01}?tab=hoc-vien`, user: IDS.users.hr },
+  { name: "hoc-vien", path: "/dao-tao/hoc-vien", user: IDS.users.hr },
+  { name: "khach-hang", path: "/khach-hang", user: IDS.users.admin },
+  { name: "khach-hang-chi-tiet", path: "/khach-hang/c-01", user: IDS.users.managerHn },
+  { name: "khach-hang-lien-he", path: "/khach-hang/c-01?tab=lien-he", user: IDS.users.managerHn },
+  { name: "khach-hang-khao-sat", path: "/khach-hang/c-01?tab=khao-sat", user: IDS.users.managerHn },
+  { name: "du-an", path: "/muc-tieu/du-an", user: IDS.users.admin },
+  { name: "du-an-chi-tiet", path: `/muc-tieu/du-an/${IDS.projects.p1}`, user: IDS.users.managerHn },
+  { name: "muc-tieu-bao-cao", path: `/muc-tieu/${IDS.sites.s2}?tab=bao-cao`, user: IDS.users.managerHn },
+  { name: "khao-sat", path: "/khao-sat", user: IDS.users.admin },
+  { name: "khao-sat-lan-gui", path: "/khao-sat/lan-gui", user: IDS.users.admin },
+  { name: "khao-sat-lich", path: "/khao-sat/lich", user: IDS.users.admin },
+  { name: "khao-sat-mau", path: "/khao-sat/mau", user: IDS.users.admin },
+  { name: "khao-sat-soan-mau", path: `/khao-sat/mau/${DOT2.surveyTemplate}`, user: IDS.users.admin },
+  { name: "khao-sat-phan-hoi", path: "/khao-sat/phan-hoi/sr-1", user: IDS.users.managerHn },
+  { name: "m-bao-cao-tuan", path: "/m/bao-cao-tuan", user: IDS.users.commanderS1 },
+  { name: "m-bao-cao-tuan-nop", path: "/m/bao-cao-tuan/2026-11-30", user: IDS.users.commanderS1 },
+  { name: "m-khoa-hoc", path: `/m/hoc-tap/${DOT2.enrollmentPc01}`, user: IDS.users.guardS1 },
+  { name: "m-bai-hoc", path: `/m/hoc-tap/${DOT2.enrollmentPc01}/bai/ls-pc01-1`, user: IDS.users.guardS1 },
+  { name: "kh-khao-sat", path: `/s/${DEMO_TOKENS.surveyOpen}`, user: null, heading: /Đánh giá dịch vụ bảo vệ/ },
+  { name: "kh-khao-sat-da-tra-loi", path: `/s/${DEMO_TOKENS.surveyAnswered}`, user: null, heading: /Cảm ơn Quý khách/ },
+  { name: "kh-khao-sat-sai-link", path: "/s/link-khao-sat-khong-dung", user: null, status: 404, heading: /^Link không còn hiệu lực$/ },
   { name: "dang-xay-dung", path: "/hop-dong", user: IDS.users.admin },
   { name: "m-dang-nhap", path: "/m/dang-nhap", user: null, heading: /App tuần tra/ },
   { name: "m-hom-nay", path: "/m", user: IDS.users.guardS1 },
